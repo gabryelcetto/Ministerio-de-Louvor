@@ -1223,3 +1223,79 @@ Function nova.
 
 CI verde no PR (pgTAP, testes, mutação e E2E com 107/107 passos; QA com axe em 746 telas, sem
 problema alto ou crítico). Capturas em `docs/capturas/21` a `23`.
+
+## Fase J: excluir música definitivamente e tutorial guiado (07/12/2026)
+
+PR "feat: excluir música definitivamente e tutorial guiado" (branch
+`feat/fase-j-excluir-e-tutorial`). Migrations `20261129090000_delete_song.sql` e
+`20261129100000_tour_progress.sql`; sem Edge Function nova e sem dependência nova.
+
+### Arquivos: excluir música
+
+| Arquivo                                                      | Para que serve                                                                                                                   |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| `supabase/migrations/20261129090000_delete_song.sql`         | RPCs `delete_song_impact` e `delete_song_permanently`, fim do DELETE direto em `songs` e policy de Storage para limpar os áudios |
+| `supabase/tests/delete-song.test.sql`                        | quem pode, recusas, auditoria e a cascata completa                                                                               |
+| `src/features/repertorio/delete-song.ts`                     | consultas, ordem banco → Storage e comparação do título digitado                                                                 |
+| `src/features/repertorio/components/delete-song-dialog.tsx`  | diálogo com o impacto, o bloqueio por evento futuro e a confirmação digitada                                                     |
+| `src/features/repertorio/components/deleted-song-notice.tsx` | aviso de sucesso e dos arquivos que sobraram                                                                                     |
+| `song-page.tsx`, `songs-page.tsx` (mesma pasta)              | item no menu ⋯ e botão na visão "Arquivadas"                                                                                     |
+| `src/features/audio/api.ts`                                  | `removeAudioFiles`: apaga no Storage e devolve o que não saiu                                                                    |
+| `src/components/common/confirm-dialog.tsx`                   | novo `confirmDisabled`                                                                                                           |
+| `src/features/atividade/api.ts`                              | texto da ação em "Atividade recente"                                                                                             |
+
+### Arquivos: tutorial
+
+| Arquivo                                                            | Para que serve                                                                                                                            |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `supabase/migrations/20261129100000_tour_progress.sql`             | tabela `tour_progress` (GRANT por coluna, sem DELETE) e `reset_my_tours`                                                                  |
+| `supabase/tests/tour-progress.test.sql`                            | cada um só o seu, valores inválidos, anônimo, inativo, exclusão de conta                                                                  |
+| `src/lib/tour/`                                                    | lógica sem React: versões (`since`), permissão e alvo, navegação, cópia no aparelho, quando começar e onde desenhar                       |
+| `src/features/tour/tours.ts`                                       | os textos e alvos das 7 telas                                                                                                             |
+| `src/features/tour/api.ts`                                         | progresso no banco e no `localStorage`; "Rever todos"                                                                                     |
+| `src/features/tour/components/`                                    | `tour-host` (decide quando começar), `tour-overlay` (carregado só quando precisa), `tour-help-button` ("?") e `tutorials-section` (Ajuda) |
+| `src/app/`                                                         | provider, "?" no topo, `data-tour` no sino, no menu e na tela Mais                                                                        |
+| telas de Início, Escalas, Repertório, Música, Agenda e Comunicados | atributos `data-tour="…"`                                                                                                                 |
+| `src/components/common/states.tsx`                                 | `data-loading`, para o tutorial esperar a tela carregar                                                                                   |
+| `e2e/tours.mjs`                                                    | no Supabase local do CI, marca os tutoriais como vistos para os roteiros                                                                  |
+| `e2e/fluxos.mjs`, `tests/e2e/capturas.spec.ts`                     | cenário da conta nova e 2 capturas (claro e escuro)                                                                                       |
+
+### Decisões: excluir música
+
+- **Só arquivada, em dois passos:** "Excluir" continua arquivando; apagar de vez é outra ação.
+- **O DELETE direto em `songs` deixou de existir** (revogado de `authenticated`). Antes, quem
+  tinha `songs.delete` podia apagar pela API, sem conferir eventos nem auditar.
+- **"Evento futuro" inclui o que está acontecendo:** sem horário de término, o evento é
+  considerado em andamento por 3 horas. Cancelado não impede.
+- **Repertórios antigos são renumerados** (1..N) depois de perder a música.
+- **Ordem banco → Storage:** primeiro a RPC, depois os arquivos. A RPC decide se pode excluir;
+  se os arquivos saíssem antes e ela recusasse, a música ficaria sem os áudios. Ao contrário, o
+  pior caso é um arquivo sem registro, que a limpeza diária (`audio_files_to_purge`) apaga. O
+  app avisa quais sobraram e grava `storage_cleanup_pending` em `audit_logs`.
+- **Policy nova no Storage:** quem tem `songs.delete` pode apagar arquivos de
+  `reference/<música>/` só quando a música já não existe (antes, só o autor ou `media.manage`).
+- **Cascata conferida:** letra, cifra, versões, favoritos e áudios têm `on delete cascade`;
+  `event_songs` não, e a RPC remove antes. Nenhuma dessas tabelas tem trigger de DELETE.
+
+### Decisões: tutorial
+
+- **Sem biblioteca:** o app só precisa destacar um elemento e mostrar um cartão. Um `<dialog>`
+  nativo já bloqueia o resto da tela, e o visual segue os tokens do tema.
+- **Regra `since`:** cada tela tem `version` e cada passo diz em que versão entrou. Quem nunca
+  viu recebe tudo; quem viu até a N, só o que tem `since > N`. Para anunciar novidade, suba a
+  versão e acrescente o passo.
+- **Banco + espelho no aparelho:** o banco vale em todos os aparelhos; o `localStorage` evita
+  repetir sem internet ou antes de a gravação chegar. O que ficou pendente é reenviado. Sem
+  banco e sem espelho, o tutorial não aparece. O progresso não entra no cache offline.
+- **Quando começa:** tema escolhido, telas carregadas e nenhum diálogo ou menu aberto, conferido
+  duas vezes seguidas. Mudar de tela cancela sem marcar como visto.
+- **Alvo em listas:** o destaque é o primeiro item (ou o aviso de lista vazia), não a lista toda.
+- **Celular:** o cartão fica embaixo; sobe para o topo quando cobriria o que está explicando.
+- **Privacidade:** a tabela guarda só quais tutoriais a pessoa viu. `PRIVACY_VERSION` não mudou
+  (pendência 63).
+
+### Tamanho do app
+
+JavaScript inicial: de 1.105,84 kB (316,69 kB com gzip) para 1.126,37 kB (323,14 kB), somando as
+duas partes. CSS: de 40,80 para 43,39 kB. A interface do tutorial fica num arquivo à parte de
+5,56 kB (2,30 kB com gzip), guardado pelo service worker para funcionar sem internet.

@@ -58,6 +58,12 @@ describe('definições dos tutoriais', () => {
     }
   });
 
+  it('o E2E marca como vistos todos os tutoriais que existem', () => {
+    const code = readFileSync('e2e/tours.mjs', 'utf8');
+    const list = /TOUR_KEYS = \[([^\]]*)\]/.exec(code)?.[1] ?? '';
+    expect([...list.matchAll(/'([a-z-]+)'/g)].map((m) => m[1])).toEqual([...TOUR_KEYS]);
+  });
+
   it('cada endereço de tutorial leva a ele (Música abre a partir do Repertório)', () => {
     for (const key of TOUR_KEYS.filter((k) => k !== 'musica')) {
       expect(tourForPath(TOURS[key].path)).toBe(key);

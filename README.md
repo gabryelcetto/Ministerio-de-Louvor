@@ -187,7 +187,7 @@ só para selos e para filtrar a montagem de escala — **não** dão permissão.
 | `chords.edit_official`   | editar a cifra (cifra nova já entra como oficial)  |     ✅     |  ✅   |
 | `songs.set_official_key` | definir o tom oficial                              |     ✅     |  ✅   |
 | `songs.manage`           | cadastrar música ("Nova música") e editar os dados |     ✅     |  ✅   |
-| `songs.delete`           | arquivar música                                    |     —      |  ✅   |
+| `songs.delete`           | arquivar e excluir música                          |     —      |  ✅   |
 | `history.restore`        | restaurar versões no histórico                     |     —      |  ✅   |
 | `history.view_all`       | ver a **Atividade recente** de todo o repertório   |     —      |  ✅   |
 | `schedules.manage`       | montar escala e o repertório do evento             |     —      |  ✅   |
@@ -213,6 +213,19 @@ só para selos e para filtrar a montagem de escala — **não** dão permissão.
 - **WhatsApp de suporte:** cadastrado em Configurações → Atendimento (`permissions.manage`). Fica
   só no banco (`app_settings`); **nunca coloque o número no código ou nos seeds**.
 - **Mais → Ajuda:** perguntas frequentes em `src/features/suporte/components/help-page.tsx`.
+
+## Tutorial guiado
+
+Na primeira visita a cada tela principal, o app explica o que há nela. O **?** no topo repete o
+tutorial da tela, e **Mais → Ajuda → Tutoriais** repete qualquer um (ou todos). Os textos ficam em
+`src/features/tour/tours.ts`; para mostrar uma novidade a quem já viu, suba a `version` da tela e
+acrescente o passo com `since` igual a ela.
+
+## Excluir música
+
+"Excluir" arquiva a música (some da lista; dá para desarquivar). Em **Repertório → Arquivadas**,
+quem tem `songs.delete` pode **excluir definitivamente**, desde que a música não esteja no
+repertório de um evento que ainda vai acontecer.
 
 ## Áudios: gravação de ensaio e áudio de referência
 

@@ -1,6 +1,8 @@
 // Cria os 3 usuários demo num Supabase LOCAL pela Auth admin API (só para testes).
 // Uso: API_URL=... SERVICE_ROLE_KEY=... DEMO_PASSWORD=... node e2e/create-demo-users.mjs
 // A senha vem do ambiente e nunca é gravada no repositório.
+import { markToursSeen } from './tours.mjs';
+
 const { API_URL, SERVICE_ROLE_KEY, DEMO_PASSWORD } = process.env;
 if (!API_URL || !SERVICE_ROLE_KEY || !DEMO_PASSWORD) {
   throw new Error('Defina API_URL, SERVICE_ROLE_KEY e DEMO_PASSWORD.');
@@ -21,3 +23,5 @@ for (const email of emails) {
   if (!res.ok) throw new Error(`${email}: ${res.status} ${JSON.stringify(body)}`);
   console.log(`✅ ${email} criado (${body.id})`);
 }
+await markToursSeen();
+console.log('✅ tutoriais marcados como já vistos');
