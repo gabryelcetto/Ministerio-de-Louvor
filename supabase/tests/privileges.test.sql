@@ -15,6 +15,7 @@ select plan(
   + 13 -- colunas de profiles
   + 3 -- colunas de notifications
   + 2 -- colunas de media_files
+  + 5 -- colunas de feedback
   + 5 -- RLS, schema e privilégios padrão
 );
 
@@ -37,6 +38,9 @@ select table_privs_are(
     -- Web Push: gravar só pela RPC save_push_subscription
     when 'push_subscriptions' then array['DELETE', 'SELECT']
     when 'media_files' then array['DELETE', 'INSERT', 'SELECT'] -- UPDATE só em label (abaixo)
+    -- Fale com a gente: INSERT só em algumas colunas (abaixo); resposta só por RPC
+    when 'feedback' then array['SELECT']
+    when 'app_settings' then array['SELECT'] -- escrita só por set_app_setting
     else array['DELETE', 'INSERT', 'SELECT', 'UPDATE']
   end::name[],
   format('authenticated: privilégios de tabela em %s', t.tablename)
@@ -116,6 +120,20 @@ from (
   values
     ('label', array['INSERT', 'SELECT', 'UPDATE']),
     ('storage_path', array['INSERT', 'SELECT'])
+) as c(col, privs);
+
+-- feedback: a pessoa só escolhe o tipo, o texto e o contexto; nada é editável.
+select column_privs_are(
+  'public', 'feedback', c.col::name, 'authenticated', c.privs::name[],
+  format('feedback.%s: %s', c.col, array_to_string(c.privs, ', '))
+)
+from (
+  values
+    ('kind', array['INSERT', 'SELECT']),
+    ('body', array['INSERT', 'SELECT']),
+    ('context', array['INSERT', 'SELECT']),
+    ('status', array['SELECT']),
+    ('admin_reply', array['SELECT'])
 ) as c(col, privs);
 
 -- ---------------------------------------------------------------------------

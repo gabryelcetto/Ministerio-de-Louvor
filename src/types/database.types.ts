@@ -23,7 +23,12 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "announcement_reads": {
+            "app_settings": {
+                  Row: { "key": string,"updated_at": string,"updated_by": string | null,"value": string }
+                  Insert: { "key": string,"updated_at"?: string,"updated_by"?: string | null,"value": string }
+                  Update: { "key"?: string,"updated_at"?: string,"updated_by"?: string | null,"value"?: string }
+                  Relationships: []
+                },"announcement_reads": {
                   Row: {
                     "announcement_id": string,"read_at": string,"user_id": string
                   }
@@ -147,7 +152,7 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"event_songs": {
+                },"feedback": { Row: { "admin_reply": string | null,"body": string,"context": Json | null,"created_at": string,"id": string,"kind": Database["public"]['Enums']["feedback_kind"],"replied_at": string | null,"replied_by": string | null,"status": Database["public"]['Enums']["feedback_status"],"user_id": string }; Insert: { "body": string,"context"?: Json | null,"kind": Database["public"]['Enums']["feedback_kind"] }; Update: { "body"?: string,"context"?: Json | null,"kind"?: Database["public"]['Enums']["feedback_kind"] }; Relationships: [{ foreignKeyName: "feedback_replied_by_fkey"; columns: ["replied_by"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },{ foreignKeyName: "feedback_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] }] },"event_songs": {
                   Row: {
                     "event_id": string,"id": string,"key_for_event": string | null,"notes": string | null,"position": number,"song_id": string
                   }
@@ -532,6 +537,8 @@ isOneToOne: false
             "accept_privacy":
 { Args: { "p_version": string }; Returns: undefined
                            },
+"answer_feedback":
+{ Args: { "p_id": string,"p_reply"?: string,"p_status": Database["public"]['Enums']["feedback_status"] }; Returns: undefined },
 "announcement_audience":
 { Args: { "p_filter": Json }; Returns: string[]
                            },
@@ -716,6 +723,10 @@ isOneToOne: false
 "setup_new_member":
 { Args: { "p_access_role": Database["public"]['Enums']["access_role"],"p_display_name": string,"p_full_name": string,"p_function_ids": (number)[],"p_user_id": string }; Returns: undefined
                            },
+"set_app_setting":
+{ Args: { "p_key": string,"p_value": string }; Returns: undefined },
+"submit_feedback":
+{ Args: { "p_body": string,"p_context"?: Json,"p_kind": Database["public"]['Enums']["feedback_kind"] }; Returns: string },
 "swap_assignment":
 { Args: { p_assignment_id: string; p_user_id: string }; Returns: string
                            },
@@ -724,7 +735,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "access_role": "admin"|"leader"|"member"
+            "access_role": "admin"|"leader"|"member","feedback_kind": "bug"|"idea"|"question","feedback_status": "new"|"in_review"|"planned"|"done"|"declined"
           }
           CompositeTypes: {
             [_ in never]: never
