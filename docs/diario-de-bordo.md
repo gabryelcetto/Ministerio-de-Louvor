@@ -1172,3 +1172,15 @@ Migrations `20261127090000` a `20261127110000`; Edge Function nova `send-push`.
   envia e apaga as inscrições que voltam 404/410. Sem chave VAPID no build, a opção não aparece;
   sem os segredos no Vault, nada é enviado.
 
+## Ajustes finais antes da entrega (07/12/2026)
+
+PR "chore: ajustes finais antes da entrega" (branch `chore/ajustes-entrega`).
+
+- **LICENSE:** corrigida a grafia do nome do titular na primeira linha.
+- **Responsável pelos dados (LGPD):** a página /privacidade mostrava um texto provisório. Agora o
+  controlador é a Assembleia de Deus Voz Profética (ADVOP), também citada na tela de aceite do
+  primeiro acesso, para a pessoa saber com quem está concordando.
+- **`PRIVACY_VERSION` 2026-12:** o texto da política mudou, então todos aceitam de novo no próximo
+  acesso (o aceite anterior não identificava o responsável).
+- **Pendências:** baixadas a 6, 40, 42 e 52, e registrada a situação da nuvem em 03/12/2026, para
+  a entrega partir de uma lista que reflete o que está publicado.
