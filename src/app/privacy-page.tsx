@@ -15,8 +15,16 @@ export function PrivacyPage() {
           louvor.
         </Block>
         <Block title="Que dados guardamos">
-          Nome, apelido, telefone, as funções que você faz (voz, instrumento…), as escalas em que
-          você está, as músicas e cifras que você edita e as gravações de áudio que você envia.
+          Nome, apelido, e-mail de acesso, telefone, as funções que você faz (voz, instrumento…), as
+          escalas em que você está, as músicas e cifras que você edita e as gravações de áudio que
+          você envia.
+        </Block>
+        <Block title="Fale com a gente">
+          Guardamos o texto da mensagem que você enviar, quem enviou e a resposta. Se você deixar
+          marcado, guardamos também as informações do aparelho (página, versão do app, navegador,
+          tema e se havia internet). Quem vê é a administração do ministério. As mensagens ficam
+          guardadas até o ministério apagar; para pedir a exclusão, fale com o administrador. O
+          botão do WhatsApp, quando aparece, abre uma conversa fora do app.
         </Block>
         <Block title="Para quê">
           Para montar as escalas, avisar você das mudanças, guardar o repertório e as gravações dos

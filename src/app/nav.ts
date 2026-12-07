@@ -18,6 +18,8 @@ export const MORE_SECTION_PATHS = [
   '/configuracoes',
   '/instalar',
   '/atividade',
+  '/fale-com-a-gente',
+  '/ajuda',
 ] as const;
 
 /** O caminho atual pertence ao item? ("/" só na raiz; "/repertorio/123" ativa "/repertorio"). */

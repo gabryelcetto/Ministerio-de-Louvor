@@ -1525,6 +1525,155 @@ const CELEBRACAO = '10000000-0000-4000-8000-000000000002';
   await context.close();
 }
 
+// =============================================================================== FASE I
+// Fale com a gente: enviar, responder, avisos, isolamento entre integrantes e WhatsApp.
+const IDEA = 'Ideia E2E: ensaiar as músicas novas uma semana antes';
+const REPLY = 'Resposta E2E: vamos planejar para o próximo mês.';
+// Número FICTÍCIO (DDD 00 não existe).
+const WHATSAPP = '(00) 90000-0000';
+const myMessages = (page) => page.getByRole('list', { name: 'Minhas mensagens' });
+const whatsappButton = (page) => page.getByRole('link', { name: 'Falar pelo WhatsApp' });
+{
+  const { context, page } = await session('integrante@demo.local', MOBILE);
+  const who = 'integrante';
+  await step(page, who, 'Fale com a gente: envia uma ideia e ela aparece na lista', async () => {
+    await page.goto(`${BASE}/agenda`);
+    await page.waitForLoadState('networkidle');
+    await page.goto(`${BASE}/mais`);
+    await main(page)
+      .getByRole('link', { name: /Fale com a gente/ })
+      .click();
+    await page.getByRole('radio', { name: 'Ideia' }).check();
+    await page.getByLabel('Sua mensagem').fill(IDEA);
+    const included = page.getByRole('region', { name: 'O que vai junto' });
+    await included.getByText('/agenda', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Enviar', exact: true }).click();
+    await expectText(page, /Mensagem enviada/);
+    await myMessages(page).getByText(IDEA).waitFor();
+    await myMessages(page).getByText('Nova', { exact: true }).waitFor();
+    if (await whatsappButton(page).count()) throw new Error('WhatsApp sem número cadastrado');
+  });
+
+  await step(page, who, 'Sem internet: Enviar desativado e o texto não se perde', async () => {
+    const box = page.getByLabel('Sua mensagem');
+    await context.setOffline(true);
+    await box.fill('Rascunho E2E sem internet');
+    await expectText(page, /Seu texto fica salvo neste aparelho/);
+    if (!(await page.getByRole('button', { name: 'Enviar', exact: true }).isDisabled()))
+      throw new Error('Enviar continuou ativo sem internet');
+    await context.setOffline(false);
+    await page.reload();
+    await poll(
+      async () => (await box.inputValue()) === 'Rascunho E2E sem internet',
+      'o rascunho não voltou',
+    );
+    await box.fill('');
+  });
+
+  await step(page, who, 'Ajuda: abre uma pergunta e leva ao Fale com a gente', async () => {
+    await page.goto(`${BASE}/ajuda`);
+    await page.getByText('Como mudar o tom de uma música?').click();
+    await expectText(page, /vale só para a sua tela/);
+    await page.getByRole('link', { name: 'Não achou? Fale com a gente' }).click();
+    await page.waitForURL(/\/fale-com-a-gente$/);
+  });
+  await context.close();
+}
+
+{
+  const { context, page } = await session('admin@demo.local', MOBILE);
+  const who = 'admin';
+  await step(page, who, 'Caixa de entrada: aviso e número de mensagens novas', async () => {
+    await page.goto(`${BASE}/mais`);
+    await main(page)
+      .getByRole('link', { name: /Caixa de entrada.*1 mensagem nova/ })
+      .waitFor();
+    await page.goto(`${BASE}/notificacoes`);
+    await main(page).getByText('Nova mensagem em Fale com a gente').first().click();
+    await page.waitForURL(/\/fale-com-a-gente\/caixa$/);
+  });
+
+  await step(page, who, 'Caixa de entrada: vê o contexto, muda a situação e responde', async () => {
+    await main(page)
+      .getByRole('button', { name: /Ver e responder ?: Ideia de Isa/ })
+      .click();
+    const info = page.getByRole('region', { name: 'Informações do aparelho' });
+    await info.getByText('/agenda', { exact: true }).waitFor();
+    await page.getByLabel('Mudar situação').selectOption({ label: 'Planejada' });
+    await page.getByLabel('Resposta (quem enviou vê)').fill(REPLY);
+    await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+    await expectText(page, /Salvo\. Quem enviou recebe um aviso/);
+    await page
+      .getByRole('list', { name: 'Mensagens recebidas' })
+      .getByRole('article')
+      .getByText('Planejada', { exact: true })
+      .first()
+      .waitFor();
+  });
+
+  await step(page, who, 'Configurações: define o WhatsApp de suporte', async () => {
+    await page.goto(`${BASE}/configuracoes`);
+    await page.getByLabel('WhatsApp de suporte (com DDD)').fill(WHATSAPP);
+    await page.getByRole('button', { name: 'Salvar número' }).click();
+    await expectText(page, 'Número salvo.');
+  });
+  await context.close();
+}
+
+{
+  const { context, page } = await session('integrante@demo.local', MOBILE);
+  const who = 'integrante';
+  await step(page, who, 'Resposta: recebe o aviso e vê a resposta', async () => {
+    await page.goto(`${BASE}/notificacoes`);
+    await main(page).getByText('Sua mensagem foi respondida').first().click();
+    await page.waitForURL(/\/fale-com-a-gente$/);
+    await myMessages(page).getByText(REPLY).waitFor();
+    await myMessages(page).getByText('Planejada', { exact: true }).waitFor();
+  });
+
+  await step(page, who, 'WhatsApp: o botão aparece com o link certo', async () => {
+    const button = whatsappButton(page);
+    await button.waitFor();
+    await poll(
+      async () => decodeURIComponent(await button.getAttribute('href')).includes('Isa'),
+      'o link não tem o nome',
+    );
+    const href = await button.getAttribute('href');
+    if (!href.startsWith('https://wa.me/5500900000000?text=')) throw new Error(href);
+    if (!decodeURIComponent(href).includes('Louvor ADVOP')) throw new Error(href);
+    const rel = await button.getAttribute('rel');
+    if (rel !== 'noopener noreferrer') throw new Error(`rel: ${rel}`);
+  });
+  await context.close();
+}
+
+{
+  const { context, page } = await session('lider@demo.local', MOBILE);
+  const who = 'lider';
+  await step(page, who, 'Outro integrante não vê a mensagem, a resposta nem a caixa', async () => {
+    await page.goto(`${BASE}/fale-com-a-gente`);
+    await expectText(page, 'Você ainda não enviou mensagens.');
+    if (await page.getByText(IDEA).count()) throw new Error('vê a mensagem de outra pessoa');
+    await page.goto(`${BASE}/notificacoes`);
+    await page.waitForLoadState('networkidle');
+    if (await page.getByText(/Fale com a gente|Sua mensagem foi/).count())
+      throw new Error('recebeu aviso que não é dele');
+    await page.goto(`${BASE}/fale-com-a-gente/caixa`);
+    await expectText(page, /não tem permissão para ver as mensagens/);
+    await page.goto(`${BASE}/mais`);
+    await main(page)
+      .getByRole('link', { name: /Fale com a gente/ })
+      .waitFor();
+    if (
+      await main(page)
+        .getByRole('link', { name: /Caixa de entrada/ })
+        .count()
+    )
+      throw new Error('vê a caixa de entrada no menu');
+  });
+  await context.close();
+}
+
 await browser.close();
 writeFileSync(`${OUT}/fluxos/relatorio.json`, JSON.stringify(results, null, 2));
 const failed = results.filter((r) => !r.ok).length;

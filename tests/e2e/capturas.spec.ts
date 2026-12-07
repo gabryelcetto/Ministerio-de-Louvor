@@ -80,6 +80,14 @@ for (const [tema, theme] of Object.entries(THEMES)) {
     await expect(page.getByRole('form', { name: 'Adicionar indisponibilidade' })).toBeVisible();
     await shoot(page, `${tema}-11-indisponibilidades`);
 
+    await page.goto('/fale-com-a-gente');
+    await expect(page.getByRole('form', { name: 'Nova mensagem' })).toBeVisible();
+    await shoot(page, `${tema}-12-fale-com-a-gente`);
+
+    await page.goto('/ajuda');
+    await expect(page.getByRole('heading', { name: 'Ajuda' })).toBeVisible();
+    await shoot(page, `${tema}-13-ajuda`);
+
     await page.goto('/mais');
     await expect(page.getByRole('button', { name: 'Sair' })).toBeVisible();
     await shoot(page, `${tema}-7-mais`);

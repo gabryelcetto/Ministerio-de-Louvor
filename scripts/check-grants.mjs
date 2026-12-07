@@ -2,6 +2,7 @@
 // para `authenticated` (ou um comentário `-- sem-grant: public.tabela — motivo`).
 // Os privilégios padrão (20261120200000_explicit_grants.sql) concedem mesmo sem GRANT, então
 // um esquecimento passaria nos testes; esta verificação torna a regra obrigatória.
+// Também recusa qualquer GRANT para `anon` nas migrations novas (regra: nada para anon).
 // Uso: node scripts/check-grants.mjs   (sai com código 1 se faltar GRANT)
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -31,14 +32,27 @@ export function missingGrants(sql) {
   return missing;
 }
 
+/** Comandos `grant … to …` que incluem anon (as migrations novas não concedem nada a ele). */
+export function anonGrants(sql) {
+  return stripComments(sql)
+    .split(';')
+    .map((s) => s.trim().replace(/\s+/g, ' '))
+    .filter((s) => /^grant\b.*\bto\b.*\banon\b/i.test(s));
+}
+
 const files = readdirSync(DIR)
   .filter((f) => f.endsWith('.sql') && f.slice(0, 14) > BASELINE)
   .sort();
 
 let failures = 0;
 for (const file of files) {
-  for (const table of missingGrants(readFileSync(join(DIR, file), 'utf8'))) {
+  const sql = readFileSync(join(DIR, file), 'utf8');
+  for (const table of missingGrants(sql)) {
     console.error(`❌ ${file}: tabela public.${table} sem GRANT explícito para authenticated`);
+    failures++;
+  }
+  for (const statement of anonGrants(sql)) {
+    console.error(`❌ ${file}: privilégio concedido para anon: ${statement}`);
     failures++;
   }
 }

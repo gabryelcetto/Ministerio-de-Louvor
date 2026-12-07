@@ -3,6 +3,7 @@
  * integrante, músicas com letra e cifra, um culto e um ensaio com equipe e repertório.
  */
 import type { Session } from '@supabase/supabase-js';
+import { PRIVACY_VERSION } from '@/lib/privacy';
 import type { FakeState } from './fake-supabase';
 
 export const ADMIN_ID = 'a0000000-0000-4000-8000-000000000001';
@@ -27,6 +28,7 @@ export const ALL_PERMISSIONS = [
   'history.view_all',
   'songs.manage',
   'media.manage',
+  'feedback.manage',
 ];
 export const MEMBER_PERMISSIONS = [
   'chords.edit_official',
@@ -71,7 +73,7 @@ const profile = (
   access_role,
   is_owner: false,
   status: 'active',
-  privacy_version: '2026-12',
+  privacy_version: PRIVACY_VERSION,
   must_change_password: false,
   created_at: '2026-01-01T00:00:00Z',
   updated_at: '2026-01-01T00:00:00Z',

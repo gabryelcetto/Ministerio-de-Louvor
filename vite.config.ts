@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
@@ -5,8 +6,20 @@ import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { brand, brandTitle } from './src/config/brand';
 
+/** "0.1.0 (2026-12-07, abc1234)": vai junto no Fale com a gente, se a pessoa autorizar. */
+function appVersion(): string {
+  const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
+    version: string;
+  };
+  const date = new Date().toISOString().slice(0, 10);
+  // Preenchida pelo build da Cloudflare; fora dele, fica só a data.
+  const commit = process.env.WORKERS_CI_COMMIT_SHA?.slice(0, 7);
+  return `${pkg.version} (${[date, commit].filter(Boolean).join(', ')})`;
+}
+
 // https://vite.dev/config/
 export default defineConfig({
+  define: { __APP_VERSION__: JSON.stringify(appVersion()) },
   plugins: [
     // Título da aba vem de src/config/brand.ts (index.html usa %BRAND_TITLE%).
     {

@@ -24,6 +24,9 @@ import { NewSongPage } from '@/features/repertorio/components/new-song-page';
 import { SongHistoryPage } from '@/features/repertorio/components/song-history-page';
 import { SongPage } from '@/features/repertorio/components/song-page';
 import { SongsPage } from '@/features/repertorio/components/songs-page';
+import { ContactPage } from '@/features/suporte/components/contact-page';
+import { HelpPage } from '@/features/suporte/components/help-page';
+import { InboxPage } from '@/features/suporte/components/inbox-page';
 import { AppShell } from './app-shell';
 import { MorePage } from './more-page';
 import { NotFoundPage } from './not-found-page';
@@ -65,6 +68,9 @@ export const routes: RouteObject[] = [
           { path: 'configuracoes', element: <SettingsPage /> },
           { path: 'instalar', element: <InstallPage /> },
           { path: 'mais', element: <MorePage /> },
+          { path: 'ajuda', element: <HelpPage /> },
+          { path: 'fale-com-a-gente', element: <ContactPage /> },
+          { path: 'fale-com-a-gente/caixa', element: <InboxPage /> },
         ],
       },
     ],

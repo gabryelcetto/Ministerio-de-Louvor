@@ -36,7 +36,8 @@ export type PermissionKey =
   | 'history.restore'
   | 'history.view_all'
   | 'songs.manage'
-  | 'media.manage';
+  | 'media.manage'
+  | 'feedback.manage';
 
 // ---------------------------------------------------------------------------------------------
 // Estreitamento das colunas com CHECK

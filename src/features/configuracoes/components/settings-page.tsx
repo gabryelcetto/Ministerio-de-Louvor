@@ -8,14 +8,15 @@ import { PasswordForm, useMyProfile, useSession } from '@/features/auth';
 import { StorageUsageCard } from '@/features/audio';
 import { InstallButton } from '@/features/instalar';
 import { ROLE_LABEL, useMyFunctions, useMyPhone } from '@/features/integrantes';
+import { WhatsappSettingCard } from '@/features/suporte';
 import { MyAccountForm } from './my-account-form';
 import { PushSettings } from './push-settings';
 import { useScrollToHash } from '@/hooks/use-scroll-to-hash';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
- * Configurações pessoais: aparência (tema), minha conta (perfil e senha), instalação do app e
- * espaço dos áudios (admin). Sair fica só em Mais, no fim da lista.
+ * Configurações pessoais: aparência (tema), minha conta (perfil e senha), instalação do app e,
+ * para a administração, WhatsApp de suporte e espaço dos áudios. Sair fica só em Mais.
  */
 export function SettingsPage() {
   useScrollToHash();
@@ -35,6 +36,7 @@ export function SettingsPage() {
           </p>
           <InstallButton variant="outline" className="self-start" />
         </Section>
+        <WhatsappSettingCard />
         <StorageUsageCard />
       </section>
     </>

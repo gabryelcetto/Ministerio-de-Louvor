@@ -41,6 +41,9 @@ const routes = [
   ['integrantes', '/integrantes'],
   ['configuracoes', '/configuracoes'],
   ['mais', '/mais'],
+  ['ajuda', '/ajuda'],
+  ['fale-com-a-gente', '/fale-com-a-gente'],
+  ['caixa-de-entrada', '/fale-com-a-gente/caixa'],
 ];
 
 const report = [];

@@ -336,3 +336,47 @@ sintético gerado no teste), `e2e/api-checks.mjs` (Storage e limpeza) e
 | 2   | Configurações (integrante)                       | Sem o card                                            |
 | 3   | Actions → Limpeza de gravações antigas → dry run | Lista do que seria apagado, sem apagar                |
 | 4   | Chamar a função sem o segredo                    | 401                                                   |
+
+# Fase I — Fale com a gente e Ajuda
+
+Automatizado no E2E (`e2e/fluxos.mjs`, bloco "FASE I"). Para conferir à mão, use a integrante
+(Isa), o admin (Ana) e uma segunda integrante (Lucas). Para o WhatsApp, use um número fictício em
+ambiente de teste.
+
+## Enviar (Mais → Fale com a gente)
+
+| #   | Passo                                              | Esperado                                                                     |
+| --- | -------------------------------------------------- | ---------------------------------------------------------------------------- |
+| 1   | **Enviar** sem escolher o tipo ou com 2 letras     | Mensagem explicando o que falta; nada é enviado                              |
+| 2   | Escolher **Ideia** e escrever                      | Contador "N de 2000 caracteres"; "Isto vai junto" mostra página, versão etc. |
+| 3   | Desmarcar "Incluir informações do aparelho"        | O quadro some; a mensagem chega "Sem informações do aparelho"                |
+| 4   | **Enviar**                                         | Confirmação; aparece em "Minhas mensagens" como **Nova**                     |
+| 5   | Modo avião, escrever, fechar o app e abrir de novo | **Enviar** desativado com a explicação; o texto continua lá                  |
+| 6   | Enviar a 11ª mensagem no mesmo dia                 | "Você já enviou 10 mensagens hoje. Tente de novo amanhã."                    |
+
+## Caixa de entrada (Mais → Caixa de entrada, admin)
+
+| #   | Passo                               | Esperado                                                              |
+| --- | ----------------------------------- | --------------------------------------------------------------------- |
+| 1   | Abrir "Mais" com mensagem nova      | Número ao lado de **Caixa de entrada**; aviso no sino                 |
+| 2   | Filtrar por **Tipo** e **Situação** | Lista da mais recente para a mais antiga, filtrada                    |
+| 3   | **Ver e responder**                 | Texto inteiro e as informações do aparelho                            |
+| 4   | Mudar a situação, responder, Salvar | "Salvo. Quem enviou recebe um aviso."                                 |
+| 5   | Entrar como a autora                | Aviso "Sua mensagem foi respondida"; resposta e situação em texto     |
+| 6   | Entrar como outra integrante        | Não vê a mensagem, nem a caixa (nem pelo endereço direto), nem avisos |
+
+## WhatsApp de suporte (Configurações, admin)
+
+| #   | Passo                                          | Esperado                                                 |
+| --- | ---------------------------------------------- | -------------------------------------------------------- |
+| 1   | Digitar menos de 10 números e salvar           | "Informe o número com DDD (de 10 a 13 números)."         |
+| 2   | Salvar com DDD (com ou sem parênteses e traço) | "Número salvo."; integrante vê **Falar pelo WhatsApp**   |
+| 3   | Tocar no botão no celular                      | WhatsApp abre no número, com o nome da pessoa e o do app |
+| 4   | Salvar o campo em branco                       | O botão some para todos                                  |
+
+## Ajuda (Mais → Ajuda)
+
+| #   | Passo                           | Esperado                       |
+| --- | ------------------------------- | ------------------------------ |
+| 1   | Abrir cada pergunta             | Resposta curta; fecha ao tocar |
+| 2   | **Não achou? Fale com a gente** | Abre o formulário              |

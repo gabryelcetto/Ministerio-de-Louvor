@@ -1184,3 +1184,42 @@ PR "chore: ajustes finais antes da entrega" (branch `chore/ajustes-entrega`).
   acesso (o aceite anterior não identificava o responsável).
 - **Pendências:** baixadas a 6, 40, 42 e 52, e registrada a situação da nuvem em 03/12/2026, para
   a entrega partir de uma lista que reflete o que está publicado.
+
+## Fase I: Fale com a gente e Ajuda (07/12/2026)
+
+PR "feat(suporte): Fale com a gente, caixa de entrada da administração e página de Ajuda"
+(branch `feat/fase-i-fale-com-a-gente`). Migration `20261128090000_feedback.sql`; sem Edge
+Function nova.
+
+### Onde fica
+
+- **Banco:** tabelas `feedback` e `app_settings`, RPCs `submit_feedback`, `answer_feedback` e
+  `set_app_setting`, permissão `feedback.manage` (admin). pgTAP em `supabase/tests/feedback.test.sql`.
+- **App:** `src/features/suporte` (telas e consultas) e `src/lib/feedback.ts` (validação, link
+  do WhatsApp, informações do aparelho, rascunho).
+
+### Decisões
+
+- **Regras em trigger, não só na RPC:** a pessoa pode inserir a própria mensagem, mas só nas
+  colunas `kind`, `body` e `context`. O limite de 10 por dia, a filtragem do contexto e o aviso à
+  administração são triggers, então um `insert` direto pela API não escapa de nenhum.
+- **Aviso sem o texto:** a notificação da administração diz o tipo e quem enviou. O texto pode
+  ser delicado e apareceria na tela bloqueada do celular quando os avisos forem ligados.
+- **Resposta vazia não apaga:** salvar só a situação mantém a resposta anterior. A autora só é
+  avisada quando algo muda.
+- **Informações do aparelho:** o navegador vai resumido ("Chrome 140 no Android"), e não o texto
+  completo. "Página" é onde a pessoa estava antes de abrir o atendimento. A tela mostra o mesmo
+  objeto que será enviado.
+- **Versão do app:** definida no build (`vite.config.ts`): versão, data e, no build da
+  Cloudflare, o commit.
+- **Rascunho por pessoa** no `localStorage`: outra conta no mesmo aparelho não vê o texto.
+- **WhatsApp:** o número fica só no banco (`app_settings`), nunca no código. Com 10 ou 11
+  dígitos, o link ganha o 55.
+- **Privacidade:** `PRIVACY_VERSION` 2026-12.2 (todos aceitam de novo). A lista de dados também
+  passou a citar o e-mail de acesso, que faltava.
+- **`check-grants`:** agora reprova qualquer `grant ... to anon` nas migrations novas.
+
+### Validação
+
+CI verde no PR (pgTAP, testes, mutação e E2E com 107/107 passos; QA com axe em 746 telas, sem
+problema alto ou crítico). Capturas em `docs/capturas/21` a `23`.

@@ -53,6 +53,9 @@ function screensFor(role) {
     ['Minhas indisponibilidades', '/indisponibilidades'],
     ['Mais', '/mais'],
     ['Instalar', '/instalar'],
+    ['Fale com a gente', '/fale-com-a-gente'],
+    ['Ajuda', '/ajuda'],
+    ['Ajuda (resposta aberta)', '/ajuda', (page) => page.locator('summary').first().click()],
     ['Página inexistente', '/nao-existe'],
   ];
   if (LONG_SONG) list.push(['Música com textos longos', `/repertorio/${LONG_SONG}`]);
@@ -63,6 +66,16 @@ function screensFor(role) {
       ['Cadastrar integrante', '/integrantes/cadastrar'],
       ['Funções do ministério', '/integrantes/funcoes'],
       ['Novo comunicado', '/comunicados/novo'],
+      ['Caixa de entrada', '/fale-com-a-gente/caixa'],
+      [
+        'Caixa de entrada (mensagem aberta)',
+        '/fale-com-a-gente/caixa',
+        (page) =>
+          page
+            .getByRole('button', { name: /Ver e responder/ })
+            .first()
+            .click(),
+      ],
     );
   }
   return list;
@@ -355,8 +368,10 @@ async function sweep(browserName) {
           : ['claro'];
       for (const tema of themes) {
         await page.emulateMedia({ colorScheme: tema === 'escuro' ? 'dark' : 'light' });
-        for (const [tela, path] of screensFor(perfil)) {
+        for (const [tela, path, open] of screensFor(perfil)) {
           await monitor.go(`${BASE}${path}`);
+          // Estado que só existe depois de um toque (detalhe aberto).
+          if (open) await open(page).catch((e) => console.log(`⚠️ ${tela}: ${e.message}`));
           await checkScreen(page, monitor, {
             browser: browserName,
             size,
