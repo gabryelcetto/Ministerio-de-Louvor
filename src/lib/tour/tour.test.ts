@@ -20,7 +20,7 @@ const steps = [
   step('admin', { target: 'novo', anyPermission: ['events.manage', 'songs.delete'] }),
   step('novidade', { target: 'lista', since: 2 }),
 ];
-const tour: TourDefinition = { key: 'agenda', label: 'Agenda', version: 2, steps };
+const tour: TourDefinition = { key: 'agenda', label: 'Agenda', path: '/agenda', version: 2, steps };
 const all = () => true;
 const ids = (list: TourStep[]) => list.map((s) => s.id);
 

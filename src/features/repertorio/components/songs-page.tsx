@@ -128,7 +128,7 @@ export function SongsPage() {
         />
       )}
 
-      <div className="relative">
+      <div data-tour="repertorio-busca" className="relative">
         <Search
           aria-hidden="true"
           className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground"
@@ -144,7 +144,7 @@ export function SongsPage() {
         />
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div data-tour="repertorio-filtros" className="flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-2 text-sm font-semibold">
           Ordenar por
           <select
@@ -215,13 +215,15 @@ export function SongsPage() {
       ) : songs.isError ? (
         <ErrorState onRetry={() => void songs.refetch()} />
       ) : shown.length === 0 ? (
-        <EmptyState>
-          {archivedView
-            ? 'Nenhuma música arquivada.'
-            : query.trim() || category || filter
-              ? 'Nenhuma música encontrada com esses filtros.'
-              : 'Nenhuma música cadastrada ainda.'}
-        </EmptyState>
+        <div data-tour="repertorio-lista">
+          <EmptyState>
+            {archivedView
+              ? 'Nenhuma música arquivada.'
+              : query.trim() || category || filter
+                ? 'Nenhuma música encontrada com esses filtros.'
+                : 'Nenhuma música cadastrada ainda.'}
+          </EmptyState>
+        </div>
       ) : (
         <>
           <p className="text-caption text-muted-foreground" aria-live="polite">
@@ -235,8 +237,8 @@ export function SongsPage() {
               songs.isPlaceholderData && 'opacity-60',
             )}
           >
-            {shown.map((song) => (
-              <li key={song.id}>
+            {shown.map((song, index) => (
+              <li key={song.id} data-tour={index === 0 ? 'repertorio-lista' : undefined}>
                 {archivedView ? (
                   <ArchivedRow
                     song={song}
@@ -267,7 +269,7 @@ export function SongsPage() {
           size="lg"
           className="fixed right-4 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-30 rounded-full px-5 shadow-lg md:right-8 md:bottom-8"
         >
-          <Link to="/repertorio/nova">
+          <Link to="/repertorio/nova" data-tour="repertorio-nova">
             <Plus aria-hidden="true" />
             Nova música
           </Link>

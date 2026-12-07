@@ -77,6 +77,7 @@ export function ReferenceAudios({
   return (
     <section
       id="audios-referencia"
+      data-tour="musica-audios"
       aria-labelledby={`${id}-titulo`}
       className="flex scroll-mt-20 flex-col gap-3"
     >

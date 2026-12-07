@@ -29,6 +29,8 @@ export interface TourDefinition {
   key: TourKey;
   /** Nome da tela, como aparece em Ajuda → Tutoriais. */
   label: string;
+  /** Endereço aberto por Ajuda → Tutoriais. */
+  path: string;
   /** Versão atual. Suba ao acrescentar passos (com `since` igual à nova versão). */
   version: number;
   steps: readonly TourStep[];

@@ -133,7 +133,9 @@ export function createFakeSupabase() {
       const conflict = (write.args[1] as { onConflict?: string } | undefined)?.onConflict;
       rows = list.map((r) => {
         if (write.method === 'upsert' && conflict) {
-          const existing = table.find((t) => t[conflict] === r[conflict]);
+          // Chave composta: compara só as colunas que vieram (o resto tem default no banco).
+          const columns = conflict.split(',').filter((c) => c in r);
+          const existing = table.find((t) => columns.every((c) => t[c] === r[c]));
           if (existing) return Object.assign(existing, r);
         }
         const row = { id: newId(), created_at: new Date().toISOString(), ...r };

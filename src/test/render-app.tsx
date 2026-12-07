@@ -10,6 +10,7 @@ import type { ReactElement } from 'react';
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router';
 import { routes } from '@/app/router';
 import { SessionProvider } from '@/features/auth/session-provider';
+import { TourProvider } from '@/features/tour';
 import { ThemeProvider } from '@/hooks/theme-provider';
 import { THEME_STORAGE_KEY, type ThemePref } from '@/lib/theme';
 import { fake, type FakeState } from './fake-supabase';
@@ -50,7 +51,9 @@ export function renderApp(path: string, { as = 'admin', setup, theme }: RenderAp
     <QueryClientProvider client={newQueryClient()}>
       <ThemeProvider>
         <SessionProvider>
-          <RouterProvider router={router} />
+          <TourProvider>
+            <RouterProvider router={router} />
+          </TourProvider>
         </SessionProvider>
       </ThemeProvider>
     </QueryClientProvider>,

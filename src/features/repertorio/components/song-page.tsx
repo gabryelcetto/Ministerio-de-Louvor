@@ -27,6 +27,7 @@ import {
   swipeDirection,
   useEventDetail,
 } from '@/features/escalas';
+import { TourHelpButton } from '@/features/tour';
 import { Button } from '@/components/ui/button';
 import { useWakeLock } from '@/hooks/use-wake-lock';
 import { shortestSemitones } from '@/lib/audio/semitones';
@@ -281,7 +282,10 @@ function SongView({ song }: { song: SongDetail }) {
               title={song.title}
               favorite={favorites.data?.has(song.id) ?? false}
             />
-            <OverflowMenu items={menu} />
+            <TourHelpButton />
+            <span data-tour="musica-menu">
+              <OverflowMenu items={menu} />
+            </span>
           </>
         }
       />
@@ -535,7 +539,12 @@ function PlayDock({
     >
       <div className="mx-auto flex max-w-3xl flex-col gap-2">
         <SongAudioBar />
-        <div role="toolbar" aria-label="Tom" className="flex items-center gap-1.5">
+        <div
+          role="toolbar"
+          aria-label="Tom"
+          data-tour="musica-tom"
+          className="flex items-center gap-1.5"
+        >
           <DockButton label="Descer meio tom" onClick={() => onChange(semitones - 1)}>
             <Minus aria-hidden="true" className="size-5" />
           </DockButton>
@@ -589,6 +598,7 @@ function PlayDock({
             type="button"
             onClick={onSize}
             title="Tamanho da letra"
+            data-tour="musica-tamanho"
             className="flex size-11 items-center justify-center rounded-lg bg-chip font-extrabold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span aria-hidden="true">Aa</span>
@@ -654,6 +664,7 @@ function SongTabs({
     <div className="flex flex-col gap-4">
       <div
         role="tablist"
+        data-tour="musica-abas"
         aria-label="Conteúdo da música"
         onKeyDown={onKeyDown}
         className="grid grid-cols-2 rounded-xl bg-chip p-1"

@@ -2,6 +2,7 @@
  * Dados de exemplo (fictícios) para os testes de tela: um ministério pequeno com admin, uma
  * integrante, músicas com letra e cifra, um culto e um ensaio com equipe e repertório.
  */
+import { TOUR_KEYS } from '@/lib/tour/types';
 import type { Session } from '@supabase/supabase-js';
 import { PRIVACY_VERSION } from '@/lib/privacy';
 import type { FakeState } from './fake-supabase';
@@ -310,6 +311,12 @@ export function baseState(as: 'admin' | 'member' | null = 'admin'): Partial<Fake
         },
       ],
       announcement_reads: [],
+      // Tutoriais já vistos: senão eles cobririam as telas nos testes.
+      tour_progress: TOUR_KEYS.map((tour_key) => ({
+        tour_key,
+        version: 9999,
+        outcome: 'completed',
+      })),
       song_favorites: [],
       media_files: [
         {

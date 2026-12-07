@@ -4,6 +4,7 @@ import { Fab } from '@/components/common/fab';
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/states';
 import { ScreenHeader } from '@/components/layout/screen-header';
 import { usePermission } from '@/features/auth';
+import { TourHelpButton } from '@/features/tour';
 import { formatDayLabel, formatTime } from '@/lib/dates';
 import { LoadMore } from '@/components/common/load-more';
 import { useAnnouncements, useMyReads, type AnnouncementItem } from '../api';
@@ -17,19 +18,26 @@ export function AnnouncementsPage() {
 
   return (
     <>
-      <ScreenHeader title="Comunicados" subtitle="Avisos do ministério." back="/mais" />
+      <ScreenHeader
+        title="Comunicados"
+        subtitle="Avisos do ministério."
+        back="/mais"
+        actions={<TourHelpButton />}
+      />
       <section className="mx-auto flex max-w-[45rem] flex-col gap-5 pb-20">
         {query.isPending ? (
           <LoadingState label="Carregando comunicados…" />
         ) : query.isError || !query.data ? (
           <ErrorState onRetry={() => void query.refetch()} />
         ) : query.data.length === 0 ? (
-          <EmptyState>Nenhum comunicado por enquanto.</EmptyState>
+          <div data-tour="comunicados-lista">
+            <EmptyState>Nenhum comunicado por enquanto.</EmptyState>
+          </div>
         ) : (
           <>
             <ul aria-label="Comunicados" className="flex flex-col gap-3">
-              {query.data.map((a) => (
-                <li key={a.id}>
+              {query.data.map((a, index) => (
+                <li key={a.id} data-tour={index === 0 ? 'comunicados-lista' : undefined}>
                   <AnnouncementCard
                     item={a}
                     // Sem saber ainda o que já foi lido, nada aparece como "Novo".
@@ -47,7 +55,9 @@ export function AnnouncementsPage() {
           </>
         )}
       </section>
-      {canManage && <Fab to="/comunicados/novo" label="Novo comunicado" icon={Plus} />}
+      {canManage && (
+        <Fab to="/comunicados/novo" label="Novo comunicado" icon={Plus} tourId="comunicados-novo" />
+      )}
     </>
   );
 }

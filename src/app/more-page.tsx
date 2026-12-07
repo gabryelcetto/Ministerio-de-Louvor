@@ -38,9 +38,10 @@ interface MoreItem {
   newMessages?: boolean;
 }
 
-const GROUPS: { title: string; items: MoreItem[] }[] = [
+const GROUPS: { title: string; tourId: string; items: MoreItem[] }[] = [
   {
     title: 'Ministério',
+    tourId: 'mais-ministerio',
     items: [
       { to: '/integrantes', label: 'Integrantes', icon: Users },
       { to: '/comunicados', label: 'Comunicados', icon: Megaphone },
@@ -54,6 +55,7 @@ const GROUPS: { title: string; items: MoreItem[] }[] = [
   },
   {
     title: 'Ajuda e contato',
+    tourId: 'mais-ajuda',
     items: [
       {
         to: '/fale-com-a-gente',
@@ -61,11 +63,12 @@ const GROUPS: { title: string; items: MoreItem[] }[] = [
         hint: 'Problemas, ideias e dúvidas',
         icon: MessageSquare,
       },
-      { to: '/ajuda', label: 'Ajuda', hint: 'Perguntas frequentes', icon: CircleHelp },
+      { to: '/ajuda', label: 'Ajuda', hint: 'Tutoriais e perguntas frequentes', icon: CircleHelp },
     ],
   },
   {
     title: 'Configurações',
+    tourId: 'mais-configuracoes',
     items: [
       {
         to: '/configuracoes#aparencia',
@@ -85,6 +88,7 @@ const GROUPS: { title: string; items: MoreItem[] }[] = [
   },
   {
     title: 'Administração',
+    tourId: 'mais-administracao',
     items: [
       {
         to: '/fale-com-a-gente/caixa',
@@ -176,7 +180,12 @@ export function MorePage() {
       </div>
 
       {groups.map((group) => (
-        <nav key={group.title} aria-label={group.title} className="flex flex-col gap-2">
+        <nav
+          key={group.title}
+          aria-label={group.title}
+          data-tour={group.tourId}
+          className="flex flex-col gap-2"
+        >
           <h2 className="section-label px-1">{group.title}</h2>
           <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-xl border bg-card">
             {group.items.map(({ to, label, hint, icon: Icon, newMessages: counts }) => (

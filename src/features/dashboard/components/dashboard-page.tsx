@@ -61,7 +61,10 @@ function DashboardContent({ data }: { data: Dashboard }) {
       {next ? (
         <NextSchedule item={next} />
       ) : (
-        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-card p-6 text-center">
+        <div
+          data-tour="inicio-proxima-escala"
+          className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-card p-6 text-center"
+        >
           <CalendarDays aria-hidden="true" className="size-8 text-muted-foreground" />
           <p className="font-semibold">Você não está em nenhuma escala por enquanto.</p>
           <p className="text-sm text-muted-foreground">
@@ -154,45 +157,47 @@ function NextSchedule({ item }: { item: DashboardScheduleItem }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <article
-        aria-labelledby="proxima-escala"
-        className="flex flex-col gap-3 rounded-xl border border-ink bg-ink p-5 text-surface dark:border-brand dark:bg-surface dark:text-ink"
-      >
-        <p className="text-xs font-bold tracking-[0.06em] text-surface/75 uppercase dark:text-muted-foreground">
-          Sua próxima escala
-        </p>
-        <h2 id="proxima-escala" className="text-[1.375rem] leading-tight font-extrabold">
-          {item.title}
-        </h2>
-        <dl className="flex flex-col gap-1 text-sm text-surface/85 dark:text-muted-foreground">
-          <Info icon={CalendarDays} label="Data">
-            {formatDayLabel(item.startsAt)}
-          </Info>
-          <Info icon={Clock} label="Horário">
-            {formatTimeRange(item.startsAt, endsAt)}
-          </Info>
-          {item.location && (
-            <Info icon={MapPin} label="Local">
-              {item.location}
+      <div data-tour="inicio-proxima-escala" className="flex flex-col gap-3">
+        <article
+          aria-labelledby="proxima-escala"
+          className="flex flex-col gap-3 rounded-xl border border-ink bg-ink p-5 text-surface dark:border-brand dark:bg-surface dark:text-ink"
+        >
+          <p className="text-xs font-bold tracking-[0.06em] text-surface/75 uppercase dark:text-muted-foreground">
+            Sua próxima escala
+          </p>
+          <h2 id="proxima-escala" className="text-[1.375rem] leading-tight font-extrabold">
+            {item.title}
+          </h2>
+          <dl className="flex flex-col gap-1 text-sm text-surface/85 dark:text-muted-foreground">
+            <Info icon={CalendarDays} label="Data">
+              {formatDayLabel(item.startsAt)}
             </Info>
-          )}
-        </dl>
-        <p className="text-[0.9375rem] font-bold">{role}</p>
-        <Button asChild className="self-start">
-          <Link to={`/escalas/${item.eventId}#repertorio`}>
-            <Music aria-hidden="true" />
-            Ver repertório
-          </Link>
-        </Button>
-      </article>
+            <Info icon={Clock} label="Horário">
+              {formatTimeRange(item.startsAt, endsAt)}
+            </Info>
+            {item.location && (
+              <Info icon={MapPin} label="Local">
+                {item.location}
+              </Info>
+            )}
+          </dl>
+          <p className="text-[0.9375rem] font-bold">{role}</p>
+          <Button asChild className="self-start">
+            <Link to={`/escalas/${item.eventId}#repertorio`}>
+              <Music aria-hidden="true" />
+              Ver repertório
+            </Link>
+          </Button>
+        </article>
 
-      <div className="rounded-xl border bg-card p-3">
-        <PresenceActions
-          assignmentIds={item.assignmentIds}
-          startsAt={item.startsAt}
-          response={combinedResponse(item.responses)}
-          eventTitle={item.title}
-        />
+        <div className="rounded-xl border bg-card p-3">
+          <PresenceActions
+            assignmentIds={item.assignmentIds}
+            startsAt={item.startsAt}
+            response={combinedResponse(item.responses)}
+            eventTitle={item.title}
+          />
+        </div>
       </div>
 
       {songs.length > 0 && (
@@ -234,7 +239,11 @@ function Info({
 /** "Precisa de atenção" (quem monta escala): até 3 eventos dos próximos 14 dias com pendência. */
 function Attention({ items, total }: { items: Dashboard['attention']; total: number }) {
   return (
-    <section aria-labelledby="inicio-atencao" className="flex flex-col gap-2">
+    <section
+      aria-labelledby="inicio-atencao"
+      data-tour="inicio-atencao"
+      className="flex flex-col gap-2"
+    >
       <div className="flex items-center justify-between">
         <h2 id="inicio-atencao" className="section-label">
           Precisa de atenção
