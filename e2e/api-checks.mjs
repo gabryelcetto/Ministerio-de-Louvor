@@ -320,6 +320,78 @@ if (globalThis.apiSongId) {
     removed.error?.message ?? `${removed.data?.length}`,
   );
 }
+// Excluir evento (Fase K), com uma gravação de verdade no Storage. O evento sai no final.
+{
+  const { data: ev, error: createError } = await admin
+    .from('events')
+    .insert({
+      type: 'ensaio',
+      title: 'Ensaio da API (exemplo)',
+      starts_at: new Date(Date.now() + 10 * 86400000).toISOString(),
+    })
+    .select('id')
+    .single();
+  check(!createError, 'admin: cria um ensaio para excluir', createError?.message ?? '');
+  const id = ev?.id;
+
+  const direct = await admin.from('events').delete().eq('id', id).select('id');
+  check(
+    direct.error?.code === '42501',
+    'admin: DELETE direto em events é recusado (só pela RPC)',
+    direct.error?.message ?? `${direct.data?.length} apagado(s)`,
+  );
+  const active = await admin.rpc('delete_event_permanently', { p_event_id: id });
+  check(
+    active.error?.message === 'Este evento ainda não terminou. Cancele o evento antes de excluir.',
+    'admin: não exclui evento futuro ativo',
+    active.error?.message ?? 'excluiu',
+  );
+
+  const path = `rehearsal/${id}/api.wav`;
+  const blob = new Blob([new Uint8Array(64)], { type: 'audio/wav' });
+  const upload = await member.storage.from('audios').upload(path, blob);
+  const row = await member
+    .from('media_files')
+    .insert({
+      kind: 'rehearsal',
+      event_id: id,
+      storage_path: path,
+      mime_type: 'audio/wav',
+      size_bytes: blob.size,
+    })
+    .select('id');
+  check(
+    !upload.error && !row.error,
+    'integrante: envia uma gravação para o ensaio',
+    upload.error?.message ?? row.error?.message ?? '',
+  );
+
+  await admin.from('events').update({ status: 'cancelled' }).eq('id', id);
+  const refused = await member.rpc('delete_event_permanently', { p_event_id: id });
+  check(
+    refused.error?.code === '42501',
+    'integrante: não exclui evento',
+    refused.error?.message ?? 'excluiu',
+  );
+  const impact = await admin.rpc('delete_event_impact', { p_event_id: id });
+  check(
+    !impact.error && impact.data.recordings === 1 && impact.data.can_delete === true,
+    'admin: impacto mostra a gravação',
+    impact.error?.message ?? JSON.stringify(impact.data),
+  );
+  const deleted = await admin.rpc('delete_event_permanently', { p_event_id: id });
+  check(
+    !deleted.error && deleted.data.includes(path),
+    'admin: exclui o evento cancelado e recebe o caminho da gravação',
+    deleted.error?.message ?? JSON.stringify(deleted.data),
+  );
+  const removed = await admin.storage.from('audios').remove(deleted.data ?? [path]);
+  check(
+    !removed.error && removed.data.length === 1,
+    'admin: remove a gravação do evento excluído pela API do Storage',
+    removed.error?.message ?? `${removed.data?.length}`,
+  );
+}
 {
   const r = await callInvite(admin, { ...newMember, email: 'nao-e-email' });
   check(

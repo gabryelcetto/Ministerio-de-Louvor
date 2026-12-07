@@ -1299,3 +1299,40 @@ PR "feat: excluir música definitivamente e tutorial guiado" (branch
 JavaScript inicial: de 1.105,84 kB (316,69 kB com gzip) para 1.126,37 kB (323,14 kB), somando as
 duas partes. CSS: de 40,80 para 43,39 kB. A interface do tutorial fica num arquivo à parte de
 5,56 kB (2,30 kB com gzip), guardado pelo service worker para funcionar sem internet.
+
+## Fase K: excluir evento definitivamente (07/12/2026)
+
+PR "feat: excluir evento definitivamente" (branch `feat/fase-k-excluir-evento`). Migration
+`20261207090000_delete_event.sql`; sem Edge Function nova e sem dependência nova.
+
+### Arquivos
+
+| Arquivo                                                    | Para que serve                                                                                                                      |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `supabase/migrations/20261207090000_delete_event.sql`      | RPCs `delete_event_impact` e `delete_event_permanently`, fim do DELETE direto em `events` e policy de Storage para limpar gravações |
+| `supabase/tests/delete-event.test.sql`                     | quem pode, recusas, auditoria, cascata completa sem aviso nenhum e Storage                                                          |
+| `src/features/escalas/delete-event.ts`                     | quando mostrar o item, consultas e ordem banco → Storage                                                                            |
+| `src/features/escalas/components/delete-event-dialog.tsx`  | diálogo com o impacto e a confirmação digitada quando há gravações                                                                  |
+| `src/features/escalas/components/deleted-event-notice.tsx` | aviso na tela de escalas                                                                                                            |
+| `src/features/escalas/components/event-not-found.tsx`      | "Evento não encontrado" com botão de voltar (detalhe, editar e repertório)                                                          |
+| `src/components/common/deleted-notice.tsx`                 | aviso comum às exclusões de música e de evento                                                                                      |
+| `src/lib/title-match.ts`                                   | comparação do título digitado (antes em `delete-song.ts`)                                                                           |
+| `e2e/fluxos.mjs`, `e2e/api-checks.mjs`                     | cancelar e excluir pela interface; gravação real no Storage pela API                                                                |
+
+### Decisões
+
+- **Só cancelado ou terminado:** o cancelamento é o que avisa a equipe; excluir não avisa ninguém.
+  Sem horário de término, o evento dura 3 horas (mesma regra da exclusão de música).
+- **O DELETE direto em `events` deixou de existir**, senão a regra e a auditoria seriam
+  contornadas. O app não usava.
+- **Cascata conferida:** `event_assignments`, `event_songs` e `media_files` são as únicas chaves
+  para `events`, todas com `on delete cascade`. O único trigger de DELETE no caminho
+  (`event_assignments_notify`) não acha o evento e não cria aviso; o pgTAP prova.
+- **Ordem banco → Storage**, como na música: o pior caso é um arquivo sem registro, que a limpeza
+  diária apaga. O app avisa e grava `storage_cleanup_pending`.
+- **Policy nova no Storage:** quem tem `events.manage` apaga arquivos de `rehearsal/<evento>/` só
+  quando o evento já não existe.
+- **Título digitado só quando há gravação**, que é o que não dá para refazer.
+- **Notificações antigas ficam:** levam à tela de "Evento não encontrado".
+- **Comunicado agendado para a equipe do evento:** o id fica dentro do público do comunicado, sem
+  chave estrangeira. O impacto conta esses comunicados e o diálogo avisa (pendência 67).

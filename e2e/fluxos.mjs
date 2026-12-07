@@ -1379,6 +1379,31 @@ const ANNOUNCEMENT = 'Aviso só para a Isa (E2E)';
     const n = await main(page).getByText('Ensaio repetido E2E').count();
     if (n !== 2) throw new Error(`${n} eventos repetidos na lista`);
   });
+
+  await step(page, who, 'Evento: cancelar e depois excluir', async () => {
+    await main(page).getByText('Ensaio repetido E2E').first().click();
+    await page.waitForURL(/\/escalas\/[0-9a-f-]{36}$/, { timeout: 15000 });
+    const url = page.url();
+    if ((await menuItems(page)).includes('Excluir evento'))
+      throw new Error('"Excluir evento" visível em evento futuro ativo');
+    await (await menuItem(page, 'Cancelar evento')).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancelar evento' }).click();
+    await expectText(page, 'Evento cancelado');
+    await (await menuItem(page, 'Excluir evento')).click();
+    // O botão só liga depois que o banco responde o impacto.
+    await page.getByRole('dialog').getByRole('button', { name: 'Excluir evento' }).click();
+    await page.waitForURL(/\/escalas$/, { timeout: 15000 });
+    await expectText(page, /foi excluído definitivamente/);
+    await page.goto(`${BASE}/escalas?ver=todas`);
+    await page.waitForLoadState('networkidle');
+    const n = await main(page).getByText('Ensaio repetido E2E').count();
+    if (n !== 1) throw new Error(`${n} eventos repetidos depois de excluir um`);
+    // O endereço antigo (como o de uma notificação) avisa e leva de volta.
+    await page.goto(url);
+    await page.getByRole('heading', { name: 'Evento não encontrado' }).waitFor();
+    await page.getByRole('link', { name: 'Voltar para as escalas' }).click();
+    await page.waitForURL(/\/escalas$/);
+  });
   await context.close();
 }
 
