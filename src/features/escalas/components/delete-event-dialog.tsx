@@ -51,7 +51,11 @@ export function DeleteEventDialog({
     void once(async () => {
       const result = await remove.mutateAsync();
       onDeleted(result);
-      client.removeQueries({ predicate: ({ queryKey }) => queryKey.includes(eventId) });
+      // A do impacto fica de fora: o diálogo ainda está na tela e, sem ela, perguntaria de novo
+      // por um evento que não existe mais (ela já some sozinha ao fechar, gcTime 0).
+      client.removeQueries({
+        predicate: ({ queryKey }) => queryKey.includes(eventId) && queryKey[1] !== 'delete-impact',
+      });
     }).catch(() => {
       // O erro aparece no diálogo; o evento pode ter mudado (alguém reativou).
       void impact.refetch();

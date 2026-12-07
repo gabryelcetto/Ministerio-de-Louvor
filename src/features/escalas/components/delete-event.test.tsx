@@ -100,6 +100,8 @@ describe('Excluir evento', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/escalas'));
     expect(await screen.findByText(`“${TITLE}” foi excluído definitivamente.`)).toBeTruthy();
     expect(rpcCalls('delete_event_permanently')).toHaveLength(1);
+    // Depois de excluir, nada pergunta de novo pelo impacto (o banco diria "não encontrado").
+    expect(rpcCalls('delete_event_impact')).toHaveLength(1);
     expect(screen.queryByRole('list', { name: 'Arquivos que ficaram' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Fechar aviso' }));
     expect(screen.queryByText(`“${TITLE}” foi excluído definitivamente.`)).toBeNull();
