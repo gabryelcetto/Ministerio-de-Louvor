@@ -41,6 +41,7 @@ select table_privs_are(
     -- Fale com a gente: INSERT só em algumas colunas (abaixo); resposta só por RPC
     when 'feedback' then array['SELECT']
     when 'app_settings' then array['SELECT'] -- escrita só por set_app_setting
+    when 'songs' then array['INSERT', 'SELECT', 'UPDATE'] -- excluir só pela RPC
     else array['DELETE', 'INSERT', 'SELECT', 'UPDATE']
   end::name[],
   format('authenticated: privilégios de tabela em %s', t.tablename)

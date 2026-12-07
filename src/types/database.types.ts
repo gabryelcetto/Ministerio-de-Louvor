@@ -655,6 +655,12 @@ isOneToOne: false
 "delete_ministry_function":
 { Args: { "p_id": number }; Returns: undefined
                            },
+"delete_song_impact":
+{ Args: { "p_song_id": string }; Returns: Json
+                           },
+"delete_song_permanently":
+{ Args: { "p_song_id": string }; Returns: string[]
+                           },
 "duplicate_event":
 { Args: { "p_event_id": string,"p_starts_at": string }; Returns: string
                            },
@@ -775,6 +781,11 @@ isOneToOne: false
                            },
 "setup_new_member":
 { Args: { "p_access_role": Database["public"]['Enums']["access_role"],"p_display_name": string,"p_full_name": string,"p_function_ids": (number)[],"p_user_id": string }; Returns: undefined
+                           },
+"song_future_events":
+{ Args: { "p_song_id": string }; Returns: {
+              "id": string,"starts_at": string,"title": string
+            }[]
                            },
 "submit_feedback":
 { Args: { "p_body": string,"p_context"?: Json,"p_kind": Database["public"]['Enums']["feedback_kind"] }; Returns: string

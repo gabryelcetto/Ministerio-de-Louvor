@@ -275,12 +275,50 @@ const admin = await login('admin@demo.local');
   );
 }
 if (globalThis.apiSongId) {
-  const { data, error } = await admin
-    .from('songs')
-    .delete()
-    .eq('id', globalThis.apiSongId)
-    .select('id');
-  check(!error && data.length === 1, 'admin: apaga música (songs.delete)', error?.message ?? '');
+  const id = globalThis.apiSongId;
+  const direct = await admin.from('songs').delete().eq('id', id).select('id');
+  check(
+    direct.error?.code === '42501',
+    'admin: DELETE direto em songs é recusado (só pela RPC)',
+    direct.error?.message ?? `${direct.data?.length} apagada(s)`,
+  );
+  const active = await admin.rpc('delete_song_permanently', { p_song_id: id });
+  check(
+    active.error?.message === 'Só é possível excluir definitivamente uma música arquivada.',
+    'admin: não exclui de vez música que não está arquivada',
+    active.error?.message ?? 'excluiu',
+  );
+  await admin.from('songs').update({ archived_at: new Date().toISOString() }).eq('id', id);
+
+  // Um áudio de referência de verdade no Storage: a RPC devolve o caminho e o admin remove.
+  const path = `reference/${id}/api.wav`;
+  const upload = await admin.storage
+    .from('audios')
+    .upload(path, new Blob([new Uint8Array(64)], { type: 'audio/wav' }));
+  check(
+    !upload.error,
+    'admin: envia áudio de referência para a música',
+    upload.error?.message ?? '',
+  );
+
+  const impact = await admin.rpc('delete_song_impact', { p_song_id: id });
+  check(
+    !impact.error && impact.data.future_events.length === 0,
+    'admin: impacto da exclusão sem evento futuro',
+    impact.error?.message ?? JSON.stringify(impact.data),
+  );
+  const deleted = await admin.rpc('delete_song_permanently', { p_song_id: id });
+  check(
+    !deleted.error && deleted.data.includes(path),
+    'admin: exclui de vez e recebe o caminho do arquivo',
+    deleted.error?.message ?? JSON.stringify(deleted.data),
+  );
+  const removed = await admin.storage.from('audios').remove(deleted.data ?? [path]);
+  check(
+    !removed.error && removed.data.length === 1,
+    'admin: remove o arquivo da música excluída pela API do Storage',
+    removed.error?.message ?? `${removed.data?.length}`,
+  );
 }
 {
   const r = await callInvite(admin, { ...newMember, email: 'nao-e-email' });

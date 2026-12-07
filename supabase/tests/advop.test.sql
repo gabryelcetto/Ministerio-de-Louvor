@@ -125,10 +125,10 @@ select throws_ok(
   '42501', 'Sem permissão para arquivar músicas.',
   'integrante NÃO arquiva'
 );
-delete from public.songs where title = 'Canção de teste editada (exemplo)';
-select isnt_empty(
-  $$select 1 from public.songs where title = 'Canção de teste editada (exemplo)'$$,
-  'integrante NÃO exclui música (RLS ignora o DELETE)'
+select throws_ok(
+  $$delete from public.songs where title = 'Canção de teste editada (exemplo)'$$,
+  '42501', null,
+  'integrante NÃO exclui música (sem DELETE na tabela)'
 );
 select throws_ok(
   $$update public.songs set created_by = null where title = 'Canção de teste editada (exemplo)'$$,
