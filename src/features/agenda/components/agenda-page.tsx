@@ -55,7 +55,7 @@ export function AgendaPage() {
         <p className="text-sm text-muted-foreground">Cultos, ensaios e eventos do ministério.</p>
       </header>
 
-      <nav aria-label="Mês" className="flex items-center gap-2">
+      <nav aria-label="Mês" data-tour="agenda-mes" className="flex items-center gap-2">
         <Button
           type="button"
           variant="outline"
@@ -87,7 +87,12 @@ export function AgendaPage() {
         </Button>
       </nav>
 
-      <div role="group" aria-label="Filtrar por tipo" className="flex flex-wrap gap-2">
+      <div
+        role="group"
+        aria-label="Filtrar por tipo"
+        data-tour="agenda-filtros"
+        className="flex flex-wrap gap-2"
+      >
         {FILTERS.map((value) => {
           const style = value === 'todos' ? null : EVENT_TYPE_STYLES[value];
           const Icon = style?.icon;
@@ -122,18 +127,26 @@ export function AgendaPage() {
           items={filter === 'todos' ? query.data : query.data.filter((e) => e.type === filter)}
         />
       )}
-      {canCreate && <Fab to="/escalas/montar?novo=1" label="Novo evento" icon={Plus} />}
+      {canCreate && (
+        <Fab to="/escalas/montar?novo=1" label="Novo evento" icon={Plus} tourId="agenda-novo" />
+      )}
     </section>
   );
 }
 
 function AgendaList({ items, label }: { items: AgendaItem[]; label: string }) {
-  if (items.length === 0) return <EmptyState>Nenhum evento em {label}.</EmptyState>;
+  if (items.length === 0) {
+    return (
+      <div data-tour="agenda-lista">
+        <EmptyState>Nenhum evento em {label}.</EmptyState>
+      </div>
+    );
+  }
   const now = new Date();
 
   return (
     <div className="flex flex-col gap-6">
-      {groupByDay(items, (e) => e.starts_at).map(({ day, items: dayItems }) => {
+      {groupByDay(items, (e) => e.starts_at).map(({ day, items: dayItems }, dayIndex) => {
         const first = dayItems[0];
         if (!first) return null;
         const headingId = `dia-${day}`;
@@ -146,10 +159,13 @@ function AgendaList({ items, label }: { items: AgendaItem[]; label: string }) {
               {formatDayLabel(first.starts_at)}
             </h2>
             <ul className="flex flex-col gap-2">
-              {dayItems.map((event) => {
+              {dayItems.map((event, index) => {
                 const past = isPastEvent(event, now);
                 return (
-                  <li key={event.id}>
+                  <li
+                    key={event.id}
+                    data-tour={dayIndex === 0 && index === 0 ? 'agenda-lista' : undefined}
+                  >
                     <EventCard event={event} past={past}>
                       {past && (
                         <span className="text-caption text-muted-foreground">Já aconteceu</span>

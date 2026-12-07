@@ -93,6 +93,21 @@ for (const [tema, theme] of Object.entries(THEMES)) {
     await shoot(page, `${tema}-7-mais`);
   });
 
+  test(`tutorial guiado — tema ${tema}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await setTheme(page, theme);
+    await login(page);
+
+    // A conta demo já viu os tutoriais: o "?" reabre.
+    await page.goto('/');
+    await expect(page.getByText('Sua próxima escala')).toBeVisible();
+    await page.getByRole('button', { name: 'Rever o tutorial desta tela' }).click();
+    await expect(page.getByRole('dialog', { name: 'Este é o seu Início' })).toBeVisible();
+    await page.getByRole('button', { name: 'Próximo' }).click();
+    await expect(page.getByRole('dialog', { name: 'Sua próxima escala' })).toBeVisible();
+    await shoot(page, `${tema}-14-tutorial`);
+  });
+
   test(`modal de tema no primeiro acesso — tema ${tema}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme });
     await setTheme(page, null);

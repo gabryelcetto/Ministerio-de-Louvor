@@ -5,6 +5,7 @@ import {
 } from '@tanstack/react-query-persist-client';
 import { useState, type ReactNode } from 'react';
 import { SessionProvider } from '@/features/auth/session-provider';
+import { TourProvider } from '@/features/tour';
 import { ThemeProvider } from '@/hooks/theme-provider';
 import {
   OFFLINE_CACHE_BUSTER,
@@ -15,7 +16,7 @@ import {
 
 /**
  * Providers globais: TanStack Query (cache das consultas, salvo no aparelho para o modo
- * offline), tema e sessão do Supabase Auth.
+ * offline), tema, sessão do Supabase Auth e tutorial guiado.
  */
 export function AppProviders({ children }: { children: ReactNode }) {
   const [queryClient] = useState(
@@ -50,7 +51,9 @@ export function AppProviders({ children }: { children: ReactNode }) {
       onSuccess={() => void queryClient.invalidateQueries()}
     >
       <ThemeProvider>
-        <SessionProvider>{children}</SessionProvider>
+        <SessionProvider>
+          <TourProvider>{children}</TourProvider>
+        </SessionProvider>
       </ThemeProvider>
     </PersistQueryClientProvider>
   );

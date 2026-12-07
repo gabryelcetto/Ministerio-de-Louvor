@@ -282,6 +282,36 @@ Itens que dependem do dono do projeto ou que ficaram em aberto. Cada item diz **
   tenta clicar nele.
 - **O que fazer:** trocar o clique pela conferência de que o botão está desativado.
 
+### 61. Publicar a exclusão de música e o tutorial na nuvem — dono
+
+Depois do merge do PR da Fase J: `git pull` e `npx.cmd supabase db push --remote`
+(`20261129090000_delete_song.sql` e `20261129100000_tour_progress.sql`). Publique o banco logo:
+o app novo sem as migrations não exclui músicas e não guarda o que já foi visto no tutorial (ele
+não aparece, porque não há como saber).
+
+### 62. Arquivos que sobram ao excluir uma música — baixo
+
+Se um áudio não sair do Storage depois da exclusão, o app avisa na tela e registra os caminhos. A
+limpeza diária apaga arquivos sem registro; para conferir:
+
+```sql
+select created_at, entity_id as musica, details -> 'paths' as caminhos
+from public.audit_logs
+where action = 'storage_cleanup_pending'
+order by created_at desc;
+```
+
+### 63. Incluir o tutorial na lista de dados da política de privacidade — próximo aumento de versão
+
+`tour_progress` guarda quais tutoriais a pessoa viu (e se concluiu ou pulou). Para não pedir novo
+aceite a todos só por isso, `PRIVACY_VERSION` não mudou. No próximo aumento de versão, acrescentar
+essa linha à lista de dados.
+
+### 64. Fase J: conferir em celulares de verdade — dono / baixo
+
+Posição do cartão com a área segura do iPhone, foco e leitor de tela (TalkBack/VoiceOver) e o
+tutorial sem internet.
+
 ## Resolvidas recentemente
 
 - **6. Público dos comunicados** — PR "feat(gestao)" (Fase G): o comunicado tem público e o banco

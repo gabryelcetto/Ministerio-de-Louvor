@@ -12,6 +12,7 @@ import {
   Plus,
   RotateCcw,
   SquarePen,
+  Trash2,
 } from 'lucide-react';
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
@@ -26,6 +27,7 @@ import {
   swipeDirection,
   useEventDetail,
 } from '@/features/escalas';
+import { TourHelpButton } from '@/features/tour';
 import { Button } from '@/components/ui/button';
 import { useWakeLock } from '@/hooks/use-wake-lock';
 import { shortestSemitones } from '@/lib/audio/semitones';
@@ -56,6 +58,7 @@ import {
   transposeLegend,
 } from '../song-key';
 import { ChordSheet } from './chord-sheet';
+import { DeleteSongDialog } from './delete-song-dialog';
 import { ArchiveSongDialog, SongDataEditor } from './song-data-editor';
 import { ChordsEditor, LyricsEditor, OfficialKeyEditor } from './song-editors';
 import { LABELS } from '@/lib/messages';
@@ -103,6 +106,7 @@ function SongView({ song }: { song: SongDetail }) {
   const [size, setSizeState] = useState<TextSizeIndex>(() => readTextSize());
   const [editing, setEditing] = useState<Editing>(null);
   const [archiving, setArchiving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const canEditChords = usePermission('chords.edit_official');
   const canSetKey = usePermission('songs.set_official_key');
@@ -243,6 +247,17 @@ function SongView({ song }: { song: SongDetail }) {
               },
         ]
       : []),
+    // Só depois de arquivada: apagar de vez é um segundo passo, consciente.
+    ...(canArchive && song.archived_at
+      ? [
+          {
+            label: 'Excluir definitivamente',
+            icon: Trash2,
+            destructive: true,
+            onSelect: () => setDeleting(true),
+          },
+        ]
+      : []),
   ];
 
   const media = safeMediaUrl(song.media_url);
@@ -267,7 +282,10 @@ function SongView({ song }: { song: SongDetail }) {
               title={song.title}
               favorite={favorites.data?.has(song.id) ?? false}
             />
-            <OverflowMenu items={menu} />
+            <TourHelpButton />
+            <span data-tour="musica-menu">
+              <OverflowMenu items={menu} />
+            </span>
           </>
         }
       />
@@ -278,6 +296,20 @@ function SongView({ song }: { song: SongDetail }) {
         open={archiving}
         onClose={() => setArchiving(false)}
       />
+      {canArchive && song.archived_at && (
+        <DeleteSongDialog
+          songId={song.id}
+          title={song.title}
+          open={deleting}
+          onClose={() => setDeleting(false)}
+          onDeleted={({ leftover }) =>
+            void navigate('/repertorio?filtro=arquivadas', {
+              replace: true,
+              state: { deletedSong: { title: song.title, leftover } },
+            })
+          }
+        />
+      )}
 
       {sequence && (
         <nav
@@ -507,7 +539,12 @@ function PlayDock({
     >
       <div className="mx-auto flex max-w-3xl flex-col gap-2">
         <SongAudioBar />
-        <div role="toolbar" aria-label="Tom" className="flex items-center gap-1.5">
+        <div
+          role="toolbar"
+          aria-label="Tom"
+          data-tour="musica-tom"
+          className="flex items-center gap-1.5"
+        >
           <DockButton label="Descer meio tom" onClick={() => onChange(semitones - 1)}>
             <Minus aria-hidden="true" className="size-5" />
           </DockButton>
@@ -561,6 +598,7 @@ function PlayDock({
             type="button"
             onClick={onSize}
             title="Tamanho da letra"
+            data-tour="musica-tamanho"
             className="flex size-11 items-center justify-center rounded-lg bg-chip font-extrabold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span aria-hidden="true">Aa</span>
@@ -626,6 +664,7 @@ function SongTabs({
     <div className="flex flex-col gap-4">
       <div
         role="tablist"
+        data-tour="musica-abas"
         aria-label="Conteúdo da música"
         onKeyDown={onKeyDown}
         className="grid grid-cols-2 rounded-xl bg-chip p-1"

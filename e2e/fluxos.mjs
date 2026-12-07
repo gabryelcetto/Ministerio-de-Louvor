@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
+import { markToursSeen } from './tours.mjs';
 import { makeWav } from './wav.mjs';
 
 const BASE = process.env.BASE ?? 'http://localhost:5173';
@@ -834,6 +835,8 @@ let temporaryPassword = '';
   });
   await context.close();
 }
+// O tutorial tem cenário próprio (no fim): nos demais roteiros ele cobriria as telas.
+await markToursSeen();
 
 {
   const { context, page } = await session(NEW_EMAIL, MOBILE, temporaryPassword);
@@ -1672,6 +1675,133 @@ const whatsappButton = (page) => page.getByRole('link', { name: 'Falar pelo What
       throw new Error('vê a caixa de entrada no menu');
   });
   await context.close();
+}
+
+// =============================================================================== TUTORIAL
+// Conta recém-criada: privacidade → tema → tutorial do Início; conclui e não volta (conferido
+// no banco, sem a cópia do aparelho); "?" reabre; Ajuda → "Rever todos". No fim a conta é
+// excluída (com progresso gravado).
+{
+  const { API_URL, SERVICE_ROLE_KEY } = process.env;
+  const adminApi = (path, init = {}) =>
+    fetch(`${API_URL}/auth/v1/admin/users${path}`, {
+      ...init,
+      headers: {
+        apikey: SERVICE_ROLE_KEY,
+        Authorization: `Bearer ${SERVICE_ROLE_KEY}`,
+        'Content-Type': 'application/json',
+      },
+    });
+  const email = 'tutorial-e2e@demo.local';
+  const created = await adminApi('', {
+    method: 'POST',
+    body: JSON.stringify({ email, password: PASSWORD, email_confirm: true }),
+  });
+  const { id } = await created.json();
+  if (!created.ok || !id) throw new Error(`conta do tutorial: ${created.status}`);
+
+  const who = 'tutorial';
+  const tour = (page, name) => page.getByRole('dialog', { name, exact: true });
+  const anyTour = (page) => page.getByRole('button', { name: 'Pular tutorial' });
+  const help = (page) => page.getByRole('button', { name: 'Rever o tutorial desta tela' });
+  /** O cartão tem de caber inteiro na janela. */
+  const cardFits = async (page) => {
+    const box = await page.locator('dialog [data-placement]').boundingBox();
+    const view = page.viewportSize();
+    if (!box || box.x < 0 || box.y < 0) throw new Error(`cartão fora: ${JSON.stringify(box)}`);
+    if (box.x + box.width > view.width + 1 || box.y + box.height > view.height + 1)
+      throw new Error(`cartão cortado: ${JSON.stringify(box)}`);
+  };
+  /** Avança até o último passo, conferindo o cartão em cada um. */
+  const walk = async (page) => {
+    const next = page.getByRole('button', { name: 'Próximo', exact: true });
+    for (let i = 0; i < 8 && (await next.count()); i++) {
+      await page.waitForTimeout(300);
+      await cardFits(page);
+      await next.click();
+    }
+    await page.waitForTimeout(300);
+    await cardFits(page);
+  };
+
+  {
+    const { context, page } = await session(email, MOBILE, PASSWORD, { theme: null });
+
+    await step(page, who, 'Conta nova: privacidade, depois tema, só então o tutorial', async () => {
+      await page.getByRole('heading', { name: 'Seus dados no app' }).waitFor({ timeout: 15000 });
+      if (await anyTour(page).count()) throw new Error('tutorial antes do aceite');
+      await page.getByRole('checkbox', { name: 'Li e concordo' }).check();
+      await page.getByRole('button', { name: 'Continuar' }).click();
+      const theme = page.getByRole('dialog', { name: 'Como você prefere ver o app?' });
+      await theme.waitFor();
+      await page.waitForTimeout(1500);
+      if (await anyTour(page).count()) throw new Error('tutorial por cima da escolha de tema');
+      await theme.getByRole('button', { name: 'Continuar' }).click();
+      await tour(page, 'Este é o seu Início').waitFor();
+      await page.getByText('Passo 1 de 4', { exact: true }).waitFor();
+      await cardFits(page);
+    });
+
+    await step(page, who, 'Avança, conclui e não volta ao recarregar', async () => {
+      await walk(page);
+      await page.getByRole('button', { name: 'Concluir' }).click();
+      await anyTour(page).waitFor({ state: 'hidden' });
+      await page.waitForLoadState('networkidle');
+      // Sem a cópia do aparelho: quem lembra é o banco.
+      await page.evaluate(() => {
+        for (const key of Object.keys(localStorage))
+          if (key.startsWith('louvor.tours.')) localStorage.removeItem(key);
+      });
+      await page.reload();
+      await page.waitForLoadState('networkidle');
+      await page.waitForTimeout(2000);
+      if (await anyTour(page).count()) throw new Error('o tutorial reapareceu');
+    });
+
+    await step(page, who, 'O "?" do cabeçalho reabre e Esc fecha', async () => {
+      await help(page).click();
+      await tour(page, 'Este é o seu Início').waitFor();
+      await page.keyboard.press('Escape');
+      await anyTour(page).waitFor({ state: 'hidden' });
+    });
+
+    await step(page, who, 'Ajuda → Rever todos: Início e Agenda voltam a aparecer', async () => {
+      await page.goto(`${BASE}/ajuda`);
+      await page.getByRole('button', { name: 'Rever todos' }).click();
+      await page.waitForURL((u) => u.pathname === '/');
+      await tour(page, 'Este é o seu Início').waitFor();
+      await page.getByRole('button', { name: 'Pular tutorial' }).click();
+      await page.goto(`${BASE}/agenda`);
+      await tour(page, 'Navegue pelos meses').waitFor();
+      await walk(page);
+      await page.getByRole('button', { name: 'Concluir' }).click();
+      await anyTour(page).waitFor({ state: 'hidden' });
+    });
+
+    await step(page, who, 'Música (celular): o cartão cabe em todos os passos', async () => {
+      await page.goto(`${BASE}/repertorio/${SONG}`);
+      await tour(page, 'Cifra e letra').waitFor();
+      await walk(page);
+    });
+    await context.close();
+  }
+
+  {
+    const { context, page } = await session(email, DESKTOP);
+    await step(page, who, 'Computador: balão ao lado do menu, dentro da janela', async () => {
+      await page.waitForTimeout(1500);
+      await help(page).click();
+      await tour(page, 'Este é o seu Início').waitFor();
+      await walk(page);
+      await page.getByRole('heading', { name: 'Menu', exact: true }).waitFor();
+    });
+    await context.close();
+  }
+
+  const removed = await adminApi(`/${id}`, { method: 'DELETE' });
+  const detail = removed.ok ? '' : `${removed.status} ${await removed.text()}`;
+  results.push({ who, label: 'Excluir a conta com tutoriais gravados', ok: removed.ok, detail });
+  console.log(`${removed.ok ? '✅' : '❌'} [${who}] Excluir a conta com tutoriais gravados`);
 }
 
 await browser.close();

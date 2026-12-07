@@ -16,6 +16,7 @@ import { FlameLogo } from '@/components/brand/flame-logo';
 import { OfflineBanner } from '@/components/common/offline-banner';
 import { brand } from '@/config/brand';
 import { unreadLabel, useUnreadCount } from '@/features/notificacoes';
+import { TourHelpButton, TourHost } from '@/features/tour';
 import { rememberPage } from '@/lib/feedback';
 import { cn } from '@/lib/utils';
 import { activePrimary, isMainScreen } from './nav';
@@ -61,6 +62,7 @@ function NotificationsBell() {
   return (
     <Link
       to="/notificacoes"
+      data-tour="sino"
       aria-label={`Notificações: ${unreadLabel(unread)}`}
       className="relative flex size-11 items-center justify-center rounded-lg hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
@@ -70,7 +72,7 @@ function NotificationsBell() {
   );
 }
 
-/** Topo das telas principais: chama + "Louvor ADVOP" à esquerda, sino à direita. */
+/** Topo das telas principais: chama + "Louvor ADVOP" à esquerda; "?" e sino à direita. */
 function MainHeader() {
   return (
     <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between border-b bg-background/95 px-4 backdrop-blur md:px-8">
@@ -81,7 +83,10 @@ function MainHeader() {
         <FlameLogo />
         <span className="text-[1.0625rem] font-extrabold tracking-tight">{brand.shortName}</span>
       </Link>
-      <NotificationsBell />
+      <div className="flex items-center gap-1">
+        <TourHelpButton />
+        <NotificationsBell />
+      </div>
     </header>
   );
 }
@@ -105,7 +110,11 @@ function SideNav({ active }: { active: string | null }) {
         <FlameLogo tile className="size-9" />
         <span className="text-[1.0625rem] font-extrabold tracking-tight">{brand.shortName}</span>
       </Link>
-      <nav aria-label="Navegação principal" className="flex flex-1 flex-col gap-1">
+      <nav
+        aria-label="Navegação principal"
+        data-tour="nav-principal"
+        className="flex flex-1 flex-col gap-1"
+      >
         {PRIMARY.map(({ to, label, icon: Icon }) => (
           <Link
             key={to}
@@ -136,6 +145,7 @@ function BottomNav({ active }: { active: string | null }) {
   return (
     <nav
       aria-label="Navegação principal"
+      data-tour="nav-principal"
       className="fixed inset-x-0 bottom-0 z-40 border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       <ul className="grid grid-cols-5 gap-1 px-1 py-1.5">
@@ -200,6 +210,7 @@ export function AppShell() {
         <BottomNav active={active} />
       </div>
       <ThemeChoiceDialog />
+      <TourHost />
     </div>
   );
 }

@@ -380,3 +380,63 @@ ambiente de teste.
 | --- | ------------------------------- | ------------------------------ |
 | 1   | Abrir cada pergunta             | Resposta curta; fecha ao tocar |
 | 2   | **Não achou? Fale com a gente** | Abre o formulário              |
+
+## Excluir música definitivamente (admin)
+
+| #   | Passo                                                  | Esperado                                                        |
+| --- | ------------------------------------------------------ | --------------------------------------------------------------- |
+| 1   | Numa música ativa, abrir o menu ⋯                      | Há **Excluir** (arquiva), mas não **Excluir definitivamente**   |
+| 2   | Arquivar e abrir **Repertório → Arquivadas**           | **Desarquivar** e **Excluir definitivamente** na linha          |
+| 3   | Tocar em **Excluir definitivamente**                   | Mostra o que será perdido; botão desligado até digitar o título |
+| 4   | Digitar o título em minúsculas, com espaços nas pontas | O botão liga                                                    |
+| 5   | Confirmar                                              | Aviso de música excluída; ela não aparece mais em lugar nenhum  |
+| 6   | Conferir **Mais → Atividade recente**                  | "Excluiu a música definitivamente"                              |
+| 7   | Entrar como integrante                                 | Não há "Arquivadas" nem opção de excluir de vez                 |
+
+## Excluir música: bloqueio por escala futura
+
+| #   | Passo                                                                       | Esperado                                                                     |
+| --- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| 1   | Arquivar uma música que está num culto futuro e tentar excluir              | Não deixa; lista os eventos, com link                                        |
+| 2   | Tirar a música desses repertórios (ou cancelar os eventos) e tentar de novo | Deixa excluir                                                                |
+| 3   | Excluir uma música usada só em eventos passados                             | Avisa quantos eventos perdem o item; a numeração do repertório segue 1, 2, 3 |
+
+## Excluir comunicado (admin)
+
+| #   | Passo                                                 | Esperado                  |
+| --- | ----------------------------------------------------- | ------------------------- |
+| 1   | Abrir um comunicado, menu ⋯ → **Excluir** e confirmar | Some da lista e do Início |
+| 2   | Entrar como integrante                                | O comunicado não aparece  |
+
+## Tutorial guiado
+
+| #   | Passo                                                             | Esperado                                                               |
+| --- | ----------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| 1   | Entrar com uma conta nova                                         | Privacidade → escolha do tema → só então o tutorial do Início          |
+| 2   | **Próximo** e **Voltar**                                          | O destaque acompanha o que é explicado; "Passo X de Y" e a barra andam |
+| 3   | **Concluir** e recarregar                                         | Pequena animação no último passo; não aparece de novo                  |
+| 4   | Abrir Escalas, Repertório, uma música, Agenda, Comunicados e Mais | Cada tela mostra o seu tutorial só na primeira vez                     |
+| 5   | **Pular tutorial** (ou Esc no computador)                         | Fecha e não volta                                                      |
+| 6   | Mudar de tela com o botão voltar do aparelho no meio do tutorial  | Fecha; volta a aparecer na próxima visita                              |
+| 7   | Entrar como integrante                                            | Não há passos de montar escala, publicar comunicado etc.               |
+
+## Rever o tutorial
+
+| #   | Passo                                      | Esperado                                                        |
+| --- | ------------------------------------------ | --------------------------------------------------------------- |
+| 1   | Tocar no **?** no alto da tela             | O tutorial daquela tela recomeça do início                      |
+| 2   | **Mais → Ajuda → Tutoriais → Agenda**      | Abre a Agenda já com o tutorial                                 |
+| 3   | **Rever todos**                            | Volta ao Início com o tutorial; as outras telas mostram de novo |
+| 4   | Entrar com a mesma conta em outro aparelho | O que já foi visto não se repete                                |
+
+## Tutorial sem internet, no tema escuro e no celular
+
+| #   | Passo                                                                                     | Esperado                                                                  |
+| --- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| 1   | Em modo avião, abrir telas já vistas                                                      | Nenhum tutorial repetido e nada trava                                     |
+| 2   | Em modo avião, concluir um tutorial ainda não visto; reconectar e abrir em outro aparelho | Continua marcado como visto                                               |
+| 3   | Em modo avião, abrir **Ajuda**                                                            | **Rever todos** desligado                                                 |
+| 4   | Tema escuro                                                                               | Textos e botões do cartão legíveis                                        |
+| 5   | Celular (inclusive iPhone)                                                                | Cartão embaixo, acima da área do sistema; não cobre o que está explicando |
+| 6   | Computador                                                                                | Balão perto do elemento, sem sair da janela                               |
+| 7   | Com "reduzir movimento" ligado no aparelho                                                | Sem animações                                                             |

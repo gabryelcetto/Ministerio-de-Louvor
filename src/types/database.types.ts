@@ -543,6 +543,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"tour_progress": {
+                  Row: {
+                    "outcome": string,"tour_key": string,"updated_at": string,"user_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "outcome": string,"tour_key": string,"updated_at"?: string,"user_id"?: string,"version": number
+                  }
+                  Update: {
+                    "outcome"?: string,"tour_key"?: string,"updated_at"?: string,"user_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "tour_progress_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"user_permissions": {
                   Row: {
                     "effect": string,"permission_key": string,"user_id": string
@@ -655,6 +675,12 @@ isOneToOne: false
 "delete_ministry_function":
 { Args: { "p_id": number }; Returns: undefined
                            },
+"delete_song_impact":
+{ Args: { "p_song_id": string }; Returns: Json
+                           },
+"delete_song_permanently":
+{ Args: { "p_song_id": string }; Returns: (string)[]
+                           },
 "duplicate_event":
 { Args: { "p_event_id": string,"p_starts_at": string }; Returns: string
                            },
@@ -731,6 +757,9 @@ isOneToOne: false
 "remind_announcement":
 { Args: { "p_id": string }; Returns: number
                            },
+"reset_my_tours":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "respond_assignment":
 { Args: { "p_assignment_id": string,"p_note"?: string,"p_response": string,"p_suggested_user_id"?: string }; Returns: undefined
                            },
@@ -775,6 +804,11 @@ isOneToOne: false
                            },
 "setup_new_member":
 { Args: { "p_access_role": Database["public"]['Enums']["access_role"],"p_display_name": string,"p_full_name": string,"p_function_ids": (number)[],"p_user_id": string }; Returns: undefined
+                           },
+"song_future_events":
+{ Args: { "p_song_id": string }; Returns: {
+              "id": string,"starts_at": string,"title": string
+            }[]
                            },
 "submit_feedback":
 { Args: { "p_body": string,"p_context"?: Json,"p_kind": Database["public"]['Enums']["feedback_kind"] }; Returns: string

@@ -1,7 +1,7 @@
-import { ArchiveRestore, Headphones, Plus, Search, Star } from 'lucide-react';
+import { ArchiveRestore, Headphones, Plus, Search, Star, Trash2 } from 'lucide-react';
 import { FavoriteToggle } from './favorite-toggle';
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import { KeyChip } from '@/components/common/key-chip';
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/states';
 import { Button } from '@/components/ui/button';
@@ -32,6 +32,8 @@ import {
   type SongStat,
 } from '../song-list';
 import { LABELS } from '@/lib/messages';
+import { DeleteSongDialog } from './delete-song-dialog';
+import { DeletedSongNotice, type DeletedSong } from './deleted-song-notice';
 
 /** Espera o usuário parar de digitar antes de consultar o banco. */
 function useDebounced<T>(value: T, delay = 250): T {
@@ -46,6 +48,13 @@ function useDebounced<T>(value: T, delay = 250): T {
 /** Repertório: busca sem acento (search_songs) + filtro por categoria. Estado na URL. */
 export function SongsPage() {
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  // Vindo da tela da música apagada. Lido uma vez: gravar a busca na URL descarta o state.
+  const [deleted, setDeleted] = useState<DeletedSong | null>(
+    () => (location.state as { deletedSong?: DeletedSong } | null)?.deletedSong ?? null,
+  );
+  const [toDelete, setToDelete] = useState<SongListItem | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const category = params.get('categoria');
   const [text, setText] = useState(params.get('busca') ?? '');
   const query = useDebounced(text);
@@ -103,7 +112,23 @@ export function SongsPage() {
     <section className="mx-auto flex max-w-[45rem] flex-col gap-4">
       <h1 className="text-screen-title">Repertório</h1>
 
-      <div className="relative">
+      {deleted && <DeletedSongNotice deleted={deleted} onDismiss={() => setDeleted(null)} />}
+      {/* Fora da lista: continua montado quando a música sai dela. */}
+      {toDelete && (
+        <DeleteSongDialog
+          key={toDelete.id}
+          songId={toDelete.id}
+          title={toDelete.title}
+          open={deleteOpen}
+          onClose={() => setDeleteOpen(false)}
+          onDeleted={({ leftover }) => {
+            setDeleteOpen(false);
+            setDeleted({ title: toDelete.title, leftover });
+          }}
+        />
+      )}
+
+      <div data-tour="repertorio-busca" className="relative">
         <Search
           aria-hidden="true"
           className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground"
@@ -119,7 +144,7 @@ export function SongsPage() {
         />
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div data-tour="repertorio-filtros" className="flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-2 text-sm font-semibold">
           Ordenar por
           <select
@@ -190,13 +215,15 @@ export function SongsPage() {
       ) : songs.isError ? (
         <ErrorState onRetry={() => void songs.refetch()} />
       ) : shown.length === 0 ? (
-        <EmptyState>
-          {archivedView
-            ? 'Nenhuma música arquivada.'
-            : query.trim() || category || filter
-              ? 'Nenhuma música encontrada com esses filtros.'
-              : 'Nenhuma música cadastrada ainda.'}
-        </EmptyState>
+        <div data-tour="repertorio-lista">
+          <EmptyState>
+            {archivedView
+              ? 'Nenhuma música arquivada.'
+              : query.trim() || category || filter
+                ? 'Nenhuma música encontrada com esses filtros.'
+                : 'Nenhuma música cadastrada ainda.'}
+          </EmptyState>
+        </div>
       ) : (
         <>
           <p className="text-caption text-muted-foreground" aria-live="polite">
@@ -210,10 +237,17 @@ export function SongsPage() {
               songs.isPlaceholderData && 'opacity-60',
             )}
           >
-            {shown.map((song) => (
-              <li key={song.id}>
+            {shown.map((song, index) => (
+              <li key={song.id} data-tour={index === 0 ? 'repertorio-lista' : undefined}>
                 {archivedView ? (
-                  <ArchivedRow song={song} />
+                  <ArchivedRow
+                    song={song}
+                    onDelete={() => {
+                      setDeleted(null);
+                      setToDelete(song);
+                      setDeleteOpen(true);
+                    }}
+                  />
                 ) : (
                   <SongListRow
                     song={song}
@@ -235,7 +269,7 @@ export function SongsPage() {
           size="lg"
           className="fixed right-4 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-30 rounded-full px-5 shadow-lg md:right-8 md:bottom-8"
         >
-          <Link to="/repertorio/nova">
+          <Link to="/repertorio/nova" data-tour="repertorio-nova">
             <Plus aria-hidden="true" />
             Nova música
           </Link>
@@ -288,15 +322,15 @@ function SongListRow({
   );
 }
 
-/** Música arquivada (só quem pode arquivar vê): abre e pode "Desarquivar". */
-function ArchivedRow({ song }: { song: SongListItem }) {
+/** Música arquivada (só quem pode arquivar vê): abre, "Desarquivar" ou excluir de vez. */
+function ArchivedRow({ song, onDelete }: { song: SongListItem; onDelete: () => void }) {
   const restore = useSetSongArchived(song.id);
   return (
     <div className="flex flex-col gap-1 px-4 py-3">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2">
         <Link
           to={`/repertorio/${song.id}`}
-          className="min-w-0 flex-1 truncate font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="min-w-0 flex-1 basis-40 truncate font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {song.title}
         </Link>
@@ -309,6 +343,17 @@ function ArchivedRow({ song }: { song: SongListItem }) {
         >
           <ArchiveRestore aria-hidden="true" />
           Desarquivar
+          <span className="sr-only">: {song.title}</span>
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="text-destructive hover:bg-transparent hover:underline"
+          onClick={onDelete}
+        >
+          <Trash2 aria-hidden="true" />
+          Excluir definitivamente
           <span className="sr-only">: {song.title}</span>
         </Button>
       </div>

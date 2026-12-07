@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ScreenHeader } from '@/components/layout/screen-header';
 import { Button } from '@/components/ui/button';
+import { TutorialsSection } from '@/features/tour';
 
 const link = 'font-semibold text-brand-text underline underline-offset-2';
 
@@ -114,8 +115,10 @@ const QUESTIONS: { question: string; answer: ReactNode }[] = [
 export function HelpPage() {
   return (
     <>
-      <ScreenHeader title="Ajuda" subtitle="Perguntas frequentes" back="/mais" />
+      <ScreenHeader title="Ajuda" subtitle="Tutoriais e perguntas frequentes" back="/mais" />
       <section className="mx-auto flex max-w-[45rem] flex-col gap-3">
+        <TutorialsSection />
+        <h2 className="section-label mt-3 px-1">Perguntas frequentes</h2>
         {QUESTIONS.map(({ question, answer }) => (
           <details key={question} className="group rounded-2xl border bg-card">
             <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-2 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">

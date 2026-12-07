@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 /** Carregando (anunciado a leitores de tela). */
 export function LoadingState({ label = 'Carregando…' }: { label?: string }) {
   return (
-    <div role="status" className="flex items-center gap-2 py-8 text-muted-foreground">
+    <div role="status" data-loading className="flex items-center gap-2 py-8 text-muted-foreground">
       <Loader2 aria-hidden="true" className="size-4 animate-spin" />
       {label}
     </div>

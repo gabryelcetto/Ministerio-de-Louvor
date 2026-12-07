@@ -22,6 +22,7 @@ export interface ActivityItem {
 const ACTION_LABEL: Record<string, string> = {
   archive_song: 'Excluiu a música',
   unarchive_song: 'Restaurou a música',
+  delete_song_permanently: 'Excluiu a música definitivamente',
   restore_version: 'Restaurou uma alteração',
 };
 

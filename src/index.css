@@ -177,6 +177,26 @@
   font-weight: 500;
 }
 
+/* Celebração do último passo do tutorial (só com movimento permitido). */
+@keyframes tour-pop {
+  40% {
+    transform: scale(1.25) rotate(-8deg);
+  }
+  70% {
+    transform: scale(0.95) rotate(4deg);
+  }
+}
+@keyframes tour-spark {
+  from {
+    opacity: 1;
+    transform: translate(-50%, -50%);
+  }
+  to {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--spark-x)), calc(-50% + var(--spark-y)));
+  }
+}
+
 @layer base {
   * {
     @apply border-border;

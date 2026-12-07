@@ -41,7 +41,7 @@ export function MySchedulesPage() {
   return (
     <section className="mx-auto flex max-w-[45rem] flex-col gap-5">
       <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-1">
+        <div data-tour="escalas-titulo" className="flex flex-col gap-1">
           <h1 className="text-screen-title">Escalas</h1>
           <p className="text-sm text-muted-foreground">
             {view === 'minhas'
@@ -51,7 +51,7 @@ export function MySchedulesPage() {
         </div>
         {canSchedule && (
           <Button asChild>
-            <Link to="/escalas/montar">
+            <Link to="/escalas/montar" data-tour="escalas-montar">
               <CalendarPlus aria-hidden="true" />
               Montar escala
             </Link>
@@ -62,6 +62,7 @@ export function MySchedulesPage() {
       {canSchedule && (
         <Segmented
           label="Escalas"
+          tourId="escalas-visao"
           value={view}
           options={[
             ['minhas', 'Minhas'],
@@ -72,6 +73,7 @@ export function MySchedulesPage() {
       )}
       <Segmented
         label="Período"
+        tourId="escalas-periodo"
         value={period}
         options={[
           ['proximas', 'Próximas'],
@@ -98,14 +100,21 @@ function Segmented<T extends string>({
   value,
   options,
   onChange,
+  tourId,
 }: {
   label: string;
+  tourId: string;
   value: T;
   options: readonly (readonly [T, string])[];
   onChange: (value: T) => void;
 }) {
   return (
-    <div role="group" aria-label={label} className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+    <div
+      role="group"
+      aria-label={label}
+      data-tour={tourId}
+      className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1"
+    >
       {options.map(([v, text]) => (
         <button
           key={v}
@@ -132,11 +141,13 @@ function MineView({ period }: { period: Period }) {
   const items = period === 'proximas' ? upcoming : past;
   if (items.length === 0) {
     return (
-      <EmptyState>
-        {period === 'proximas'
-          ? 'Você não está escalado(a) em nenhum evento futuro.'
-          : `Nenhuma escala nos últimos ${PAST_DAYS} dias.`}
-      </EmptyState>
+      <div data-tour="escalas-lista">
+        <EmptyState>
+          {period === 'proximas'
+            ? 'Você não está escalado(a) em nenhum evento futuro.'
+            : `Nenhuma escala nos últimos ${PAST_DAYS} dias.`}
+        </EmptyState>
+      </div>
     );
   }
   return <ScheduleList items={items} />;
@@ -145,8 +156,12 @@ function MineView({ period }: { period: Period }) {
 function ScheduleList({ items }: { items: MyScheduleItem[] }) {
   return (
     <ul aria-label="Minhas escalas" className="flex flex-col gap-3">
-      {items.map(({ event, functions, notes, response, assignmentIds }) => (
-        <li key={event.id} className="flex flex-col gap-2">
+      {items.map(({ event, functions, notes, response, assignmentIds }, index) => (
+        <li
+          key={event.id}
+          data-tour={index === 0 ? 'escalas-lista' : undefined}
+          className="flex flex-col gap-2"
+        >
           <EventCard event={event} dateLabel={formatShortDate(event.starts_at)}>
             <span className="flex flex-wrap gap-1.5">
               <span className="sr-only">Suas funções:</span>
@@ -222,13 +237,15 @@ function AllView({
         </label>
       )}
       {shown.length === 0 ? (
-        <EmptyState>
-          {onlyPending ? 'Nenhum evento com pendência. Tudo certo!' : 'Nenhum evento no período.'}
-        </EmptyState>
+        <div data-tour="escalas-lista">
+          <EmptyState>
+            {onlyPending ? 'Nenhum evento com pendência. Tudo certo!' : 'Nenhum evento no período.'}
+          </EmptyState>
+        </div>
       ) : (
         <ul aria-label="Todas as escalas" className="flex flex-col gap-3">
-          {shown.map((row) => (
-            <li key={row.event.id}>
+          {shown.map((row, index) => (
+            <li key={row.event.id} data-tour={index === 0 ? 'escalas-lista' : undefined}>
               <OverviewCard row={row} />
             </li>
           ))}

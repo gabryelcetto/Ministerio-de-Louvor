@@ -210,6 +210,23 @@ export async function deleteAudio(item: Pick<MediaItem, 'id' | 'storagePath'>): 
   requireAffected(data);
 }
 
+/**
+ * Apaga arquivos cujos registros já saíram do banco (música excluída). Devolve os caminhos que
+ * NÃO foram removidos, para a tela avisar; nunca lança erro.
+ */
+export async function removeAudioFiles(paths: string[]): Promise<string[]> {
+  if (paths.length === 0) return [];
+  try {
+    const { data, error } = await supabase.storage.from(AUDIO_BUCKET).remove(paths);
+    if (error) return paths;
+    // A policy do bucket não dá erro para o que não deixa apagar: só devolve menos arquivos.
+    const removed = new Set((data ?? []).map((file) => file.name));
+    return paths.filter((path) => !removed.has(path));
+  } catch {
+    return paths;
+  }
+}
+
 export function useUploadAudio(kind: MediaKind, targetId: string) {
   const client = useQueryClient();
   return useMutation({
