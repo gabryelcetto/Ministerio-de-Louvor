@@ -10,6 +10,7 @@ import {
   Pencil,
   Share2,
   SquarePen,
+  Trash2,
 } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
@@ -31,11 +32,14 @@ import { mapsSearchUrl } from '@/lib/share';
 import { combinedResponse } from '../presence';
 import { cn } from '@/lib/utils';
 import type { EventDetail, EventSongItem } from '../api';
+import { canDeleteEvent } from '../delete-event';
 import { useEventDetail } from '../hooks';
 import { useDuplicateEvent, useSetEventStatus } from '../manage';
 import { eventIcs, eventShareText } from '../share-text';
 import type { TeamSectionGroup } from '../schedule-utils';
 import { DeclinesPanel } from './declines-panel';
+import { DeleteEventDialog } from './delete-event-dialog';
+import { EventNotFound } from './event-not-found';
 import { PresenceActions, ResponseBadge } from './presence-actions';
 import { SongRow } from './song-row';
 
@@ -45,21 +49,15 @@ export function EventDetailPage() {
   const query = useEventDetail(eventId);
   useScrollToHash();
 
-  if (query.isPending || query.isError || query.data === null) {
+  if (query.data === null) return <EventNotFound />;
+  if (query.isPending || query.isError) {
     return (
       <>
-        <ScreenHeader
-          title={query.data === null ? 'Evento não encontrado' : 'Evento'}
-          back="/escalas"
-        />
+        <ScreenHeader title="Evento" back="/escalas" />
         {query.isPending ? (
           <LoadingState label="Carregando evento…" />
-        ) : query.isError ? (
-          <ErrorState onRetry={() => void query.refetch()} />
         ) : (
-          <p className="mx-auto max-w-[45rem] text-muted-foreground">
-            Ele pode ter sido removido ou você não tem acesso a ele.
-          </p>
+          <ErrorState onRetry={() => void query.refetch()} />
         )}
       </>
     );
@@ -76,6 +74,7 @@ function EventDetailView({ detail }: { detail: EventDetail }) {
   const duplicate = useDuplicateEvent(event.id);
   const [confirming, setConfirming] = useState(false);
   const [duplicating, setDuplicating] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [notice, setNotice] = useState('');
   const appUrl = window.location.origin;
 
@@ -99,6 +98,8 @@ function EventDetailView({ detail }: { detail: EventDetail }) {
     setNotice('Arquivo da agenda baixado. Abra-o para adicionar ao calendário.');
   };
   const cancelled = event.status === 'cancelled';
+  // Excluir de vez só o que já foi cancelado ou já terminou (o banco confere de novo).
+  const deletable = canManageEvents && canDeleteEvent(event);
   const block = dateBlock(event.starts_at);
   const typeLabel = EVENT_TYPE_STYLES[event.type].label;
 
@@ -139,6 +140,16 @@ function EventDetailView({ detail }: { detail: EventDetail }) {
                 destructive: true,
                 onSelect: () => setConfirming(true),
               },
+        ]
+      : []),
+    ...(deletable
+      ? [
+          {
+            label: 'Excluir evento',
+            icon: Trash2,
+            destructive: true,
+            onSelect: () => setDeleting(true),
+          },
         ]
       : []),
   ];
@@ -245,6 +256,20 @@ function EventDetailView({ detail }: { detail: EventDetail }) {
       >
         A equipe escalada recebe um aviso no app.
       </ConfirmDialog>
+      {deletable && (
+        <DeleteEventDialog
+          eventId={event.id}
+          title={event.title}
+          open={deleting}
+          onClose={() => setDeleting(false)}
+          onDeleted={({ leftover }) =>
+            void navigate('/escalas', {
+              replace: true,
+              state: { deletedEvent: { title: event.title, leftover } },
+            })
+          }
+        />
+      )}
       <DuplicateDialog
         open={duplicating}
         defaultStartsAt={nextWeek(event.starts_at)}

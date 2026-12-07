@@ -8,8 +8,11 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { removeAudioFiles } from '@/features/audio';
+import { titleMatches } from '@/lib/title-match';
 import { supabase } from '@/services/supabase';
 import type { Json } from '@/types/app.types';
+
+export { titleMatches };
 
 export interface DeleteSongImpact {
   /** Eventos que ainda não terminaram: impedem a exclusão. */
@@ -36,12 +39,6 @@ export function parseDeleteImpact(raw: Json | null): DeleteSongImpact {
     cancelledEvents: count('cancelled_events'),
     referenceAudios: count('reference_audios'),
   };
-}
-
-/** A confirmação digitada vale sem diferenciar maiúsculas nem espaços nas pontas. */
-export function titleMatches(typed: string, title: string): boolean {
-  const normalize = (v: string) => v.normalize('NFC').trim().toLocaleLowerCase('pt-BR');
-  return normalize(typed) !== '' && normalize(typed) === normalize(title);
 }
 
 export async function fetchDeleteImpact(songId: string): Promise<DeleteSongImpact> {
