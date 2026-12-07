@@ -196,6 +196,7 @@ só para selos e para filtrar a montagem de escala — **não** dão permissão.
 | `members.manage`         | cadastrar integrantes, perfis e funções            |     —      |  ✅   |
 | `members.view_contacts`  | ver o telefone dos integrantes                     |     —      |  ✅   |
 | `permissions.manage`     | mudar permissões; cadastrar administradores        |     —      |  ✅   |
+| `feedback.manage`        | ler e responder o Fale com a gente                 |     —      |  ✅   |
 
 - O **histórico de cada música** é visível para todos; a visão geral (Atividade recente) é só do
   admin.
@@ -203,6 +204,15 @@ só para selos e para filtrar a montagem de escala — **não** dão permissão.
   perfil.
 - Quem decide é o banco (`has_permission`, RLS e triggers); esconder botão é só conforto.
 - O valor `leader` continua no enum do banco, mas ninguém usa (uma CHECK impede).
+
+## Fale com a gente e Ajuda
+
+- **Mais → Fale com a gente:** problema, ideia ou dúvida (até 10 por pessoa por dia), com as
+  informações do aparelho se a pessoa deixar. Quem tem `feedback.manage` responde em
+  **Mais → Caixa de entrada**.
+- **WhatsApp de suporte:** cadastrado em Configurações → Atendimento (`permissions.manage`). Fica
+  só no banco (`app_settings`); **nunca coloque o número no código ou nos seeds**.
+- **Mais → Ajuda:** perguntas frequentes em `src/features/suporte/components/help-page.tsx`.
 
 ## Áudios: gravação de ensaio e áudio de referência
 

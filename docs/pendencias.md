@@ -105,6 +105,10 @@ Itens que dependem do dono do projeto ou que ficaram em aberto. Cada item diz **
   controle-equipamentos: faça backup antes) ou reinstalar o Docker Desktop. Depois,
   `npx supabase start` deve funcionar aqui também.
 
+- **Conferido em 07/12/2026:** a ajuda do `db push` na CLI 3.2.0 lista `--remote` e não cita
+  `--linked`, que o `deploy-db.yml` ainda usa. Se o workflow recusar o flag, trocar por
+  `--remote`.
+
 ### 23. Fixar a versão da CLI também no "Deploy banco"
 
 - **O quê:** os workflows CI e E2E passaram a usar `supabase/setup-cli` com `version: 3.2.0`
@@ -246,6 +250,37 @@ Itens que dependem do dono do projeto ou que ficaram em aberto. Cada item diz **
 - **E2E:** roda com o servidor de desenvolvimento e o service worker bloqueado; o teste abre a
   música sem internet navegando dentro do app (recarregar a página offline depende do service
   worker do build de produção, conferido à mão).
+
+### 57. Publicar o Fale com a gente na nuvem — dono
+
+- **O quê:** migration `20261128090000_feedback.sql`. O app sai sozinho pela Cloudflare no merge,
+  mas **Fale com a gente, a caixa de entrada e o WhatsApp só funcionam depois da migration**.
+- **O que fazer (logo depois do merge):**
+  1. `npx.cmd supabase db push --remote --dry-run` (deve listar só essa migration) e depois
+     `npx.cmd supabase db push --remote`;
+  2. em Configurações → Atendimento, preencher o WhatsApp de suporte;
+  3. avisar a liderança de que a **Caixa de entrada** fica em **Mais**.
+
+### 58. Apagar mensagens do Fale com a gente é pelo SQL Editor — baixo
+
+- **O quê:** pela API ninguém apaga mensagens (a política de privacidade diz que ficam até o
+  ministério apagar, e que a exclusão se pede ao administrador). Não há botão no app.
+- **O que fazer quando pedirem:** no SQL Editor da nuvem, apagar pelo `id` ou pela pessoa
+  (`delete from public.feedback where user_id = '<id da pessoa>';`). As cópias de segurança
+  guardam por até 30 dias. Se os pedidos ficarem frequentes, criar o botão de excluir.
+
+### 59. Fale com a gente: conferir em celulares de verdade — dono / baixo
+
+- **O quê:** testado com Vitest e, no CI, com Playwright. Falta tocar em "Falar pelo WhatsApp"
+  num Android e num iPhone (abrir o aplicativo certo) e escrever sem internet no app instalado.
+
+### 60. QA: dois casos de borda offline não concluem — baixo
+
+- **O quê:** "Offline ao salvar" e "Offline ao enviar áudio" (`e2e/qa.mjs`) terminam como aviso
+  médio por tempo esgotado no clique. Já acontecia antes da Fase I (visto também no PR #24).
+- **Provável causa:** desde a Fase H o botão fica desativado sem internet, e o roteiro ainda
+  tenta clicar nele.
+- **O que fazer:** trocar o clique pela conferência de que o botão está desativado.
 
 ## Resolvidas recentemente
 
