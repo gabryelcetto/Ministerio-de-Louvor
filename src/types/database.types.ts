@@ -543,6 +543,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"tour_progress": {
+                  Row: {
+                    "outcome": string,"tour_key": string,"updated_at": string,"user_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "outcome": string,"tour_key": string,"updated_at"?: string,"user_id"?: string,"version": number
+                  }
+                  Update: {
+                    "outcome"?: string,"tour_key"?: string,"updated_at"?: string,"user_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "tour_progress_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"user_permissions": {
                   Row: {
                     "effect": string,"permission_key": string,"user_id": string
@@ -736,6 +756,9 @@ isOneToOne: false
                            },
 "remind_announcement":
 { Args: { "p_id": string }; Returns: number
+                           },
+"reset_my_tours":
+{ Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "respond_assignment":
 { Args: { "p_assignment_id": string,"p_note"?: string,"p_response": string,"p_suggested_user_id"?: string }; Returns: undefined

@@ -16,6 +16,7 @@ select plan(
   + 3 -- colunas de notifications
   + 2 -- colunas de media_files
   + 5 -- colunas de feedback
+  + 3 -- colunas de tour_progress
   + 5 -- RLS, schema e privilégios padrão
 );
 
@@ -42,6 +43,7 @@ select table_privs_are(
     when 'feedback' then array['SELECT']
     when 'app_settings' then array['SELECT'] -- escrita só por set_app_setting
     when 'songs' then array['INSERT', 'SELECT', 'UPDATE'] -- excluir só pela RPC
+    when 'tour_progress' then array['SELECT'] -- escrita por coluna (abaixo)
     else array['DELETE', 'INSERT', 'SELECT', 'UPDATE']
   end::name[],
   format('authenticated: privilégios de tabela em %s', t.tablename)
@@ -135,6 +137,18 @@ from (
     ('context', array['INSERT', 'SELECT']),
     ('status', array['SELECT']),
     ('admin_reply', array['SELECT'])
+) as c(col, privs);
+
+-- tour_progress: user_id vem sempre do default; o resto é gravável (RLS limita às próprias).
+select column_privs_are(
+  'public', 'tour_progress', c.col::name, 'authenticated', c.privs::name[],
+  format('tour_progress.%s: %s', c.col, array_to_string(c.privs, ', '))
+)
+from (
+  values
+    ('user_id', array['SELECT']),
+    ('version', array['INSERT', 'SELECT', 'UPDATE']),
+    ('updated_at', array['SELECT'])
 ) as c(col, privs);
 
 -- ---------------------------------------------------------------------------
