@@ -1,4 +1,13 @@
-import { Bell, BellOff, CalendarX, Check, CheckCheck, UserMinus, UserPlus } from 'lucide-react';
+import {
+  Bell,
+  BellOff,
+  CalendarX,
+  Check,
+  CheckCheck,
+  MessageSquare,
+  UserMinus,
+  UserPlus,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/states';
@@ -20,6 +29,8 @@ const TYPE_ICONS: Record<string, typeof Bell> = {
   assignment_removed: UserMinus,
   event_cancelled: CalendarX,
   event_updated: Bell,
+  feedback_new: MessageSquare,
+  feedback_answer: MessageSquare,
 };
 
 type Filter = 'todas' | 'nao-lidas';

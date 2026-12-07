@@ -115,6 +115,7 @@ describe('tela Mais', () => {
         .getAllByRole('link')
         .map((l) => l.textContent),
     ).toEqual([
+      'Caixa de entrada',
       'Montar escala',
       'Cadastrar integrante',
       'Funções do ministério',

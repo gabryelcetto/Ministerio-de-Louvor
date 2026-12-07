@@ -26,6 +26,9 @@ describe('navegação', () => {
     ['/comunicados', '/mais'],
     ['/instalar', '/mais'],
     ['/atividade', '/mais'],
+    ['/fale-com-a-gente', '/mais'],
+    ['/fale-com-a-gente/caixa', '/mais'],
+    ['/ajuda', '/mais'],
     ['/notificacoes', null],
     ['/nada', null],
   ])('%s marca %s', (path, item) => {

@@ -10,11 +10,13 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react';
+import { useEffect } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { FlameLogo } from '@/components/brand/flame-logo';
 import { OfflineBanner } from '@/components/common/offline-banner';
 import { brand } from '@/config/brand';
 import { unreadLabel, useUnreadCount } from '@/features/notificacoes';
+import { rememberPage } from '@/lib/feedback';
 import { cn } from '@/lib/utils';
 import { activePrimary, isMainScreen } from './nav';
 import { ThemeChoiceDialog } from './theme-choice-dialog';
@@ -171,6 +173,8 @@ export function AppShell() {
   const active = activePrimary(pathname);
   const main = isMainScreen(pathname);
   usePreloadNextSongs();
+  // Fale com a gente: a "página" enviada é onde a pessoa estava antes de ir reclamar.
+  useEffect(() => rememberPage(pathname), [pathname]);
 
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[15rem_minmax(0,1fr)]">

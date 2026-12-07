@@ -2,10 +2,13 @@ import {
   Activity,
   CalendarOff,
   ChevronRight,
+  CircleHelp,
   ClipboardList,
+  Inbox,
   ListChecks,
   LogOut,
   Megaphone,
+  MessageSquare,
   Palette,
   ShieldCheck,
   Smartphone,
@@ -21,6 +24,7 @@ import { FormError } from '@/components/common/form-error';
 import { signOut, useMyPermissions, useMyProfile } from '@/features/auth';
 import { initials } from '@/features/escalas';
 import { SECTION_BADGE, sectionsOf, useMyFunctions } from '@/features/integrantes';
+import { useNewFeedbackCount } from '@/features/suporte';
 import { MESSAGES } from '@/lib/messages';
 import type { PermissionKey } from '@/types/app.types';
 
@@ -30,6 +34,8 @@ interface MoreItem {
   hint?: string;
   icon: LucideIcon;
   permission?: PermissionKey;
+  /** Mostra o número de mensagens novas ao lado. */
+  newMessages?: boolean;
 }
 
 const GROUPS: { title: string; items: MoreItem[] }[] = [
@@ -44,6 +50,18 @@ const GROUPS: { title: string; items: MoreItem[] }[] = [
         hint: 'Dias em que você não pode ser escalado(a)',
         icon: CalendarOff,
       },
+    ],
+  },
+  {
+    title: 'Ajuda e contato',
+    items: [
+      {
+        to: '/fale-com-a-gente',
+        label: 'Fale com a gente',
+        hint: 'Problemas, ideias e dúvidas',
+        icon: MessageSquare,
+      },
+      { to: '/ajuda', label: 'Ajuda', hint: 'Perguntas frequentes', icon: CircleHelp },
     ],
   },
   {
@@ -68,6 +86,13 @@ const GROUPS: { title: string; items: MoreItem[] }[] = [
   {
     title: 'Administração',
     items: [
+      {
+        to: '/fale-com-a-gente/caixa',
+        label: 'Caixa de entrada',
+        icon: Inbox,
+        permission: 'feedback.manage',
+        newMessages: true,
+      },
       {
         to: '/escalas/montar',
         label: 'Montar escala',
@@ -104,6 +129,7 @@ export function MorePage() {
   const profile = useMyProfile();
   const permissions = useMyPermissions();
   const functions = useMyFunctions();
+  const newMessages = useNewFeedbackCount();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -153,7 +179,7 @@ export function MorePage() {
         <nav key={group.title} aria-label={group.title} className="flex flex-col gap-2">
           <h2 className="section-label px-1">{group.title}</h2>
           <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-xl border bg-card">
-            {group.items.map(({ to, label, hint, icon: Icon }) => (
+            {group.items.map(({ to, label, hint, icon: Icon, newMessages: counts }) => (
               <li key={to}>
                 <Link
                   to={to}
@@ -164,6 +190,14 @@ export function MorePage() {
                     <span className="font-semibold">{label}</span>
                     {hint && <span className="text-caption text-muted-foreground">{hint}</span>}
                   </span>
+                  {counts && newMessages > 0 && (
+                    <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-brand px-1.5 text-xs font-bold text-brand-ink">
+                      {newMessages}
+                      <span className="sr-only">
+                        {newMessages === 1 ? ' mensagem nova' : ' mensagens novas'}
+                      </span>
+                    </span>
+                  )}
                   <ChevronRight aria-hidden="true" className="size-5 text-muted-foreground" />
                 </Link>
               </li>

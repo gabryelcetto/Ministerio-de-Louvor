@@ -15,6 +15,16 @@ export const MESSAGES = {
   uploadTooLarge: 'O arquivo passou do limite de 45 MB.',
   uploadWrongType: 'Tipo de arquivo não aceito: envie um arquivo de áudio.',
   uploadDuplicate: 'Já existe um arquivo com este nome. Tente de novo.',
+  feedbackChooseKind: 'Escolha se é um problema, uma ideia ou uma dúvida.',
+  feedbackTooShort: 'Escreva um pouco mais (pelo menos 3 letras).',
+  feedbackTooLong: 'A mensagem pode ter no máximo 2.000 caracteres.',
+  feedbackDailyLimit: 'Você já enviou 10 mensagens hoje. Tente de novo amanhã.',
+  feedbackSendFailed: 'Não foi possível enviar. Seu texto continua aqui: tente de novo.',
+  feedbackOffline:
+    'Sem internet. Seu texto fica salvo neste aparelho: envie quando a conexão voltar.',
+  feedbackAnswerFailed: 'Não foi possível salvar a resposta. Tente de novo.',
+  whatsappInvalid: 'Informe o número com DDD (de 10 a 13 números).',
+  whatsappSaveFailed: 'Não foi possível salvar o número. Tente de novo.',
 } as const;
 
 /** Textos de estado e de rótulo em linguagem simples (sem "pending", "official", "versão"). */
