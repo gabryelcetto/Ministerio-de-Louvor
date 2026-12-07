@@ -400,13 +400,16 @@ describe('privacidade (LGPD)', () => {
       },
     });
     expect(await screen.findByRole('heading', { name: 'Seus dados no app' })).toBeTruthy();
+    expect(
+      screen.getByText(/Assembleia de Deus Voz Profética \(ADVOP\) é a responsável/),
+    ).toBeTruthy();
     const go = screen.getByRole('button', { name: 'Continuar' });
     expect((go as HTMLButtonElement).disabled).toBe(true);
     await user.click(screen.getByRole('checkbox', { name: 'Li e concordo' }));
     await user.click(go);
     await waitFor(() =>
       expect(fake.calls.find((c) => c.name === 'accept_privacy')?.ops[0]?.args[0]).toEqual({
-        p_version: '2026-11',
+        p_version: '2026-12',
       }),
     );
   });
@@ -415,6 +418,6 @@ describe('privacidade (LGPD)', () => {
     renderApp('/privacidade', { as: null });
     await findHeading('Privacidade');
     expect(screen.getByText(/Gravações de ensaio: 90 dias/)).toBeTruthy();
-    expect(screen.getByText(/NOME DO MINISTÉRIO/)).toBeTruthy();
+    expect(screen.getByText(/Assembleia de Deus Voz Profética \(ADVOP\), que usa/)).toBeTruthy();
   });
 });

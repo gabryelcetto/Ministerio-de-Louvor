@@ -31,12 +31,6 @@ Itens que dependem do dono do projeto ou que ficaram em aberto. Cada item diz **
 - Projeto Supabase (plano Free), `.env.local` com `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`,
   conta Cloudflare (Workers Free) conectada ao repositório. Passo a passo no PR mais recente.
 
-### 6. Público dos comunicados (`audience`) ainda não filtra
-
-- **O quê:** a coluna `audience` (`all|function|event|users`) existe, mas a policy hoje mostra todo
-  comunicado publicado a todo integrante ativo. Falta a tabela de destinatários (ex.:
-  `announcement_targets`) — fica para depois do protótipo.
-
 ### 8. Commit de merge sem linha de coautoria
 
 - O commit `Merge branch 'feat/fase-b-banco' into feat/fase-c-cifras` (usado para levar a correção do
@@ -188,29 +182,6 @@ Itens que dependem do dono do projeto ou que ficaram em aberto. Cada item diz **
   Para recuperar o espaço no C:, compactar o disco virtual do Docker Desktop (como administrador)
   ou usar _Troubleshoot → Clean / Purge data_ (apaga também os volumes de outros projetos).
 
-### 40. Publicar a redefinição de senha na nuvem
-
-- **O quê:** migration `20261124090000_member_password_reset.sql` (RPCs da redefinição e grupo
-  obrigatório nas funções) e Edge Function `reset-member-password`.
-- **O que fazer (depois do merge do PR):** `npx supabase db push --dry-run` (só essa migration),
-  `npx supabase db push` e `npx supabase functions deploy reset-member-password --use-api`
-  (README, "Redefinir a senha de um integrante").
-- **Sem teste com dados reais nesta máquina** (sem Docker, disco cheio): pgTAP e E2E rodam no CI.
-
-### 42. Publicar "gravar na música" na nuvem (o dono roda)
-
-- **O quê:** migration `20261125090000_audio_labels_limits.sql` (nome do áudio, limite de 3
-  referências por música, bloqueio a 90% de 1 GB). O app já sai pelo deploy da Cloudflare, mas
-  **gravar na música só funciona de verdade depois da migration**: sem ela, o envio falha porque
-  a RPC `check_audio_upload` ainda não existe.
-- **Por que não foi feito:** a senha do banco mudou; o `db push` fica com o dono.
-- **O que fazer:**
-
-  ```bash
-  npx supabase db push --dry-run   # deve listar 20261125090000_audio_labels_limits.sql
-  npx supabase db push             # (e 20261124090000, se ainda não foi aplicada)
-  ```
-
 ### 43. Bloqueio de 90% conta o bucket inteiro
 
 - **O quê:** o uso vem da soma do tamanho dos arquivos do bucket `audios` (o mesmo número de
@@ -240,12 +211,6 @@ Itens que dependem do dono do projeto ou que ficaram em aberto. Cada item diz **
   tocar e a troca de tema com o app instalado.
 - **O que fazer:** abrir o app no celular (Ctrl+Shift+R no computador ou fechar e abrir o app
   instalado, por causa do cache do PWA) e seguir o checklist do PR.
-
-### 52. Preencher o controlador dos dados (LGPD) — dono
-
-- **O quê:** a página /privacidade mostra "[NOME DO MINISTÉRIO / RESPONSÁVEL]".
-- **O que fazer:** trocar `PRIVACY_CONTROLLER` em `src/lib/privacy.ts`. Se o texto da política
-  mudar, subir `PRIVACY_VERSION` (todos aceitam de novo no próximo acesso).
 
 ### 53. Fase G: telas novas conferidas só no CI — médio
 
@@ -284,6 +249,12 @@ Itens que dependem do dono do projeto ou que ficaram em aberto. Cada item diz **
 
 ## Resolvidas recentemente
 
+- **6. Público dos comunicados** — PR "feat(gestao)" (Fase G): o comunicado tem público e o banco
+  só mostra a quem faz parte dele.
+- **40 e 42. Redefinição de senha e "gravar na música" na nuvem** — migrations publicadas
+  (ver "Situação em 03/12/2026").
+- **52. Controlador dos dados (LGPD)** — "Assembleia de Deus Voz Profética (ADVOP)" em
+  `src/lib/privacy.ts`; `PRIVACY_VERSION` subiu para `2026-12` (todos aceitam de novo).
 - **13, 17, 27, 30, 31, 41 e 51** — PR "feat(gestao)" (Fase G): "Carregar mais" nas listas;
   evento + equipe numa transação (create_event_with_team); song_versions/audit_logs sem
   update/delete pela API; troca de senha pela Edge Function change-password; senha provisória
@@ -354,3 +325,12 @@ Itens que dependem do dono do projeto ou que ficaram em aberto. Cada item diz **
   e `purge-old-recordings`, `CRON_SECRET` configurado.
 - **PR "admin redefine senha de integrante" (aberto, sem merge):** Edge Function
   `reset-member-password`, botão em Integrantes, tela de funções do ministério (pendência 34).
+
+## Situação em 03/12/2026
+
+- **Na nuvem:** as migrations até `20261127110000` e as Edge Functions `change-password`,
+  `reset-member-password` e `send-push` estão publicadas.
+- **Avisos no celular:** **não** estão configurados (chaves VAPID e segredos no Vault). Sem eles,
+  a opção fica escondida.
+- **Falta testar em celulares de verdade:** pendências 37, 50, 53 e 54.
+- **Contas do ministério:** a migração para elas depende de conversa com o cliente.

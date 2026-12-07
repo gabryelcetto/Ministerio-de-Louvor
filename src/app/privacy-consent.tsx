@@ -5,7 +5,7 @@ import { Link } from 'react-router';
 import { FormError } from '@/components/common/form-error';
 import { Button } from '@/components/ui/button';
 import { signOut } from '@/features/auth';
-import { PRIVACY_VERSION } from '@/lib/privacy';
+import { PRIVACY_CONTROLLER, PRIVACY_VERSION } from '@/lib/privacy';
 import { supabase } from '@/services/supabase';
 
 /** Primeiro acesso: "Li e concordo" com a política (grava data e versão no perfil). */
@@ -25,7 +25,8 @@ export function PrivacyConsent() {
       <ShieldCheck aria-hidden="true" className="size-10 self-center text-brand-text" />
       <h1 className="text-center text-screen-title">Seus dados no app</h1>
       <p className="text-sm text-muted-foreground">
-        Guardamos nome, telefone, funções, escalas e gravações só para organizar o ministério.{' '}
+        A {PRIVACY_CONTROLLER} é a responsável pelos seus dados. Guardamos nome, telefone, funções,
+        escalas e gravações só para organizar o ministério.{' '}
         <Link to="/privacidade" className="font-semibold text-brand-text underline">
           Ler a política de privacidade
         </Link>
