@@ -77,55 +77,58 @@ export function ReferenceAudios({
   return (
     <section
       id="audios-referencia"
-      data-tour="musica-audios"
       aria-labelledby={`${id}-titulo`}
       className="flex scroll-mt-20 flex-col gap-3"
     >
-      <h2 id={`${id}-titulo`} className="section-label">
-        Áudios de referência
-      </h2>
+      {/* Alvo do tutorial: só o começo; a seção inteira não cabe na tela com 3 áudios. */}
+      <div data-tour="musica-audios" className="flex flex-col gap-3">
+        <h2 id={`${id}-titulo`} className="section-label">
+          Áudios de referência
+        </h2>
 
-      <AudioRecorder
-        kind="reference"
-        targetId={songId}
-        startLabel="Gravar"
-        disabled={full || upload.isPending}
-        onUploaded={(mediaId) => naming.open(mediaId, null, true)}
-        extraActions={
-          <>
-            <Button
-              type="button"
-              needsNetwork
-              variant="outline"
-              onClick={() => inputRef.current?.click()}
-              disabled={full || upload.isPending}
-            >
-              <Upload aria-hidden="true" />
-              Enviar áudio
-            </Button>
-            <input
-              ref={inputRef}
-              type="file"
-              accept="audio/*"
-              className="sr-only"
-              aria-label="Arquivo de áudio de referência"
-              disabled={full}
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                e.target.value = '';
-                if (file) void send(file);
-              }}
-            />
-          </>
-        }
-        hint={
-          <>
-            Grave na hora ou envie um arquivo (até {formatBytes(MAX_AUDIO_BYTES)}), no máximo{' '}
-            {MAX_REFERENCES_PER_SONG} por música. O tom do áudio acompanha o tom escolhido na cifra
-            {shift ? ` (agora ${shift})` : ''}.
-          </>
-        }
-      />
+        <AudioRecorder
+          kind="reference"
+          targetId={songId}
+          startLabel="Gravar"
+          disabled={full || upload.isPending}
+          onUploaded={(mediaId) => naming.open(mediaId, null, true)}
+          extraActions={
+            <>
+              <Button
+                type="button"
+                needsNetwork
+                variant="outline"
+                onClick={() => inputRef.current?.click()}
+                disabled={full || upload.isPending}
+              >
+                <Upload aria-hidden="true" />
+                Enviar áudio
+              </Button>
+              <input
+                ref={inputRef}
+                type="file"
+                accept="audio/*"
+                className="sr-only"
+                aria-label="Arquivo de áudio de referência"
+                disabled={full}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (file) void send(file);
+                }}
+              />
+            </>
+          }
+          hint={
+            <>
+              Grave na hora ou envie um arquivo (até {formatBytes(MAX_AUDIO_BYTES)}), no máximo{' '}
+              {MAX_REFERENCES_PER_SONG} por música. O tom do áudio acompanha o tom escolhido na
+              cifra
+              {shift ? ` (agora ${shift})` : ''}.
+            </>
+          }
+        />
+      </div>
 
       {full && (
         <p role="status" className="text-sm font-medium">
