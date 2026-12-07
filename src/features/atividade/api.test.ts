@@ -31,6 +31,14 @@ describe('descrição da atividade', () => {
     expect(
       describeActivity({
         kind: 'audit',
+        field: null,
+        changeType: null,
+        action: 'delete_song_permanently',
+      }),
+    ).toBe('Excluiu a música definitivamente');
+    expect(
+      describeActivity({
+        kind: 'audit',
         field: 'chords',
         changeType: null,
         action: 'restore_version',

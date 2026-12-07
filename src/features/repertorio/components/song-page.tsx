@@ -12,6 +12,7 @@ import {
   Plus,
   RotateCcw,
   SquarePen,
+  Trash2,
 } from 'lucide-react';
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
@@ -56,6 +57,7 @@ import {
   transposeLegend,
 } from '../song-key';
 import { ChordSheet } from './chord-sheet';
+import { DeleteSongDialog } from './delete-song-dialog';
 import { ArchiveSongDialog, SongDataEditor } from './song-data-editor';
 import { ChordsEditor, LyricsEditor, OfficialKeyEditor } from './song-editors';
 import { LABELS } from '@/lib/messages';
@@ -103,6 +105,7 @@ function SongView({ song }: { song: SongDetail }) {
   const [size, setSizeState] = useState<TextSizeIndex>(() => readTextSize());
   const [editing, setEditing] = useState<Editing>(null);
   const [archiving, setArchiving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const canEditChords = usePermission('chords.edit_official');
   const canSetKey = usePermission('songs.set_official_key');
@@ -243,6 +246,17 @@ function SongView({ song }: { song: SongDetail }) {
               },
         ]
       : []),
+    // Só depois de arquivada: apagar de vez é um segundo passo, consciente.
+    ...(canArchive && song.archived_at
+      ? [
+          {
+            label: 'Excluir definitivamente',
+            icon: Trash2,
+            destructive: true,
+            onSelect: () => setDeleting(true),
+          },
+        ]
+      : []),
   ];
 
   const media = safeMediaUrl(song.media_url);
@@ -278,6 +292,20 @@ function SongView({ song }: { song: SongDetail }) {
         open={archiving}
         onClose={() => setArchiving(false)}
       />
+      {canArchive && song.archived_at && (
+        <DeleteSongDialog
+          songId={song.id}
+          title={song.title}
+          open={deleting}
+          onClose={() => setDeleting(false)}
+          onDeleted={({ leftover }) =>
+            void navigate('/repertorio?filtro=arquivadas', {
+              replace: true,
+              state: { deletedSong: { title: song.title, leftover } },
+            })
+          }
+        />
+      )}
 
       {sequence && (
         <nav
