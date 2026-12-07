@@ -3,6 +3,7 @@ import { FunctionsHttpError } from '@supabase/supabase-js';
 // Fluxos de tela com o app inteiro (rotas + Supabase de mentira).
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { PRIVACY_VERSION } from '@/lib/privacy';
 import { fake } from '@/test/fake-supabase';
 import { MEMBER_ID, OTHER_ID, SONG2_ID, session } from '@/test/fixtures';
 import { findHeading, renderApp } from '@/test/render-app';
@@ -409,7 +410,7 @@ describe('privacidade (LGPD)', () => {
     await user.click(go);
     await waitFor(() =>
       expect(fake.calls.find((c) => c.name === 'accept_privacy')?.ops[0]?.args[0]).toEqual({
-        p_version: '2026-12',
+        p_version: PRIVACY_VERSION,
       }),
     );
   });
@@ -418,6 +419,8 @@ describe('privacidade (LGPD)', () => {
     renderApp('/privacidade', { as: null });
     await findHeading('Privacidade');
     expect(screen.getByText(/Gravações de ensaio: 90 dias/)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Fale com a gente' })).toBeTruthy();
+    expect(screen.getByText(/ficam\s+guardadas até o ministério apagar/)).toBeTruthy();
     expect(screen.getByText(/Assembleia de Deus Voz Profética \(ADVOP\), que usa/)).toBeTruthy();
   });
 });
