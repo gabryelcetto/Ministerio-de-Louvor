@@ -23,12 +23,7 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "app_settings": {
-                  Row: { "key": string,"updated_at": string,"updated_by": string | null,"value": string }
-                  Insert: { "key": string,"updated_at"?: string,"updated_by"?: string | null,"value": string }
-                  Update: { "key"?: string,"updated_at"?: string,"updated_by"?: string | null,"value"?: string }
-                  Relationships: []
-                },"announcement_reads": {
+            "announcement_reads": {
                   Row: {
                     "announcement_id": string,"read_at": string,"user_id": string
                   }
@@ -100,6 +95,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"app_settings": {
+                  Row: {
+                    "key": string,"updated_at": string,"updated_by": string | null,"value": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "key": string,"updated_at"?: string,"updated_by"?: string | null,"value": string
+                  }
+                  Update: {
+                    "key"?: string,"updated_at"?: string,"updated_by"?: string | null,"value"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "app_settings_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"audit_logs": {
                   Row: {
                     "action": string,"actor_id": string | null,"created_at": string,"details": NonNullable<Json>,"entity": string,"entity_id": string | null,"id": number
@@ -152,7 +167,7 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"feedback": { Row: { "admin_reply": string | null,"body": string,"context": Json | null,"created_at": string,"id": string,"kind": Database["public"]['Enums']["feedback_kind"],"replied_at": string | null,"replied_by": string | null,"status": Database["public"]['Enums']["feedback_status"],"user_id": string }; Insert: { "body": string,"context"?: Json | null,"kind": Database["public"]['Enums']["feedback_kind"] }; Update: { "body"?: string,"context"?: Json | null,"kind"?: Database["public"]['Enums']["feedback_kind"] }; Relationships: [{ foreignKeyName: "feedback_replied_by_fkey"; columns: ["replied_by"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },{ foreignKeyName: "feedback_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] }] },"event_songs": {
+                },"event_songs": {
                   Row: {
                     "event_id": string,"id": string,"key_for_event": string | null,"notes": string | null,"position": number,"song_id": string
                   }
@@ -193,6 +208,32 @@ isOneToOne: false
                     {
       foreignKeyName: "events_created_by_fkey"
       columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"feedback": {
+                  Row: {
+                    "admin_reply": string | null,"body": string,"context": Json | null,"created_at": string,"id": string,"kind": Database["public"]['Enums']["feedback_kind"],"replied_at": string | null,"replied_by": string | null,"status": Database["public"]['Enums']["feedback_status"],"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "admin_reply"?: string | null,"body": string,"context"?: Json | null,"created_at"?: string,"id"?: string,"kind": Database["public"]['Enums']["feedback_kind"],"replied_at"?: string | null,"replied_by"?: string | null,"status"?: Database["public"]['Enums']["feedback_status"],"user_id"?: string
+                  }
+                  Update: {
+                    "admin_reply"?: string | null,"body"?: string,"context"?: Json | null,"created_at"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["feedback_kind"],"replied_at"?: string | null,"replied_by"?: string | null,"status"?: Database["public"]['Enums']["feedback_status"],"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "feedback_replied_by_fkey"
+      columns: ["replied_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "feedback_user_id_fkey"
+      columns: ["user_id"]
 isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
@@ -537,13 +578,14 @@ isOneToOne: false
             "accept_privacy":
 { Args: { "p_version": string }; Returns: undefined
                            },
-"answer_feedback":
-{ Args: { "p_id": string,"p_reply"?: string,"p_status": Database["public"]['Enums']["feedback_status"] }; Returns: undefined },
 "announcement_audience":
 { Args: { "p_filter": Json }; Returns: string[]
                            },
 "announcement_visible":
 { Args: { "p_id": string }; Returns: boolean
+                           },
+"answer_feedback":
+{ Args: { "p_id": string,"p_reply"?: string,"p_status": Database["public"]['Enums']["feedback_status"] }; Returns: undefined
                            },
 "assert_can_reset_password":
 { Args: { "p_user_id": string }; Returns: {
@@ -568,7 +610,9 @@ isOneToOne: false
         isSetofReturn: false
       } },
 "assignment_substitutes":
-{ Args: { p_assignment_id: string }; Returns: { name: string; user_id: string }[]
+{ Args: { "p_assignment_id": string }; Returns: {
+              "name": string,"user_id": string
+            }[]
                            },
 "audio_files_to_purge":
 { Args: { "p_days"?: number }; Returns: {
@@ -655,11 +699,17 @@ isOneToOne: false
 "is_active_member":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"is_unavailable":
+{ Args: { "p_day": string,"p_user_id": string }; Returns: boolean
+                           },
 "mark_announcement_read":
 { Args: { "p_id": string }; Returns: undefined
                            },
 "mark_password_reset":
 { Args: { "p_user_id": string }; Returns: undefined
+                           },
+"member_has_permission":
+{ Args: { "p": string,"p_user_id": string }; Returns: boolean
                            },
 "move_ministry_function":
 { Args: { "p_delta": number,"p_id": number }; Returns: undefined
@@ -682,7 +732,7 @@ isOneToOne: false
 { Args: { "p_id": string }; Returns: number
                            },
 "respond_assignment":
-{ Args: { p_assignment_id: string; p_note?: string; p_response: string; p_suggested_user_id?: string }; Returns: undefined
+{ Args: { "p_assignment_id": string,"p_note"?: string,"p_response": string,"p_suggested_user_id"?: string }; Returns: undefined
                            },
 "restore_song_version":
 { Args: { "version_id": string }; Returns: undefined
@@ -691,10 +741,10 @@ isOneToOne: false
 { Args: { "p_user_id": string }; Returns: undefined
                            },
 "save_announcement":
-{ Args: { p_body: string; p_filter: Json; p_id: string; p_pinned_until?: string; p_publish_at?: string; p_title: string }; Returns: string
+{ Args: { "p_body": string,"p_filter": Json,"p_id": string,"p_pinned_until"?: string,"p_publish_at"?: string,"p_title": string }; Returns: string
                            },
 "save_push_subscription":
-{ Args: { p_auth: string; p_endpoint: string; p_p256dh: string; p_user_agent?: string }; Returns: undefined
+{ Args: { "p_auth": string,"p_endpoint": string,"p_p256dh": string,"p_user_agent"?: string }; Returns: undefined
                            },
 "search_songs":
 { Args: { "q": string }; Returns: {
@@ -717,18 +767,20 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"set_app_setting":
+{ Args: { "p_key": string,"p_value": string }; Returns: undefined
+                           },
 "set_event_songs":
 { Args: { "p_event_id": string,"p_items": Json }; Returns: number
                            },
 "setup_new_member":
 { Args: { "p_access_role": Database["public"]['Enums']["access_role"],"p_display_name": string,"p_full_name": string,"p_function_ids": (number)[],"p_user_id": string }; Returns: undefined
                            },
-"set_app_setting":
-{ Args: { "p_key": string,"p_value": string }; Returns: undefined },
 "submit_feedback":
-{ Args: { "p_body": string,"p_context"?: Json,"p_kind": Database["public"]['Enums']["feedback_kind"] }; Returns: string },
+{ Args: { "p_body": string,"p_context"?: Json,"p_kind": Database["public"]['Enums']["feedback_kind"] }; Returns: string
+                           },
 "swap_assignment":
-{ Args: { p_assignment_id: string; p_user_id: string }; Returns: string
+{ Args: { "p_assignment_id": string,"p_user_id": string }; Returns: string
                            },
 "update_member":
 { Args: { "p_display_name": string,"p_full_name": string,"p_function_ids": (number)[],"p_phone": string,"p_user_id": string }; Returns: undefined
@@ -855,7 +907,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "access_role": ["admin", "leader", "member"]
+            "access_role": ["admin", "leader", "member"],"feedback_kind": ["bug", "idea", "question"],"feedback_status": ["new", "in_review", "planned", "done", "declined"]
           }
         }
 } as const
