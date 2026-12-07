@@ -1,5 +1,6 @@
 import { AlertTriangle, CalendarPlus } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router';
+import { useState } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/states';
 import { Button } from '@/components/ui/button';
 import { EventCard } from '@/features/agenda';
@@ -11,6 +12,7 @@ import { useAllSchedules, useMySchedules } from '../hooks';
 import { eventIssues } from '../pending';
 import { canRespond } from '../presence';
 import { splitByTime, type MyScheduleItem } from '../schedule-utils';
+import { DeletedEventNotice, type DeletedEvent } from './deleted-event-notice';
 import { PresenceActions, ResponseBadge } from './presence-actions';
 
 type View = 'minhas' | 'todas';
@@ -27,6 +29,11 @@ export function MySchedulesPage() {
   const view: View = canSchedule && params.get('ver') === 'todas' ? 'todas' : 'minhas';
   const period: Period = params.get('periodo') === 'anteriores' ? 'anteriores' : 'proximas';
   const onlyPending = params.get('pendencia') === '1';
+  // Aviso de quem acabou de excluir um evento (vem na navegação).
+  const location = useLocation();
+  const [deleted, setDeleted] = useState<DeletedEvent | null>(
+    () => (location.state as { deletedEvent?: DeletedEvent } | null)?.deletedEvent ?? null,
+  );
 
   const set = (key: string, value: string | null) =>
     setParams(
@@ -58,6 +65,8 @@ export function MySchedulesPage() {
           </Button>
         )}
       </header>
+
+      {deleted && <DeletedEventNotice deleted={deleted} onDismiss={() => setDeleted(null)} />}
 
       {canSchedule && (
         <Segmented

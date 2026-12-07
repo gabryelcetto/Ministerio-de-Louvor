@@ -191,7 +191,7 @@ só para selos e para filtrar a montagem de escala — **não** dão permissão.
 | `history.restore`        | restaurar versões no histórico                     |     —      |  ✅   |
 | `history.view_all`       | ver a **Atividade recente** de todo o repertório   |     —      |  ✅   |
 | `schedules.manage`       | montar escala e o repertório do evento             |     —      |  ✅   |
-| `events.manage`          | criar/editar/cancelar eventos                      |     —      |  ✅   |
+| `events.manage`          | criar/editar/cancelar/excluir eventos              |     —      |  ✅   |
 | `announcements.manage`   | publicar comunicados                               |     —      |  ✅   |
 | `members.manage`         | cadastrar integrantes, perfis e funções            |     —      |  ✅   |
 | `members.view_contacts`  | ver o telefone dos integrantes                     |     —      |  ✅   |
@@ -226,6 +226,11 @@ acrescente o passo com `since` igual a ela.
 "Excluir" arquiva a música (some da lista; dá para desarquivar). Em **Repertório → Arquivadas**,
 quem tem `songs.delete` pode **excluir definitivamente**, desde que a música não esteja no
 repertório de um evento que ainda vai acontecer.
+
+## Excluir evento
+
+Quem tem `events.manage` pode **excluir** um evento **cancelado ou já terminado** (menu ⋯ do
+evento): saem junto a equipe, o repertório do evento e as gravações. Não dá para desfazer.
 
 ## Áudios: gravação de ensaio e áudio de referência
 

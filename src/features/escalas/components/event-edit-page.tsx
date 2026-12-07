@@ -12,6 +12,7 @@ import type { EventDetail } from '../api';
 import { useEventDetail } from '../hooks';
 import { useUpdateEvent, validateEventDraft, type EventDraft } from '../manage';
 import { EventFields } from './event-fields';
+import { EventNotFound } from './event-not-found';
 
 /** Editar evento (events.manage): tipo, título, data, início, fim, local e observações. */
 export function EventEditPage() {
@@ -38,6 +39,7 @@ export function EventEditPage() {
       </>
     );
   }
+  if (query.data === null) return <EventNotFound />;
   if (query.isError || !query.data) {
     return (
       <>

@@ -25,6 +25,7 @@ import {
   type SetlistItem,
 } from '../setlist';
 import { useSaveSetlist, useSetlist, useSongSearch } from '../setlist-api';
+import { EventNotFound } from './event-not-found';
 
 /**
  * Editar repertório do evento (schedules.manage): buscar e adicionar, remover, subir/descer,
@@ -62,6 +63,7 @@ export function SetlistEditorPage() {
       </>
     );
   }
+  if (event.data === null) return <EventNotFound />;
   if (setlist.isError || event.isError || !event.data) {
     return (
       <>

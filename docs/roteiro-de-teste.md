@@ -440,3 +440,17 @@ ambiente de teste.
 | 5   | Celular (inclusive iPhone)                                                                | Cartão embaixo, acima da área do sistema; não cobre o que está explicando |
 | 6   | Computador                                                                                | Balão perto do elemento, sem sair da janela                               |
 | 7   | Com "reduzir movimento" ligado no aparelho                                                | Sem animações                                                             |
+
+## Excluir evento (admin)
+
+| #   | Passo                                                        | Esperado                                                                   |
+| --- | ------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| 1   | Num evento futuro ativo, abrir o menu ⋯                      | Há **Cancelar evento**, mas não **Excluir evento**                         |
+| 2   | Cancelar e abrir o menu ⋯ de novo                            | Aparecem **Reativar evento** e **Excluir evento**                          |
+| 3   | **Excluir evento** num evento sem gravação                   | Mostra quantas pessoas e músicas há; confirma sem digitar nada             |
+| 4   | Confirmar                                                    | Volta para Escalas com o aviso; o evento sai da Agenda e do Início         |
+| 5   | **Excluir evento** num ensaio com gravação                   | Botão desligado até digitar o título (maiúsculas e espaços nas pontas: ok) |
+| 6   | Num evento que já terminou e não foi cancelado               | **Excluir evento** aparece                                                 |
+| 7   | Entrar como integrante                                       | Não há **Excluir evento**; ninguém recebeu aviso da exclusão               |
+| 8   | Tocar numa notificação antiga do evento excluído             | "Evento não encontrado" com o botão **Voltar para as escalas**             |
+| 9   | Excluir um evento com comunicado agendado para a equipe dele | O diálogo avisa que o comunicado ficará sem destinatários                  |

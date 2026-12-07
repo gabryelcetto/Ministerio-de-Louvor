@@ -289,13 +289,13 @@ Depois do merge do PR da Fase J: `git pull` e `npx.cmd supabase db push --remote
 o app novo sem as migrations não exclui músicas e não guarda o que já foi visto no tutorial (ele
 não aparece, porque não há como saber).
 
-### 62. Arquivos que sobram ao excluir uma música — baixo
+### 62. Arquivos que sobram ao excluir uma música ou um evento — baixo
 
 Se um áudio não sair do Storage depois da exclusão, o app avisa na tela e registra os caminhos. A
 limpeza diária apaga arquivos sem registro; para conferir:
 
 ```sql
-select created_at, entity_id as musica, details -> 'paths' as caminhos
+select created_at, entity_id as musica_ou_evento, details -> 'paths' as caminhos
 from public.audit_logs
 where action = 'storage_cleanup_pending'
 order by created_at desc;
@@ -311,6 +311,24 @@ essa linha à lista de dados.
 
 Posição do cartão com a área segura do iPhone, foco e leitor de tela (TalkBack/VoiceOver) e o
 tutorial sem internet.
+
+### 65. Publicar a exclusão de evento na nuvem — dono
+
+Depois do merge do PR da Fase K: `git pull` e `npx.cmd supabase db push --remote`
+(`20261207090000_delete_event.sql`). Publique o banco logo: o app novo sem a migration mostra
+"Excluir evento", mas não consegue excluir.
+
+### 66. Gravação não enviada de um evento excluído fica presa no aparelho — baixo
+
+Uma gravação de ensaio que ainda não foi enviada fica guardada no celular de quem gravou e só
+aparece na tela daquele ensaio. Se o ensaio for excluído antes do envio, ela não tem mais por onde
+ser baixada. O diálogo só conta as gravações já enviadas. Se acontecer na prática, criar uma lista
+de "gravações não enviadas" fora do evento.
+
+### 67. Comunicado agendado para a equipe de um evento excluído — baixo
+
+O diálogo de exclusão avisa, mas não impede: se o evento for excluído mesmo assim, o comunicado é
+publicado sem destinatários. Se o dono preferir, dá para recusar a exclusão nesse caso.
 
 ## Resolvidas recentemente
 

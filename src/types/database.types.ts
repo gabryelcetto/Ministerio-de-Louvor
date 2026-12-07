@@ -672,6 +672,12 @@ isOneToOne: false
 "delete_announcement":
 { Args: { "p_id": string }; Returns: undefined
                            },
+"delete_event_impact":
+{ Args: { "p_event_id": string }; Returns: Json
+                           },
+"delete_event_permanently":
+{ Args: { "p_event_id": string }; Returns: (string)[]
+                           },
 "delete_ministry_function":
 { Args: { "p_id": number }; Returns: undefined
                            },
@@ -683,6 +689,9 @@ isOneToOne: false
                            },
 "duplicate_event":
 { Args: { "p_event_id": string,"p_starts_at": string }; Returns: string
+                           },
+"event_delete_block":
+{ Args: { "p_ends_at": string,"p_starts_at": string,"p_status": string }; Returns: string
                            },
 "finish_password_change":
 { Args: { "p_user_id": string }; Returns: undefined
