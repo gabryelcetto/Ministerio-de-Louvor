@@ -679,7 +679,7 @@ isOneToOne: false
 { Args: { "p_song_id": string }; Returns: Json
                            },
 "delete_song_permanently":
-{ Args: { "p_song_id": string }; Returns: string[]
+{ Args: { "p_song_id": string }; Returns: (string)[]
                            },
 "duplicate_event":
 { Args: { "p_event_id": string,"p_starts_at": string }; Returns: string
