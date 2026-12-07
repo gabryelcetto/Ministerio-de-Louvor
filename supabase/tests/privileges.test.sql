@@ -43,6 +43,7 @@ select table_privs_are(
     when 'feedback' then array['SELECT']
     when 'app_settings' then array['SELECT'] -- escrita só por set_app_setting
     when 'songs' then array['INSERT', 'SELECT', 'UPDATE'] -- excluir só pela RPC
+    when 'events' then array['INSERT', 'SELECT', 'UPDATE'] -- excluir só pela RPC
     when 'tour_progress' then array['SELECT'] -- escrita por coluna (abaixo)
     else array['DELETE', 'INSERT', 'SELECT', 'UPDATE']
   end::name[],
