@@ -48,7 +48,10 @@ describe('presença na escala', () => {
     await findHeading('Culto de domingo');
     await user.click(screen.getByRole('button', { name: 'Não posso' }));
     const dialog = await screen.findByRole('dialog', { name: 'Não vai poder?' });
-    await user.type(within(dialog).getByLabelText('Motivo (opcional)'), 'Plantão');
+    const reason = within(dialog).getByLabelText('Motivo (opcional)');
+    const help = within(dialog).getByText('Não precisa explicar detalhes pessoais.');
+    expect(reason.getAttribute('aria-describedby')).toBe(help.id);
+    await user.type(reason, 'Plantão');
     const select = within(dialog).getByLabelText('Sugerir substituto (opcional)');
     await within(dialog).findByRole('option', { name: 'Admin' });
     await user.selectOptions(select, ADMIN_ID);

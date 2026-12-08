@@ -12,12 +12,13 @@ export function PrivacyPage() {
       <article className="flex flex-col gap-4 text-[0.9375rem] leading-relaxed">
         <Block title="Quem cuida dos seus dados">
           {PRIVACY_CONTROLLER}, que usa o app {brand.shortName} para organizar o ministério de
-          louvor.
+          louvor. Os dados ficam em servidores de serviços contratados para hospedar o app (banco de
+          dados e site), localizados nos Estados Unidos.
         </Block>
         <Block title="Que dados guardamos">
           Nome, apelido, e-mail de acesso, telefone, as funções que você faz (voz, instrumento…), as
-          escalas em que você está, as músicas e cifras que você edita e as gravações de áudio que
-          você envia.
+          escalas em que você está, as músicas e cifras que você edita, as gravações de áudio que
+          você envia e quais tutoriais do app você já viu.
         </Block>
         <Block title="Fale com a gente">
           Guardamos o texto da mensagem que você enviar, quem enviou e a resposta. Se você deixar
@@ -27,8 +28,8 @@ export function PrivacyPage() {
           botão do WhatsApp, quando aparece, abre uma conversa fora do app.
         </Block>
         <Block title="Para quê">
-          Para montar as escalas, avisar você das mudanças, guardar o repertório e as gravações dos
-          ensaios. Nada é vendido nem usado para propaganda.
+          Os dados servem só para organizar o ministério: montar as escalas, avisar você das
+          mudanças, cuidar do repertório e dos ensaios. Nada é vendido nem usado para propaganda.
         </Block>
         <Block title="Quem vê">
           Os integrantes ativos veem nomes, funções, escalas e o repertório. O telefone só aparece
