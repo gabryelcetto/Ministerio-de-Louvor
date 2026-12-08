@@ -88,6 +88,15 @@ jobs:
           done
           exit 1
 
+      # O "Deploy banco" só roda à mão e com segredos. Aqui, sem projeto ligado e sem segredo
+      # (nada sai do runner), conferimos o que a CLI diz sobre os flags do `db push`.
+      - name: Ajuda do db push
+        run: |
+          supabase --version
+          supabase db push --help
+          echo "== com --linked"
+          supabase db push --linked --dry-run && echo "saiu com 0" || echo "saiu com $?"
+
       # Roda supabase/tests/*.test.sql (RLS, triggers, permissões).
       - run: supabase test db
 
