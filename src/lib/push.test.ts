@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   isAllowedPushEndpoint,
   isGoneStatus,
+  MAX_PUSH_DEVICES,
   PUSH_SERVICE_HOSTS,
   parseDispatchBody,
   pushPayload,
@@ -156,5 +157,13 @@ describe('isAllowedPushEndpoint (SSRF)', () => {
     const sql = readFileSync('supabase/migrations/20261208090000_security_hardening.sql', 'utf8');
     const listed = /endpoint ~ '\^https:\/\/\(\[a-z0-9-\]\+\\\.\)\*\(([^)]+)\)\/'/.exec(sql)?.[1];
     expect(listed?.replaceAll('\\.', '.').split('|')).toEqual([...PUSH_SERVICE_HOSTS]);
+  });
+
+  it('o teto de aparelhos do banco é o mesmo da função', async () => {
+    const { readFileSync } = await import('node:fs');
+    const sql = readFileSync('supabase/migrations/20261208100000_push_device_cap.sql', 'utf8');
+    const others = /^\s+limit (\d+)\s*$/m.exec(sql)?.[1];
+    // O banco guarda o aparelho que acabou de ativar + os N mais recentes.
+    expect(Number(others) + 1).toBe(MAX_PUSH_DEVICES);
   });
 });
