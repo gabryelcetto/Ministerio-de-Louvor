@@ -436,6 +436,22 @@ export function baseState(as: 'admin' | 'member' | null = 'admin'): Partial<Fake
         limit_bytes: 1073741824,
         block_bytes: 966367641,
       },
+      usage_snapshot: {
+        database: {
+          used_bytes: 14 * 1024 * 1024,
+          limit_bytes: 524288000,
+          percent: 2.8,
+          alert_percent: 85,
+          alerting: false,
+        },
+        storage: {
+          used_bytes: 800 * 1024 * 1024,
+          limit_bytes: 1073741824,
+          percent: 78.1,
+          alert_percent: 85,
+          alerting: false,
+        },
+      },
       check_audio_upload: null,
       complete_password_change: null,
       restore_song_version: null,

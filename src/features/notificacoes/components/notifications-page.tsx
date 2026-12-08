@@ -4,6 +4,7 @@ import {
   CalendarX,
   Check,
   CheckCheck,
+  Gauge,
   MessageSquare,
   UserMinus,
   UserPlus,
@@ -31,6 +32,7 @@ const TYPE_ICONS: Record<string, typeof Bell> = {
   event_updated: Bell,
   feedback_new: MessageSquare,
   feedback_answer: MessageSquare,
+  usage_alert: Gauge,
 };
 
 type Filter = 'todas' | 'nao-lidas';
