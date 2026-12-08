@@ -37,6 +37,12 @@ export default tseslint.config(
     },
   },
   {
+    // Nada de caixa nativa (alert/confirm/prompt): trava a tela e se comporta mal no app
+    // instalado no iPhone. Use ConfirmDialog ou uma faixa do próprio app.
+    files: ['src/**/*.{ts,tsx}'],
+    rules: { 'no-alert': 'error' },
+  },
+  {
     // componentes shadcn exportam variantes junto com o componente
     files: ['src/components/ui/**/*.tsx'],
     rules: { 'react-refresh/only-export-components': 'off' },

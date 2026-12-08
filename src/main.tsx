@@ -4,6 +4,8 @@ import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router/dom';
 import { AppProviders } from '@/app/providers';
 import { router } from '@/app/router';
+import { UpdateBanner } from '@/components/common/update-banner';
+import { announceUpdate } from '@/lib/app-update';
 import { initInstallCapture } from '@/lib/install';
 import { registerSW } from 'virtual:pwa-register';
 // Inter auto-hospedada (só o alfabeto latino, que cobre o português): funciona offline e entra
@@ -22,9 +24,7 @@ initInstallCapture();
 // para o app não recarregar no meio de um culto.
 const updateServiceWorker = registerSW({
   onNeedRefresh() {
-    if (window.confirm('Há uma nova versão do app. Atualizar agora?')) {
-      void updateServiceWorker(true);
-    }
+    announceUpdate(() => void updateServiceWorker(true));
   },
 });
 
@@ -35,6 +35,7 @@ createRoot(rootElement).render(
   <StrictMode>
     <AppProviders>
       <RouterProvider router={router} />
+      <UpdateBanner />
     </AppProviders>
   </StrictMode>,
 );
