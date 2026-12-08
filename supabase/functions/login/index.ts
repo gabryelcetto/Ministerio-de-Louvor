@@ -1,0 +1,102 @@
+/**
+ * Edge Function `login`: o login do app passa por aqui para o limite de tentativas ser decidido
+ * no servidor. Sem JWT (a pessoa ainda não entrou); a proteção é o próprio limite.
+ *
+ * 1. Valida a entrada e calcula a chave (sha256 do e-mail).
+ * 2. `login_gate` (service role): bloqueado → 429, sem chamar o Auth.
+ * 3. signInWithPassword num cliente anônimo. Certo → devolve os tokens; senha errada → conta;
+ *    outra falha do Auth → 503, sem contar.
+ *
+ * E-mail inexistente passa pelo mesmo caminho e recebe as mesmas respostas. Nunca registre e-mail
+ * nem senha em log.
+ */
+import { createClient } from 'npm:@supabase/supabase-js@2.119.1';
+import {
+  loginKey,
+  LOGIN_UNAVAILABLE,
+  parseLoginInput,
+  waitMessage,
+  withLoginThrottle,
+  WRONG_LOGIN,
+} from '../_shared/login-throttle.ts';
+
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
+function json(status: number, body: unknown, extra: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      ...CORS_HEADERS,
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      ...extra,
+    },
+  });
+}
+const fail = (status: number, error: string) => json(status, { error });
+
+function env(name: string): string {
+  const value = Deno.env.get(name);
+  if (!value) throw new Error(`Variável de ambiente ausente: ${name}`);
+  return value;
+}
+
+const NO_SESSION = { auth: { persistSession: false, autoRefreshToken: false } };
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS });
+  if (req.method !== 'POST') return fail(405, 'Método não permitido.');
+
+  try {
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      return fail(400, 'Dados inválidos.');
+    }
+    const parsed = parseLoginInput(body);
+    if (!parsed.ok) return fail(400, parsed.error);
+    const { email, password } = parsed.value;
+
+    const url = env('SUPABASE_URL');
+    const admin = createClient(url, env('SUPABASE_SERVICE_ROLE_KEY'), NO_SESSION);
+    const auth = createClient(url, env('SUPABASE_ANON_KEY'), NO_SESSION);
+
+    let tokens: { access_token: string; refresh_token: string } | null = null;
+    const result = await withLoginThrottle(admin, await loginKey(email), WRONG_LOGIN, async () => {
+      const { data, error } = await auth.auth.signInWithPassword({ email, password });
+      if (error) return { code: error.code };
+      tokens = {
+        access_token: data.session.access_token,
+        refresh_token: data.session.refresh_token,
+      };
+      return null;
+    });
+
+    switch (result.kind) {
+      case 'ok':
+        return json(200, tokens);
+      case 'blocked':
+        return json(
+          429,
+          {
+            error: waitMessage(result.retryAfterSeconds),
+            retryAfterSeconds: result.retryAfterSeconds,
+          },
+          { 'Retry-After': String(result.retryAfterSeconds) },
+        );
+      case 'wrong':
+        return json(401, result.body);
+      case 'unavailable':
+        console.error('login:', result.reason);
+        return fail(503, LOGIN_UNAVAILABLE);
+    }
+  } catch (error) {
+    console.error('login: erro inesperado', error instanceof Error ? error.name : 'desconhecido');
+    return fail(503, LOGIN_UNAVAILABLE);
+  }
+});
