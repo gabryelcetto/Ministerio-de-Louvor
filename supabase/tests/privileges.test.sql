@@ -16,6 +16,7 @@ select plan(
   + 3 -- colunas de notifications
   + 2 -- colunas de media_files
   + 5 -- colunas de feedback
+  + 4 -- colunas de audit_logs
   + 3 -- colunas de tour_progress
   + 5 -- RLS, schema e privilégios padrão
 );
@@ -35,7 +36,7 @@ select table_privs_are(
     when 'announcement_reads' then array['INSERT', 'SELECT']
     -- histórico e auditoria: só por trigger/RPC (pendência 27)
     when 'song_versions' then array['SELECT']
-    when 'audit_logs' then array['INSERT', 'SELECT']
+    when 'audit_logs' then array['SELECT'] -- INSERT só em 4 colunas (abaixo)
     -- Web Push: gravar só pela RPC save_push_subscription
     when 'push_subscriptions' then array['DELETE', 'SELECT']
     when 'media_files' then array['DELETE', 'INSERT', 'SELECT'] -- UPDATE só em label (abaixo)
@@ -138,6 +139,19 @@ from (
     ('context', array['INSERT', 'SELECT']),
     ('status', array['SELECT']),
     ('admin_reply', array['SELECT'])
+) as c(col, privs);
+
+-- audit_logs: quem e quando vêm sempre do padrão; nada é editável.
+select column_privs_are(
+  'public', 'audit_logs', c.col::name, 'authenticated', c.privs::name[],
+  format('audit_logs.%s: %s', c.col, array_to_string(c.privs, ', '))
+)
+from (
+  values
+    ('action', array['INSERT', 'SELECT']),
+    ('details', array['INSERT', 'SELECT']),
+    ('actor_id', array['SELECT']),
+    ('created_at', array['SELECT'])
 ) as c(col, privs);
 
 -- tour_progress: user_id vem sempre do default; o resto é gravável (RLS limita às próprias).

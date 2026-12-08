@@ -138,6 +138,20 @@ desligado; nenhum segredo no app; sem source map.
 | O site não enviava nenhum cabeçalho de segurança                                                                                                                                                                                                                                             | `public/_headers`, preenchido no build                                                                           |
 | 9 funções de gatilho `SECURITY DEFINER` com EXECUTE para `public`/`anon` (`guard_profile_update`, `guard_song_changes`, `guard_song_official_key`, `handle_new_user`, `log_song_archive`, `log_song_content_version`, `log_song_version`, `notify_assignment_change`, `notify_event_change`) | migration `20261207100000_revoke_trigger_functions.sql` (não eram chamáveis pela API, porque retornam `trigger`) |
 
+## Auditoria do código de 08/12/2026
+
+Revisão de 26 pontos no código (não na nuvem). Sem falha crítica. Três correções, na migration
+`20261208090000_security_hardening.sql`:
+
+| Achado                                                                                                                | Correção                                                                     |
+| --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Qualquer integrante inseria linhas livres em `audit_logs` (em nome próprio)                                           | só a linha que o app grava, por quem pode excluir; autor e data vêm do banco |
+| Textos gravados direto pela API sem limite no banco (nome, música, letra, cifra, evento) e link de música sem formato | CHECKs de tamanho e de `http(s)` no link                                     |
+| Endpoint de push aceitava qualquer `https://`: a função `send-push` podia ser apontada para outro servidor (SSRF)     | só serviços de push conhecidos, no banco e na função                         |
+
+Também saiu um aviso crítico de dependência de desenvolvimento (`cross-spawn`). O que não deu para
+verificar pelo código está nas pendências 70, 71 e 76.
+
 ## A CSP (Content-Security-Policy)
 
 Ela diz ao navegador de onde o app pode carregar coisas. Está em **Report-Only**: o navegador avisa

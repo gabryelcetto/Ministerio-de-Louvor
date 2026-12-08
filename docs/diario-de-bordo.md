@@ -1378,3 +1378,30 @@ como visitante. Migration `20261207100000_revoke_trigger_functions.sql`; sem dep
   sai na v4. A ajuda já não o lista.
 - **Backup:** `backup.sh` e `restore.sh` já eram iguais aos do repositório privado; mudaram o
   workflow e o texto.
+
+## Auditoria de segurança do código (08/12/2026)
+
+PR "fix: auditoria de segurança" (branch `fix/auditoria-seguranca`). Revisão de 26 pontos; o
+relatório completo está na descrição do PR. Migration `20261208090000_security_hardening.sql`.
+
+### Arquivos
+
+| Arquivo                                                     | Para que serve                                                       |
+| ----------------------------------------------------------- | -------------------------------------------------------------------- |
+| `supabase/migrations/20261208090000_security_hardening.sql` | `audit_logs` restrito, limites de texto e endpoint de push conhecido |
+| `supabase/tests/security-hardening.test.sql`                | limites e auditoria conferidos como integrante e como admin          |
+| `supabase/functions/_shared/push.ts`, `send-push`           | a função não chama endereço fora dos serviços de push                |
+| `supabase/tests/push.test.sql`, `privileges.test.sql`       | ajustados às regras novas                                            |
+| `package-lock.json`                                         | `npm audit fix` (só ferramentas de desenvolvimento)                  |
+
+### Decisões
+
+- **CHECKs como `NOT VALID`:** não dá para ver os dados da nuvem daqui. Assim a migration não falha
+  por causa de uma linha antiga, e toda gravação nova já é conferida. Os limites são iguais ou
+  maiores que os da tela e das RPCs.
+- **`audit_logs` por coluna:** o app só grava direto a sobra de arquivos de uma exclusão; o resto
+  vem de RPCs. Autor e data deixaram de ser escolhidos por quem grava.
+- **Lista de serviços de push em dois lugares** (banco e função), com um teste que compara as duas.
+  A função trata endereço fora da lista como inscrição vencida e apaga.
+- **Sem mudança:** CORS `*` das Edge Functions, actions por tag e a senha provisória pelo WhatsApp
+  (pendência 78). Os 6 avisos moderados de build ficam (pendência 77).

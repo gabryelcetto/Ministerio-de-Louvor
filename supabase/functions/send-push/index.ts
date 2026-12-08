@@ -20,6 +20,7 @@ import {
   isGoneStatus,
   parseDispatchBody,
   pushPayload,
+  isAllowedPushEndpoint,
   safeEqual,
   type NotificationRow,
 } from '../_shared/push.ts';
@@ -97,6 +98,11 @@ Deno.serve(async (req) => {
   let sent = 0;
   const gone: string[] = [];
   for (const sub of subs ?? []) {
+    // Nunca chama um endereço que não seja de um serviço de push: a inscrição sai.
+    if (!isAllowedPushEndpoint(sub.endpoint)) {
+      gone.push(sub.id);
+      continue;
+    }
     try {
       await webpush.sendNotification(
         { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },

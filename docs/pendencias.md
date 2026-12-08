@@ -363,6 +363,39 @@ A poda mantém as 30 Releases mais recentes, e só roda quando um backup dá cer
 são 30 dias; se os backups pararem, os antigos ficam por mais tempo. Se isso importar, podar por
 data no repositório privado.
 
+### 75. Publicar os ajustes da auditoria de segurança na nuvem — dono
+
+Depois do merge do PR "auditoria de segurança": `git pull` e `npx.cmd supabase db push --remote`
+(`20261208090000_security_hardening.sql`), e publicar a função alterada:
+`npx.cmd supabase functions deploy send-push --use-api`. As CHECKs entram sem conferir linhas
+antigas; para ver se alguma está fora do limite (opcional), rode no SQL Editor
+`alter table public.songs validate constraint songs_text_limits;` (e o mesmo para as outras).
+
+### 76. Conferir no painel o que a auditoria não alcança — dono / médio
+
+O repositório só traz a configuração do Supabase **local**. No painel da nuvem, conferir em
+_Authentication_: limite de tentativas (Rate Limits), senha mínima de 10 caracteres com letras e
+números, cadastro público desligado, e, se o plano permitir, proteção contra senha vazada e tempo
+máximo de sessão. Sem limite de tentativas no painel, o login aceita força bruta.
+
+### 77. Avisos moderados em ferramentas de build — baixo
+
+`npm audit` ainda aponta 6 avisos moderados (`glob`/`minimatch`, vindos de `vite-plugin-pwa` e do
+Stryker). São ferramentas de build e teste, não vão para o navegador, e a única correção hoje é
+voltar o `vite-plugin-pwa` para a versão 1. `npm audit --omit=dev` continua em zero. Rever quando
+sair versão corrigida.
+
+### 78. Endurecimentos opcionais — baixo
+
+- **CORS `*` nas Edge Functions:** não é explorável (a autenticação é por token no cabeçalho, não
+  por cookie), mas dá para limitar à origem do app com uma variável de ambiente.
+- **Actions por tag** (`@v4`, `@v1`) nos workflows: fixar pelo hash do commit evita que uma tag
+  alterada rode com os segredos do deploy.
+- **Senha provisória pelo WhatsApp:** o botão monta um link `wa.me` com a senha no endereço. Ela
+  vale 7 dias e é trocada no primeiro acesso; se preferir, deixar só o botão de copiar.
+- **Avisos no celular em navegador fora da lista** (Chrome/Edge/Samsung, Firefox, Safari): a
+  inscrição é recusada. Acrescentar o serviço em `PUSH_SERVICE_HOSTS` e na CHECK do banco.
+
 ## Resolvidas recentemente
 
 - **6. Público dos comunicados** — PR "feat(gestao)" (Fase G): o comunicado tem público e o banco
