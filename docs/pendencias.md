@@ -5,17 +5,15 @@ Itens que dependem do dono do projeto ou que ficaram em aberto. Cada item diz **
 
 ## Abertas
 
-### 32. Configurar o backup diário (repositório privado)
+### 32. Backup diário: conferir a execução agendada e guardar a chave — dono
 
-- **O quê:** o repositório privado `gabryelcetto/ministerio-louvor-ops` já tem o workflow
-  `Backup do banco`. Em 21/11/2026 o par de chaves `age` foi gerado nesta máquina (a privada
-  ficou em `Documentos\louvor-backup\`, fora do repositório) e o secret `AGE_PUBLIC_KEY` foi
-  cadastrado. **Falta o `SUPABASE_DB_URL`**, que tem a senha do banco e por isso fica com o dono.
-  Até lá, a execução agendada falha com "Falta o secret …" (de propósito).
-- **O que fazer:** cadastrar `SUPABASE_DB_URL` (Session pooler), rodar uma vez pelo
-  "Run workflow" e **testar uma restauração** num Supabase local (`ops/backup/README.md`).
-  Guarde uma cópia da chave privada `age` fora deste computador (pendrive ou gerenciador de
-  senhas): sem ela o backup não abre.
+- **Situação em 07/12/2026:** o repositório privado `gabryelcetto/ministerio-louvor-ops` roda o
+  `Backup do banco` com os secrets cadastrados e publica o dump criptografado como **Release**
+  (não mais artefato: a cota de artefatos da conta estourou e as execuções #14 a #16 falharam).
+  Ficam as 30 Releases mais recentes. As execuções manuais #17 e #19 passaram. A agendada #18 ainda
+  rodou o workflow antigo, porque a troca só entrou na `main` de lá depois.
+- **O que fazer:** conferir que a **próxima execução agendada** termina verde e cria a Release do
+  dia, e guardar uma cópia da chave privada `age` fora do computador (sem ela o backup não abre).
 - **Lembrete:** os áudios do Storage não entram no backup do banco.
 
 ### 2. Vitest falha no Windows quando a pasta é aberta como `c:\` (minúsculo)
@@ -80,15 +78,12 @@ Itens que dependem do dono do projeto ou que ficaram em aberto. Cada item diz **
 
 - **O quê:** `.github/workflows/deploy-db.yml` foi escrito e validado (YAML e sintaxe dos scripts),
   mas não rodou: depende do environment `staging` com os secrets/variable e de um projeto real.
-- **Atenção à CLI do Supabase:** o workflow usa `supabase/setup-cli` com `version: latest`. A CLI
-  v3 tornou os comandos de banco locais por padrão e exige confirmação para mexer no projeto
-  hospedado; por isso os comandos usam `db push --linked --yes` e `SUPABASE_YES=true`. Não foi
-  possível conferir na documentação oficial nesta execução (o site do Supabase não estava
-  acessível daqui).
+- **CLI do Supabase:** o workflow usa `--remote` (07/12/2026). O `--linked` anterior ainda
+  funcionava na 3.2.0 e na 3.5.0, com o aviso de que sai na v4. O CI confere que os flags do deploy
+  aparecem na ajuda do `db push` (da 3.2.0, a versão fixada no CI).
 - **O que fazer:** configurar o `staging` (README), rodar uma vez **sem** seed e conferir o log da
-  "Prévia (dry run)". Se algum flag for recusado, ajustar o comando conforme a mensagem da CLI.
-  Depois de um deploy bem-sucedido, **fixar a versão** da CLI (`version: X.Y.Z` no lugar de
-  `latest`) para o deploy não mudar sozinho.
+  "Prévia (dry run)". Depois de um deploy bem-sucedido, **fixar a versão** da CLI (`version: X.Y.Z`
+  no lugar de `latest`) para o deploy não mudar sozinho.
 
 ### 22. Docker desta máquina danificado (disco cheio)
 
@@ -104,10 +99,6 @@ Itens que dependem do dono do projeto ou que ficaram em aberto. Cada item diz **
   _Troubleshoot → Clean / Purge data_ (isso **apaga os volumes**, inclusive os do
   controle-equipamentos: faça backup antes) ou reinstalar o Docker Desktop. Depois,
   `npx supabase start` deve funcionar aqui também.
-
-- **Conferido em 07/12/2026:** a ajuda do `db push` na CLI 3.2.0 lista `--remote` e não cita
-  `--linked`, que o `deploy-db.yml` ainda usa. Se o workflow recusar o flag, trocar por
-  `--remote`.
 
 ### 23. Fixar a versão da CLI também no "Deploy banco"
 
@@ -177,8 +168,9 @@ Itens que dependem do dono do projeto ou que ficaram em aberto. Cada item diz **
 
 ### 38. Arquivos do Storage fora do backup
 
-- **O quê:** o backup diário (PR "ops/backup") leva só o banco. Os áudios de referência (que não
-  expiram) precisam de cópia à parte se forem importantes: baixar pelo painel (Storage → audios).
+- **O quê:** o backup diário (Release no repositório privado) leva só o banco. Os áudios de
+  referência (que não expiram) precisam de cópia à parte se forem importantes: baixar pelo painel
+  (Storage → audios).
 
 ### 39. Disco do Docker nesta máquina
 
@@ -310,7 +302,8 @@ essa linha à lista de dados.
 ### 64. Fase J: conferir em celulares de verdade — dono / baixo
 
 Posição do cartão com a área segura do iPhone, foco e leitor de tela (TalkBack/VoiceOver) e o
-tutorial sem internet.
+tutorial sem internet. O roteiro completo, que também cobre as pendências 19, 37, 50, 53, 54 e 59,
+está em [`teste-em-celulares.md`](teste-em-celulares.md).
 
 ### 65. Publicar a exclusão de evento na nuvem — dono
 
@@ -329,6 +322,46 @@ de "gravações não enviadas" fora do evento.
 
 O diálogo de exclusão avisa, mas não impede: se o evento for excluído mesmo assim, o comunicado é
 publicado sem destinatários. Se o dono preferir, dá para recusar a exclusão nesse caso.
+
+### 68. Publicar o ajuste das funções de gatilho na nuvem — dono
+
+Depois do merge do PR de segurança: `git pull` e `npx.cmd supabase db push --remote`
+(`20261207100000_revoke_trigger_functions.sql`). Depois, a consulta da seção 2 de
+[`seguranca.md`](seguranca.md) não deve trazer nenhuma linha.
+
+### 69. Passar a CSP de Report-Only para bloquear — dono / médio
+
+Hoje o navegador só avisa. Depois de usar o app publicado no celular e no computador sem nenhuma
+violação no console, trocar o nome do cabeçalho em `public/_headers` (ver `seguranca.md`). Até lá,
+a CSP não protege nada; os outros cabeçalhos já valem.
+
+### 70. Testar escalada de privilégio como integrante comum pela API — médio
+
+O teste de 07/12/2026 foi como visitante. Falta entrar com uma **conta de teste** de integrante e
+tentar, direto pela API, o que só o admin pode (mudar perfil de acesso, permissões, apagar de
+outros, ler telefones). O E2E cobre parte disso no banco do CI (`e2e/api-checks.mjs`); na nuvem
+ainda não foi feito.
+
+### 71. Restauração do backup não testada com um dump real — decisão do dono
+
+O autoteste restaura um backup do banco **do CI**. Um dump da nuvem nunca foi aberto e restaurado.
+O dono decidiu não fazer esse teste por agora (`ops/backup/README.md` tem o passo a passo).
+
+### 72. Avisos do Security Advisor que são intencionais
+
+"Signed-In Users Can Execute SECURITY DEFINER Function": são as funções que o app chama. Cada uma
+confere `has_permission()` ou `auth.uid()` por dentro. Não revogar.
+
+### 73. README ainda mostra `db push` sem `--remote` — baixo
+
+As seções de configuração do README usam `supabase db push` sem `--remote`, que na CLI 3 mira o
+banco **local**. Para a nuvem, usar `npx.cmd supabase db push --remote`.
+
+### 74. "Backup: 30 dias" na política de privacidade é aproximado — baixo
+
+A poda mantém as 30 Releases mais recentes, e só roda quando um backup dá certo. Com um por dia,
+são 30 dias; se os backups pararem, os antigos ficam por mais tempo. Se isso importar, podar por
+data no repositório privado.
 
 ## Resolvidas recentemente
 

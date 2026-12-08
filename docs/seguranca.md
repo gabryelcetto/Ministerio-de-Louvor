@@ -1,0 +1,166 @@
+# Segurança: teste com a chave pública
+
+Procedimento para repetir o teste feito em produção em 07/12/2026. Ele olha o app como um
+**visitante sem login**, usando só o que já é público: o endereço do site, o endereço do Supabase e
+a chave publicável (`sb_publishable_…`), que vão dentro do próprio app.
+
+Nada aqui apaga ou grava dados. **Nunca** use a chave secreta (`sb_secret_…` / `service_role`) neste
+teste: ela passa por cima de tudo e o resultado não valeria nada.
+
+## Preparar (Git Bash)
+
+```bash
+SITE=https://SEU-ENDERECO                      # endereço do app
+SUPA=https://SEU_PROJECT_REF.supabase.co
+KEY=sb_publishable_COLE_AQUI
+```
+
+Rode os comandos na pasta do repositório. Não salve esses valores em arquivo versionado.
+
+## 1. Tabelas
+
+```bash
+for t in $(grep -ohE "create table( if not exists)? public\.[a-z_]+" supabase/migrations/*.sql | awk -F. '{print $2}' | sort -u); do
+  printf '%s ' "$t"
+  curl -s -w ' %{http_code}\n' "$SUPA/rest/v1/$t?select=*&limit=1" -H "apikey: $KEY" | cut -c1-120
+done
+```
+
+**Esperado:** em todas, `401` com `permission denied`. Um `200` é um problema, mesmo com lista
+vazia: significa que `anon` ganhou privilégio na tabela.
+
+## 2. Funções (RPCs)
+
+```bash
+for f in get_dashboard get_member_contacts reset_my_tours; do
+  printf '%s ' "$f"
+  curl -s -w ' %{http_code}\n' -X POST "$SUPA/rest/v1/rpc/$f" \
+    -H "apikey: $KEY" -H 'Content-Type: application/json' -d '{}' | cut -c1-120
+done
+```
+
+**Esperado:** `401`/`404`, nunca dados. Essa amostra só cobre funções sem argumentos. A conferência
+completa é a consulta abaixo, no **SQL Editor** (só leitura):
+
+```sql
+-- Funções SECURITY DEFINER de public que um visitante consegue executar. Esperado: nenhuma linha.
+select p.oid::regprocedure as funcao
+from pg_proc p
+join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public'
+  and p.prosecdef
+  and has_function_privilege('anon', p.oid, 'execute')
+order by 1;
+```
+
+O pgTAP (`supabase/tests/trigger-functions.test.sql`) faz a mesma conferência a cada PR, no banco do
+CI. A consulta acima confere o banco da nuvem.
+
+## 3. Storage
+
+```bash
+curl -s -w ' %{http_code}\n' "$SUPA/storage/v1/bucket" -H "apikey: $KEY"
+curl -s -w ' %{http_code}\n' -X POST "$SUPA/storage/v1/object/list/audios" \
+  -H "apikey: $KEY" -H 'Content-Type: application/json' -d '{"prefix":"","limit":10}'
+curl -s -w ' %{http_code}\n' "$SUPA/storage/v1/object/public/audios/qualquer.mp3"
+```
+
+**Esperado:** lista de buckets vazia ou recusada, listagem de `audios` vazia (`[]`) ou recusada, e o
+endereço público recusado (o bucket é privado).
+
+## 4. Edge Functions
+
+```bash
+for f in $(ls supabase/functions | grep -v '^_'); do
+  printf '%s ' "$f"
+  curl -s -w ' %{http_code}\n' -X POST "$SUPA/functions/v1/$f" \
+    -H "apikey: $KEY" -H 'Content-Type: application/json' -d '{}' | cut -c1-120
+done
+```
+
+**Esperado:** nenhuma responde `200`. As três de integrantes respondem `401`. `send-push` e
+`purge-old-recordings` não exigem JWT, mas conferem um segredo próprio: `401`, ou `500`/`503` com
+"não configurado" enquanto o segredo não existir (hoje é o caso do `send-push`).
+
+## 5. Cadastro público
+
+Só leitura (não tente criar uma conta para testar):
+
+```bash
+curl -s "$SUPA/auth/v1/settings" -H "apikey: $KEY"
+```
+
+**Esperado:** `"disable_signup":true`. Contas novas só pela tela de Integrantes.
+
+## 6. Cabeçalhos do site
+
+```bash
+curl -sI "$SITE/"
+curl -sI "$SITE/sw.js" | grep -i cache-control
+```
+
+**Esperado em `/`:**
+
+| Cabeçalho                             | Valor                                         |
+| ------------------------------------- | --------------------------------------------- |
+| `X-Content-Type-Options`              | `nosniff`                                     |
+| `X-Frame-Options`                     | `DENY`                                        |
+| `Referrer-Policy`                     | `strict-origin-when-cross-origin`             |
+| `Strict-Transport-Security`           | `max-age=31536000`                            |
+| `Permissions-Policy`                  | microfone, tela acesa e copiar em `self`      |
+| `Content-Security-Policy-Report-Only` | com a origem do seu Supabase em `connect-src` |
+
+Em `/` e `/sw.js`, `Cache-Control: public, max-age=0, must-revalidate`.
+
+## 7. O que vai dentro do app
+
+```bash
+JS=$(curl -s "$SITE/" | grep -oE '/assets/index-[^"]+\.js' | head -1)
+curl -s "$SITE$JS" > /tmp/app.js
+grep -oE 'sb_secret_[A-Za-z0-9_-]{10,}' /tmp/app.js      # chave secreta: nada
+grep -oE 'eyJ[A-Za-z0-9_-]{20,}\.eyJ[A-Za-z0-9_-]{20,}' /tmp/app.js   # token fixo: nada
+curl -s -o /dev/null -w '%{content_type}\n' "$SITE$JS.map"             # source map
+```
+
+**Esperado:** os dois `grep` sem resultado, e o último respondendo `text/html` (o `.map` não existe;
+o site devolve a página do app). A palavra `sb_secret_` sozinha aparece no código da biblioteca do
+Supabase e não é uma chave.
+
+## Resultado de 07/12/2026
+
+**Sem problema:** tabelas, Storage e Edge Functions fechados para visitante; cadastro público
+desligado; nenhum segredo no app; sem source map.
+
+**Achados:**
+
+| Achado                                                                                                                                                                                                                                                                                       | Correção                                                                                                         |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| O site não enviava nenhum cabeçalho de segurança                                                                                                                                                                                                                                             | `public/_headers`, preenchido no build                                                                           |
+| 9 funções de gatilho `SECURITY DEFINER` com EXECUTE para `public`/`anon` (`guard_profile_update`, `guard_song_changes`, `guard_song_official_key`, `handle_new_user`, `log_song_archive`, `log_song_content_version`, `log_song_version`, `notify_assignment_change`, `notify_event_change`) | migration `20261207100000_revoke_trigger_functions.sql` (não eram chamáveis pela API, porque retornam `trigger`) |
+
+## A CSP (Content-Security-Policy)
+
+Ela diz ao navegador de onde o app pode carregar coisas. Está em **Report-Only**: o navegador avisa
+no console e **não bloqueia nada**.
+
+- O modelo é `public/_headers`. No build, `scripts/security-headers.mjs` coloca a origem do
+  Supabase (de `VITE_SUPABASE_URL`) e o hash do script que fica dentro do `index.html`.
+- O E2E percorre o app no build de produção e falha em qualquer violação (`e2e/cabecalhos.mjs`).
+- **Para passar a bloquear:** depois de usar o app no celular e no computador sem nenhuma violação
+  no console, troque em `public/_headers` o nome `Content-Security-Policy-Report-Only` por
+  `Content-Security-Policy` (um PR de uma linha).
+- Recurso novo que venha de fora (vídeo incorporado, fonte, ferramenta de estatística) precisa
+  entrar na política. O **Web Analytics** da Cloudflare, se ligado num domínio próprio, injeta um
+  script que a política recusa.
+- O app instalado recebe os cabeçalhos novos quando a pessoa aceita a atualização.
+
+## Avisos do Security Advisor que são esperados
+
+"Signed-In Users Can Execute SECURITY DEFINER Function": as funções que o app chama são liberadas
+para `authenticated` de propósito, e cada uma confere `has_permission()` ou `auth.uid()` por dentro.
+
+## O que este teste não cobre
+
+- Uma **conta de integrante comum** tentando fazer o que só o admin pode, direto pela API
+  (pendência 70).
+- Restauração do backup (pendência 71).

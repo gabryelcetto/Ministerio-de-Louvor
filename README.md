@@ -417,9 +417,13 @@ Os usuários de demonstração continuam sendo criados no painel + `supabase/dem
 
 ## Backup diário do banco
 
-O banco da nuvem tem backup diário **criptografado** (madrugada, 03:17 de Brasília), guardado por
-**30 dias** como artefato do GitHub Actions. Ele também serve de keep-alive contra a pausa do
-plano grátis.
+O banco da nuvem tem backup diário **criptografado** (madrugada, 03:17 de Brasília), publicado como
+**Release** do repositório privado; ficam os **30 mais recentes**. Ele também serve de keep-alive
+contra a pausa do plano grátis. Para baixar um deles:
+
+```bash
+gh release download backup-AAAA-MM-DDTHHMMZ --repo gabryelcetto/ministerio-louvor-ops --pattern '*.age'
+```
 
 - Roda no repositório **privado** [`gabryelcetto/ministerio-louvor-ops`](https://github.com/gabryelcetto/ministerio-louvor-ops)
   (este repositório é público).
@@ -438,6 +442,10 @@ npx wrangler deploy
 
 Na Cloudflare, defina `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` como variáveis do
 **build** (são lidas pelo Vite na hora de gerar o `dist/`).
+
+Os cabeçalhos de segurança saem de `public/_headers`, preenchido no build com a origem do Supabase
+(a CSP está em modo só de aviso). O build falha se faltar algum. Detalhes e teste:
+[`docs/seguranca.md`](docs/seguranca.md). Antes do piloto: [`docs/go-live.md`](docs/go-live.md).
 
 O app não deve aparecer em buscadores: `public/robots.txt` bloqueia robôs e o `index.html` tem
 `noindex, nofollow`. Isso não é segurança — os dados são protegidos pelo login e pelo RLS.
