@@ -396,6 +396,30 @@ sair versão corrigida.
 - **Avisos no celular em navegador fora da lista** (Chrome/Edge/Samsung, Firefox, Safari): a
   inscrição é recusada. Acrescentar o serviço em `PUSH_SERVICE_HOSTS` e na CHECK do banco.
 
+### 79. Publicar o teto de aparelhos de aviso na nuvem — dono
+
+Depois do merge do PR "auditoria de custos": `git pull`, `npx.cmd supabase db push --remote`
+(`20261208100000_push_device_cap.sql`) e `npx.cmd supabase functions deploy send-push --use-api`.
+
+### 80. Conferir planos, alertas e limite de gasto nos painéis — dono / médio
+
+Nada disso aparece no repositório:
+
+- **Supabase** (_Organization → Billing_ e _Usage_): confirmar que o plano é o Free (sem cartão,
+  não gera fatura: ao estourar a cota o projeto é restringido). Se um dia for para o Pro, manter o
+  **Spend Cap ligado**. Ver se o e-mail de aviso de uso chega a alguém que lê.
+- **Cloudflare** (_Workers & Pages → Plans_): confirmar o plano Free e, em _Notifications_, criar
+  um aviso de uso.
+- **GitHub** (_Settings → Billing → Budgets_): limite de gasto de Actions em zero. O repositório do
+  app é público; o do backup é privado e consome minutos da conta.
+
+### 81. Teste de invasão independente — médio
+
+A auditoria e os testes de ataque (`e2e/api-checks.mjs`, pgTAP) foram feitos pela mesma IA que
+escreveu o app. Antes de abrir para mais gente, vale um segundo olhar: outra pessoa, ou outra
+ferramenta (por exemplo OWASP ZAP no endereço do piloto, e o _Security Advisor_ do Supabase),
+com uma conta de integrante comum. Junto com a pendência 70.
+
 ## Resolvidas recentemente
 
 - **6. Público dos comunicados** — PR "feat(gestao)" (Fase G): o comunicado tem público e o banco
