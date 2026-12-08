@@ -293,12 +293,6 @@ where action = 'storage_cleanup_pending'
 order by created_at desc;
 ```
 
-### 63. Incluir o tutorial na lista de dados da política de privacidade — próximo aumento de versão
-
-`tour_progress` guarda quais tutoriais a pessoa viu (e se concluiu ou pulou). Para não pedir novo
-aceite a todos só por isso, `PRIVACY_VERSION` não mudou. No próximo aumento de versão, acrescentar
-essa linha à lista de dados.
-
 ### 64. Fase J: conferir em celulares de verdade — dono / baixo
 
 Posição do cartão com a área segura do iPhone, foco e leitor de tela (TalkBack/VoiceOver) e o
@@ -444,7 +438,24 @@ admin, abrir Configurações e ver o cartão "Uso do plano gratuito"; no SQL Edi
 envios simultâneos. Se o plano mudar, alterar os dois. Os dois cartões de Configurações também
 mostram os áudios; dá para juntar num só.
 
+### 85. Política de privacidade: atualizar a região quando o banco mudar — dono / janeiro
+
+A política diz que os dados ficam nos **Estados Unidos**. Na migração de janeiro o banco passa para
+**São Paulo**: junto com a migração, trocar a frase em `src/app/privacy-page.tsx` e subir
+`PRIVACY_VERSION` (todos aceitam de novo). Observação: o site (arquivos estáticos, sem dados
+pessoais) é servido pela rede da Cloudflare, que responde do ponto mais próximo de cada pessoa, e
+não só dos Estados Unidos; se a revisão jurídica pedir precisão, ajustar essa parte da frase.
+
+### 86. Faixa de nova versão: conferir no iPhone — dono / baixo
+
+Os testes cobrem a faixa e o clique, mas não a troca do service worker num aparelho de verdade. Na
+próxima publicação, abrir o app instalado no iPhone e no Android: a faixa "Nova versão disponível"
+aparece, "Atualizar" recarrega na versão nova e, fechando, ela volta na abertura seguinte.
+
 ## Resolvidas recentemente
+
+- **63 (tutorial na lista de dados da privacidade):** incluído no texto, na versão `2026-12.3`
+  (08/12/2026).
 
 - **6. Público dos comunicados** — PR "feat(gestao)" (Fase G): o comunicado tem público e o banco
   só mostra a quem faz parte dele.

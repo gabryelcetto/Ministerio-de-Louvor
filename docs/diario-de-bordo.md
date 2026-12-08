@@ -1475,3 +1475,29 @@ PR "feat: aviso de uso do plano gratuito (85%)" (branch `feat/aviso-uso-85`). Mi
   limite inventado.
 - **Tipos:** sem Docker local, acrescentei as entradas à mão no formato do gerador e comparei com
   o `database.types.generated.ts` do artefato `e2e-output` deste PR.
+
+## Ajustes do piloto: faixa de atualização e privacidade (08/12/2026)
+
+PR "fix: ajustes do piloto" (branch `fix/ajustes-piloto`). Sem migration.
+
+### Arquivos
+
+| Arquivo                                                | Para que serve                                                  |
+| ------------------------------------------------------ | --------------------------------------------------------------- |
+| `src/lib/app-update.ts`                                | guarda o aviso de versão nova até a tela mostrar                |
+| `src/components/common/update-banner.tsx`              | faixa "Nova versão disponível" com "Atualizar" e fechar         |
+| `src/main.tsx`                                         | o service worker anuncia; não há mais `window.confirm`          |
+| `eslint.config.js`                                     | `no-alert` em `src/`: sem `alert`, `confirm` ou `prompt`        |
+| `src/app/privacy-page.tsx`, `src/lib/privacy.ts`       | tutoriais, local dos servidores, finalidade; versão `2026-12.3` |
+| `src/features/escalas/components/presence-actions.tsx` | "Não precisa explicar detalhes pessoais." no motivo             |
+
+### Decisões
+
+- **Faixa no topo, abaixo do cabeçalho:** embaixo ficam a barra de navegação e o botão flutuante;
+  no topo ela não cobre nenhum dos dois.
+- **Não puxa o foco:** usa a região `status`, sempre montada, para o leitor de tela anunciar sem
+  interromper. Ao fechar pelo teclado, o foco volta para onde estava.
+- **Fechar só nesta abertura:** nada é gravado no aparelho; o service worker que ficou esperando
+  avisa de novo na próxima.
+- **Regra de lint em vez de teste:** `no-alert` já entende `window.x` e `globalThis.x` e roda no CI.
+- **Todos aceitam a privacidade de novo** (comportamento atual ao subir a versão).

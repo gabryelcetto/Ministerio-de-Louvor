@@ -422,5 +422,10 @@ describe('privacidade (LGPD)', () => {
     expect(screen.getByRole('heading', { name: 'Fale com a gente' })).toBeTruthy();
     expect(screen.getByText(/ficam\s+guardadas até o ministério apagar/)).toBeTruthy();
     expect(screen.getByText(/Assembleia de Deus Voz Profética \(ADVOP\), que usa/)).toBeTruthy();
+    expect(screen.getByText(/quais tutoriais do app você já viu/)).toBeTruthy();
+    expect(
+      screen.getByText(/banco\s+de dados e site\), localizados nos Estados Unidos/),
+    ).toBeTruthy();
+    expect(screen.getByText(/servem só para organizar o ministério/)).toBeTruthy();
   });
 });

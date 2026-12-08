@@ -60,6 +60,7 @@ export function PresenceActions({
   const [note, setNote] = useState('');
   const [suggested, setSuggested] = useState('');
   const noteId = useId();
+  const noteHelpId = useId();
   const suggestId = useId();
   const substitutes = useSubstitutes(declining ? (assignmentIds[0] ?? null) : null);
 
@@ -138,8 +139,12 @@ export function PresenceActions({
               value={note}
               maxLength={NOTE_MAX}
               rows={2}
+              aria-describedby={noteHelpId}
               onChange={(e) => setNote(e.target.value)}
             />
+            <p id={noteHelpId} className="text-caption text-muted-foreground">
+              Não precisa explicar detalhes pessoais.
+            </p>
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={suggestId}>Sugerir substituto (opcional)</Label>

@@ -12,7 +12,7 @@ Anote em cada item: ✅, ❌ ou "não se aplica", com o modelo do aparelho e um 
       mostrado pelo app bate com a tela.
 - [ ] **Android:** tocar em _Instalar_ no aviso do Início; depois de instalado, o aviso some.
 - [ ] Ícone e tela de abertura corretos; o app abre em tela cheia.
-- [ ] Depois de uma publicação nova, aparece "Há uma nova versão do app" e a atualização funciona.
+- [ ] Depois de uma publicação nova, aparece a faixa "Nova versão disponível" e o botão "Atualizar" funciona.
 
 ## 2. Área segura e telas
 
