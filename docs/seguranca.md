@@ -78,7 +78,8 @@ for f in $(ls supabase/functions | grep -v '^_'); do
 done
 ```
 
-**Esperado:** nenhuma responde `200`. As três de integrantes respondem `401`. `send-push` e
+**Esperado:** nenhuma responde `200`. As três de integrantes respondem `401`; `login` responde `400`
+(é aberta de propósito, e o corpo vazio não é um login). `send-push` e
 `purge-old-recordings` não exigem JWT, mas conferem um segredo próprio: `401`, ou `500`/`503` com
 "não configurado" enquanto o segredo não existir (hoje é o caso do `send-push`).
 
@@ -219,6 +220,44 @@ as funções. Cada tentativa precisa ser recusada para o PR passar.
 Esses testes foram escritos pela mesma IA que escreveu o app. Eles provam que as brechas
 conhecidas estão fechadas; não substituem um teste feito por outra pessoa ou ferramenta
 (pendência 81).
+
+## Limite de tentativas de login
+
+O login do app passa pela Edge Function `login`; quem decide o bloqueio é o banco
+(`20261208120000_login_throttle.sql`).
+
+| Erros seguidos com o mesmo e-mail | Espera       |
+| --------------------------------- | ------------ |
+| 3                                 | 15 s         |
+| mais 3                            | 30 s         |
+| depois, a cada 3                  | 60, 120, 240 |
+| e então                           | 480 s        |
+| teto                              | 900 s        |
+
+- Zera no login certo, ou depois de 30 minutos sem erro.
+- Tentativa durante o bloqueio não chama o Auth, não conta e não aumenta a espera.
+- Só senha errada conta. Falha do Auth (limite dele, erro, rede) não conta.
+- Várias chamadas ao mesmo tempo: só passam as que cabem antes do bloqueio.
+- E-mail que não existe recebe as mesmas respostas: não dá para descobrir quem tem conta.
+- O banco guarda só o sha256 do e-mail, nunca o e-mail nem a senha. As linhas somem depois de um
+  dia sem uso (tarefa `login-attempts-purge`).
+- "Trocar senha" usa o mesmo limite para a senha atual (por conta, não por e-mail).
+
+**Para liberar alguém na hora** (SQL Editor): `delete from public.login_attempts;` apaga todos os
+bloqueios.
+
+### O que este limite não faz
+
+- **Quem chamar o Supabase Auth direto não passa por ele.** O endereço do Auth e a chave publicável
+  são públicos. Nesse caminho, a defesa é o limite por IP do painel (_Authentication → Rate
+  Limits_, pendência 76) e a senha forte.
+- **Todos os logins do app chegam ao Auth pelo endereço da função.** O limite por IP do Auth passa
+  a ser dividido entre todo mundo (padrão: 30 a cada 5 minutos). Muitos logins ao mesmo tempo, ou
+  alguém martelando a função com e-mails diferentes, podem fazer o login responder "tente de novo
+  em alguns minutos" para todos. Quem já está logado não é afetado. Ver pendência 87.
+- **Risco aceito:** um terceiro que saiba o e-mail de alguém pode forçar uma espera de até 15
+  minutos para essa pessoa.
+- Um CAPTCHA (Cloudflare Turnstile no Auth) cobriria o caminho direto: pendência 88.
 
 ## A CSP (Content-Security-Policy)
 
