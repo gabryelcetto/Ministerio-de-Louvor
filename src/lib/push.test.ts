@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  isAllowedPushEndpoint,
   isGoneStatus,
+  PUSH_SERVICE_HOSTS,
   parseDispatchBody,
   pushPayload,
   safeAppPath,
@@ -121,5 +123,38 @@ describe('Edge Function send-push (regras puras)', () => {
     expect(parseDispatchBody({ notification_id: 1 })).toBeNull();
     expect(parseDispatchBody(null)).toBeNull();
     expect(parseDispatchBody('texto')).toBeNull();
+  });
+});
+
+describe('isAllowedPushEndpoint (SSRF)', () => {
+  it.each([
+    'https://fcm.googleapis.com/fcm/send/abc',
+    'https://updates.push.services.mozilla.com/wpush/v2/abc',
+    'https://web.push.apple.com/abc',
+    'https://wns2-by3p.notify.windows.com/w/?token=abc',
+  ])('aceita %s', (endpoint) => {
+    expect(isAllowedPushEndpoint(endpoint)).toBe(true);
+  });
+
+  it.each([
+    'http://fcm.googleapis.com/fcm/send/abc',
+    'https://interno.exemplo/abc',
+    'https://127.0.0.1/abc',
+    'https://fcm.googleapis.com.exemplo.org/abc',
+    'https://exemplofcm.googleapis.com/abc',
+    'https://usuario@fcm.googleapis.com/abc',
+    'https://fcm.googleapis.com:8443/abc',
+    'https://exemplo.org/?x=fcm.googleapis.com/',
+    'não é um endereço',
+    '',
+  ])('recusa %s', (endpoint) => {
+    expect(isAllowedPushEndpoint(endpoint)).toBe(false);
+  });
+
+  it('a CHECK do banco usa a mesma lista de serviços', async () => {
+    const { readFileSync } = await import('node:fs');
+    const sql = readFileSync('supabase/migrations/20261208090000_security_hardening.sql', 'utf8');
+    const listed = /endpoint ~ '\^https:\/\/\(\[a-z0-9-\]\+\\\.\)\*\(([^)]+)\)\/'/.exec(sql)?.[1];
+    expect(listed?.replaceAll('\\.', '.').split('|')).toEqual([...PUSH_SERVICE_HOSTS]);
   });
 });

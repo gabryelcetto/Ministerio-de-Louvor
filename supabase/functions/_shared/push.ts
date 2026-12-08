@@ -46,6 +46,32 @@ export function isGoneStatus(status: number | undefined): boolean {
   return status === 404 || status === 410;
 }
 
+/**
+ * Serviços de push dos navegadores (Chrome/Edge/Samsung, Firefox, Safari e Windows). A função
+ * send-push faz um POST para o endereço guardado na inscrição: sem esta lista, um integrante
+ * poderia apontá-la para qualquer servidor (SSRF). A mesma lista está na CHECK de
+ * push_subscriptions (migration 20261208090000).
+ */
+export const PUSH_SERVICE_HOSTS = [
+  'fcm.googleapis.com',
+  'push.services.mozilla.com',
+  'push.apple.com',
+  'notify.windows.com',
+] as const;
+
+/** https, sem usuário/senha nem porta, e host de um serviço de push conhecido. */
+export function isAllowedPushEndpoint(endpoint: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'https:' || url.username || url.password || url.port) return false;
+  const host = url.hostname.toLowerCase();
+  return PUSH_SERVICE_HOSTS.some((known) => host === known || host.endsWith(`.${known}`));
+}
+
 /** Comparação em tempo constante (o segredo do Vault não vaza pelo tempo de resposta). */
 export function safeEqual(a: string, b: string): boolean {
   const enc = new TextEncoder();
