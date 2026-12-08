@@ -1002,6 +1002,56 @@ async function callReset(client, body) {
   }
 }
 
+// ---------------------------------------------------------------- uso do plano gratuito
+{
+  {
+    const { data, error } = await member.rpc('usage_snapshot');
+    check(
+      error?.code === '42501' && !data,
+      'integrante: não vê o uso do plano',
+      error?.code ?? 'sem erro',
+    );
+  }
+  {
+    const { data, error } = await admin.rpc('usage_snapshot');
+    const db = data?.database;
+    check(
+      !error && db?.used_bytes > 0 && db?.limit_bytes > db?.used_bytes && db?.alerting === false,
+      'admin: vê o uso do banco, abaixo do limite',
+      error?.message ?? JSON.stringify(data),
+    );
+    check(
+      data?.storage?.limit_bytes > 0 && data?.storage?.alert_percent === db?.alert_percent,
+      'admin: vê o uso dos áudios com o mesmo limiar',
+      JSON.stringify(data?.storage),
+    );
+  }
+  for (const [who, client] of [
+    ['integrante', member],
+    ['admin', admin],
+  ]) {
+    const { error } = await client.rpc('check_usage_alerts');
+    check(
+      error?.code === '42501',
+      `${who}: não dispara o aviso de uso pela API`,
+      error?.code ?? 'sem erro',
+    );
+  }
+  {
+    const { data } = await member.from('usage_limits').select('resource');
+    const { error } = await admin
+      .from('usage_limits')
+      .update({ limit_bytes: 1 })
+      .eq('resource', 'database');
+    check(data?.length === 0, 'integrante: não lê os limites do plano', `${data?.length}`);
+    check(
+      error?.code === '42501',
+      'admin: não muda os limites pela API',
+      error?.code ?? 'sem erro',
+    );
+  }
+}
+
 if (failures) {
   console.log(`\n${failures} verificação(ões) falharam.`);
   process.exit(1);
