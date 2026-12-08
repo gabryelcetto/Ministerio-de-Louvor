@@ -1,15 +1,31 @@
 # Ministério de Louvor
 
 App web instalável (PWA) para o ministério de louvor de uma igreja: escalas, agenda, repertório
-com cifras transponíveis, comunicados e notificações — pensado para usar no celular, inclusive
-tocando.
+com cifras transponíveis, gravação de ensaios, comunicados e notificações — pensado para usar no
+celular, inclusive tocando. Em uso na **ADVOP** (Louvor ADVOP) desde dezembro de 2026, em
+**piloto** com um grupo pequeno.
 
 - **Escalas e agenda:** quem toca/canta em cada culto, ensaio ou evento; montar escala com
-  funções; notificação para quem entra ou sai.
+  funções; confirmação ("Confirmo" / "Não posso"); notificação para quem entra ou sai.
 - **Repertório:** busca sem acento, letra e cifra (ChordPro) com troca de tom na hora, tom oficial
-  e "tom do dia" de cada culto, histórico de alterações com restauração.
-- **Comunicados, integrantes e notificações.**
+  e "tom do dia" de cada culto, histórico de alterações com restauração, áudios de referência com
+  troca de tom e velocidade.
+- **Ensaios:** gravação direto no celular, com envio mesmo se a internet cair no meio.
+- **Comunicados, integrantes e notificações**, com tutorial guiado na primeira visita a cada tela e
+  o canal **Fale com a gente** para problemas e ideias.
 - **Permissões por perfil** (admin e integrante) e por pessoa, garantidas no banco (RLS).
+- **Custo zero:** só planos gratuitos (Supabase, Cloudflare, GitHub). O app avisa os
+  administradores antes de o plano gratuito travar (ver "Aviso de uso do plano gratuito").
+
+## Estado do projeto
+
+| Quando           | O quê                                                                                               |
+| ---------------- | --------------------------------------------------------------------------------------------------- |
+| Dezembro de 2026 | **Piloto de cerca de 30 dias** com o grupo do ministério: corrigir erros e ajustar o que atrapalha  |
+| Janeiro de 2027  | **Migração** para contas em nome do ministério (banco, hospedagem e repositório), sem mudar o custo |
+
+Durante o piloto só entram correções e ajustes pequenos. Pendências e decisões:
+[`docs/pendencias.md`](docs/pendencias.md) e [`docs/diario-de-bordo.md`](docs/diario-de-bordo.md).
 
 ## Stack
 
@@ -232,6 +248,21 @@ repertório de um evento que ainda vai acontecer.
 Quem tem `events.manage` pode **excluir** um evento **cancelado ou já terminado** (menu ⋯ do
 evento): saem junto a equipe, o repertório do evento e as gravações. Não dá para desfazer.
 
+## Aviso de uso do plano gratuito
+
+O plano gratuito do Supabase tem limites: com mais de **500 MB** no banco, o projeto passa a só
+ler (não grava mais) e o Storage tem **1 GB**. Para ninguém ser pego de surpresa, uma tarefa diária
+no próprio banco (`pg_cron`, tarefa `aviso-uso-do-plano`) mede os dois. Ao passar de **85%**, cria
+**uma** notificação para cada pessoa com `permissions.manage` e grava em `audit_logs`; só avisa de
+novo depois de voltar abaixo de **80%** e subir outra vez.
+
+- **Onde ver:** Configurações mostra o uso do banco e dos áudios, com as porcentagens.
+- **Onde ficam os limites:** tabela `usage_limits` (migration `20261208110000_usage_alerts.sql`);
+  a leitura do uso exige `permissions.manage`.
+- **O que fazer ao receber o aviso:** apagar gravações de ensaio antigas e conferir o que mais
+  ocupa espaço. Se não bastar, falar com o responsável técnico.
+- Nada disso gera cobrança: sem upgrade e sem cartão, o plano gratuito trava em vez de cobrar.
+
 ## Áudios: gravação de ensaio e áudio de referência
 
 - **Gravar ensaio** (detalhe de um evento do tipo _ensaio_): grava no próprio celular com áudio
@@ -432,6 +463,34 @@ gh release download backup-AAAA-MM-DDTHHMMZ --repo gabryelcetto/ministerio-louvo
 - O workflow **Backup (autoteste)** prova a cada mudança que o backup restaura: faz o backup de um
   Supabase local, restaura num segundo Supabase local vazio e compara as tabelas.
 - **Os arquivos do Storage (áudios) não entram no dump.**
+
+## Segurança
+
+- **No banco:** toda tabela tem RLS; as regras de permissão vivem em `has_permission`, nos triggers
+  e nas RPCs, não na tela. Funções de gatilho não são executáveis pela API; escritas diretas têm
+  limite de tamanho; a auditoria (`audit_logs`) não aceita linha forjada pelo cliente.
+- **No site:** cabeçalhos de segurança em `public/_headers` (HSTS, `X-Frame-Options: DENY`,
+  `nosniff`, `Referrer-Policy`, `Permissions-Policy`) e uma CSP em modo só de aviso. O build falha
+  se faltar algum cabeçalho.
+- **Contas:** cadastro público desligado (só convite), senha provisória que expira em 7 dias e
+  troca obrigatória no primeiro acesso.
+- **Testes:** pgTAP no banco, tentativas de ataque pela API no CI (`e2e/api-checks.mjs`) e o
+  teste manual com a chave pública descrito em [`docs/seguranca.md`](docs/seguranca.md).
+- **Ainda em aberto:** passar a CSP para o modo que bloqueia; teste de invasão feito por outra
+  pessoa ou ferramenta; teste de restauração do backup. Ver [`docs/pendencias.md`](docs/pendencias.md).
+- **Achou uma falha?** Não abra uma issue pública: avise o responsável pelo ministério.
+
+## Privacidade (LGPD)
+
+A página **Privacidade** do app (aberta para todos, até sem login) diz em linguagem simples quais
+dados são guardados (nome, apelido, e-mail, telefone, funções, escalas, gravações e quais
+tutoriais a pessoa já viu), para quê, quem vê, por quanto tempo e como corrigir ou excluir. Cada
+pessoa aceita a versão vigente no primeiro acesso. O texto está em `src/app/privacy-page.tsx` e a
+versão em `src/lib/privacy.ts` (`PRIVACY_VERSION`): ao mudar o texto, suba a versão para todos
+aceitarem de novo.
+
+Os dados ficam em servidores do Supabase (hoje nos Estados Unidos) e da Cloudflare. Na migração
+de janeiro, o projeto novo pode ser criado na região de São Paulo.
 
 ## Publicar (Cloudflare Workers)
 
