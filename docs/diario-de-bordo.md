@@ -1433,3 +1433,45 @@ PR "fix: auditoria de custos" (branch `fix/auditoria-custos`). Sete pontos a mai
   tinham; um job travado rodaria até o limite de 6 horas do GitHub.
 - **Ataques no E2E, não na nuvem:** as regras do projeto não deixam tocar na produção daqui. O
   teste independente fica como pendência 81.
+
+## Aviso de uso do plano gratuito (08/12/2026)
+
+PR "feat: aviso de uso do plano gratuito (85%)" (branch `feat/aviso-uso-85`). Migration
+`20261208110000_usage_alerts.sql`.
+
+### Arquivos
+
+| Arquivo                                                       | Para que serve                                                        |
+| ------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `supabase/migrations/20261208110000_usage_alerts.sql`         | `usage_limits`, `usage_snapshot`, `check_usage_alerts` e o job diário |
+| `supabase/tests/usage-alerts.test.sql`                        | quem vê, quem dispara, aviso único e rearme                           |
+| `supabase/tests/privileges.test.sql`                          | `usage_limits`: só SELECT para `authenticated`                        |
+| `src/types/database.types.ts`                                 | tabela e funções novas (conferido com o gerado pelo E2E)              |
+| `src/features/configuracoes/usage.ts`, `usage-api.ts`         | leitura e formatação da resposta do banco                             |
+| `src/features/configuracoes/components/plan-usage-card.tsx`   | cartão "Uso do plano gratuito" em Configurações                       |
+| `src/features/notificacoes/components/notifications-page.tsx` | ícone da notificação `usage_alert`                                    |
+| `e2e/api-checks.mjs`, `src/test/fixtures.ts`                  | conferência pela API e dados do app de teste                          |
+
+### Decisões
+
+- **Tabela própria (`usage_limits`), não `app_settings`:** `app_settings` guarda texto, é lida por
+  todo integrante ativo e só aceita a chave do WhatsApp. Os limites são números e o estado do
+  aviso é da administração. Uma linha por recurso com limite, limiar (85), rearme (80) e
+  `alerted_at`. Os números aparecem uma vez só, na migration; funções, tela e teste leem da tabela.
+- **Permissão `permissions.manage`:** é a que já protege as configurações do app (WhatsApp de
+  suporte) e todo admin tem por padrão. `media.manage` (do cartão "Espaço dos áudios") pode ser
+  dada a quem só cuida dos áudios, e o uso do banco não é assunto dessa pessoa. O aviso vai para os
+  ativos com essa permissão, pelo mesmo caminho do Fale com a gente (`member_has_permission`).
+- **Uma notificação por pessoa** mesmo quando banco e áudios cruzam juntos; o texto cita os dois.
+- **Rearme em 80%:** o estado fica em `alerted_at`. Entre 80% e 85% nada muda, para o aviso não
+  piscar com o uso oscilando no limiar.
+- **Horário 05:07 (Brasília):** o backup roda às 03:17 e a limpeza de gravações às 04:23; medir
+  depois pega o espaço já liberado.
+- **Sem `unschedule`:** segui a migration dos comunicados agendados, que não usa: `cron.schedule`
+  com o mesmo nome substitui o job.
+- **Medição interna (`usage_measure`)** chama `audio_used_bytes`, a mesma conta do bloqueio de
+  envios; nada duplicado. O 1 GB das funções antigas de áudio ficou como estava (pendência 84).
+- **Tela sem número fixo:** resposta incompleta do banco vira estado de erro, não uma barra com
+  limite inventado.
+- **Tipos:** sem Docker local, acrescentei as entradas à mão no formato do gerador e comparei com
+  o `database.types.generated.ts` do artefato `e2e-output` deste PR.

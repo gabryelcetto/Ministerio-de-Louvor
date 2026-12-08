@@ -563,6 +563,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"usage_limits": {
+                  Row: {
+                    "alert_percent": number,"alerted_at": string | null,"limit_bytes": number,"rearm_percent": number,"resource": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "alert_percent"?: number,"alerted_at"?: string | null,"limit_bytes": number,"rearm_percent"?: number,"resource": string
+                  }
+                  Update: {
+                    "alert_percent"?: number,"alerted_at"?: string | null,"limit_bytes"?: number,"rearm_percent"?: number,"resource"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"user_permissions": {
                   Row: {
                     "effect": string,"permission_key": string,"user_id": string
@@ -656,6 +670,9 @@ isOneToOne: false
                            },
 "check_audio_upload":
 { Args: { "p_kind": string,"p_target": string }; Returns: undefined
+                           },
+"check_usage_alerts":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "complete_password_change":
 { Args: Record<PropertyKey, never>; Returns: undefined
@@ -827,6 +844,14 @@ isOneToOne: false
                            },
 "update_member":
 { Args: { "p_display_name": string,"p_full_name": string,"p_function_ids": (number)[],"p_phone": string,"p_user_id": string }; Returns: undefined
+                           },
+"usage_measure":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "alert_percent": number,"alerted_at": string,"limit_bytes": number,"percent": number,"rearm_percent": number,"resource": string,"used_bytes": number
+            }[]
+                           },
+"usage_snapshot":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            }
           }
           Enums: {

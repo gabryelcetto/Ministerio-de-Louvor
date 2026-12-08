@@ -43,6 +43,7 @@ select table_privs_are(
     -- Fale com a gente: INSERT só em algumas colunas (abaixo); resposta só por RPC
     when 'feedback' then array['SELECT']
     when 'app_settings' then array['SELECT'] -- escrita só por set_app_setting
+    when 'usage_limits' then array['SELECT'] -- só a administração lê; escrita pelo job
     when 'songs' then array['INSERT', 'SELECT', 'UPDATE'] -- excluir só pela RPC
     when 'events' then array['INSERT', 'SELECT', 'UPDATE'] -- excluir só pela RPC
     when 'tour_progress' then array['SELECT'] -- escrita por coluna (abaixo)

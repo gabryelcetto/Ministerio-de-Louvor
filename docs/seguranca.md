@@ -184,6 +184,30 @@ Achado corrigido: `save_push_subscription` não limitava os aparelhos por conta 
 
 O plano de cada serviço, os alertas de uso e o limite de gasto ficam nos painéis: pendência 80.
 
+### Aviso de 85% do plano gratuito
+
+O plano gratuito não avisa dentro do app antes de travar: banco acima de 500 MB fica em somente
+leitura (ninguém salva nada), e os áudios têm 1 GB. O app agora avisa antes.
+
+- **Onde ver o uso:** Configurações → "Uso do plano gratuito". Duas barras (Banco de dados e
+  Áudios), com usado, limite e porcentagem. Só aparece para quem tem `permissions.manage`.
+- **Quando avisa:** todo dia às 05:07 (Brasília) o banco mede o uso. Se um dos dois chegou a 85%,
+  cada administrador ativo recebe uma notificação no app, e fica uma linha `usage_alert` na
+  auditoria. O aviso não se repete enquanto continuar acima; volta a valer depois que o uso cair
+  abaixo de 80% e subir de novo.
+- **O que fazer quando avisar:**
+  - _Áudios:_ apagar gravações de ensaio e áudios de referência antigos (o espaço é liberado na
+    hora; gravações de ensaio já saem sozinhas depois de 90 dias).
+  - _Banco:_ falar com o responsável técnico. Ele vê no painel do Supabase quais tabelas ocupam
+    mais e faz a limpeza pelo SQL Editor, com backup antes.
+- **Onde ficam os números:** tabela `usage_limits` (limite, limiar de aviso e de rearme de cada
+  recurso). Se o plano mudar, basta alterar a linha no SQL Editor; a tela e o aviso acompanham.
+- **Sem custo:** nada externo. Não manda e-mail; quem não abre o app só vê a notificação quando
+  entrar (ou no celular, se os avisos estiverem ligados).
+
+O número do banco é o `pg_database_size`, o mesmo critério do Supabase; o painel (_Database →
+Usage_) pode mostrar um valor um pouco diferente por causa do momento da medição.
+
 ### Teste de ataque
 
 `e2e/api-checks.mjs` roda no workflow E2E contra um Supabase de verdade (com os privilégios da

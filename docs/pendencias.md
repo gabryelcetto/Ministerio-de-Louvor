@@ -420,6 +420,30 @@ escreveu o app. Antes de abrir para mais gente, vale um segundo olhar: outra pes
 ferramenta (por exemplo OWASP ZAP no endereço do piloto, e o _Security Advisor_ do Supabase),
 com uma conta de integrante comum. Junto com a pendência 70.
 
+### 82. Publicar o aviso de uso do plano na nuvem — dono
+
+Depois do merge do PR "aviso de uso do plano gratuito": `git pull` e
+`npx.cmd supabase db push --remote` (`20261208110000_usage_alerts.sql`). Para conferir: entrar como
+admin, abrir Configurações e ver o cartão "Uso do plano gratuito"; no SQL Editor,
+`select jobname, schedule from cron.job;` deve listar `aviso-uso-do-plano`.
+
+### 83. Aviso de uso: o que não foi testado com dados reais — baixo
+
+- **O job rodando sozinho na nuvem.** O pgTAP chama a função do job direto; o agendamento em si
+  (`pg_cron` às 05:07) só roda de verdade no projeto da nuvem. Conferir no dia seguinte em
+  `select status, start_time from cron.job_run_details order by start_time desc limit 5;`.
+- **A notificação num banco realmente cheio.** O teste rebaixa o limite para 1 MB dentro de uma
+  transação; ninguém encheu 425 MB de verdade.
+- **Número do painel x número do app.** Pode haver pequena diferença (ver `docs/seguranca.md`).
+
+### 84. Limite de 1 GB dos áudios em dois lugares — baixo
+
+`usage_limits` é a fonte do aviso e do cartão novo. O bloqueio de envios a 90%
+(`audio_upload_block_bytes`) e o cartão "Espaço dos áudios" (`get_storage_usage`) continuam com o
+1 GB escrito neles: mudar essas funções estava fora do escopo e elas fazem parte de uma trava de
+envios simultâneos. Se o plano mudar, alterar os dois. Os dois cartões de Configurações também
+mostram os áudios; dá para juntar num só.
+
 ## Resolvidas recentemente
 
 - **6. Público dos comunicados** — PR "feat(gestao)" (Fase G): o comunicado tem público e o banco
