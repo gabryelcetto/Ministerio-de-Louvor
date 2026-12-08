@@ -443,6 +443,10 @@ npx wrangler deploy
 Na Cloudflare, defina `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` como variáveis do
 **build** (são lidas pelo Vite na hora de gerar o `dist/`).
 
+Os cabeçalhos de segurança saem de `public/_headers`, preenchido no build com a origem do Supabase
+(a CSP está em modo só de aviso). O build falha se faltar algum. Detalhes e teste:
+[`docs/seguranca.md`](docs/seguranca.md). Antes do piloto: [`docs/go-live.md`](docs/go-live.md).
+
 O app não deve aparecer em buscadores: `public/robots.txt` bloqueia robôs e o `index.html` tem
 `noindex, nofollow`. Isso não é segurança — os dados são protegidos pelo login e pelo RLS.
 

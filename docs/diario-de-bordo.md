@@ -1336,3 +1336,44 @@ PR "feat: excluir evento definitivamente" (branch `feat/fase-k-excluir-evento`).
 - **Notificações antigas ficam:** levam à tela de "Evento não encontrado".
 - **Comunicado agendado para a equipe do evento:** o id fica dentro do público do comunicado, sem
   chave estrangeira. O impacto conta esses comunicados e o diálogo avisa (pendência 67).
+
+## Segurança do piloto: cabeçalhos, funções de gatilho e documentação (07/12/2026)
+
+PR "fix: segurança do piloto" (branch `fix/seguranca-piloto`). Origem: teste do dono em produção
+como visitante. Migration `20261207100000_revoke_trigger_functions.sql`; sem dependência nova no
+`package.json`.
+
+### Arquivos
+
+| Arquivo                                                      | Para que serve                                                                 |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| `public/_headers`                                            | modelo dos cabeçalhos de segurança                                             |
+| `scripts/security-headers.mjs` (+ teste)                     | preenche o modelo no build e confere o resultado                               |
+| `scripts/check-headers.mjs`                                  | último passo do `npm run build`: falha se o `dist/_headers` estiver incompleto |
+| `src/lib/zod-setup.ts` (+ teste)                             | Zod sem `Function()`, que a CSP não libera                                     |
+| `e2e/cabecalhos.mjs`, `.github/workflows/e2e.yml`            | build de produção no `wrangler dev`, percorrido sem nenhuma violação           |
+| `supabase/migrations/20261207100000_...`                     | tira o EXECUTE das 9 funções de gatilho                                        |
+| `supabase/tests/trigger-functions.test.sql`                  | privilégios e os 9 gatilhos disparando                                         |
+| `.github/workflows/deploy-db.yml`, `ci.yml`                  | `--remote` no deploy e conferência dos flags                                   |
+| `ops/backup/backup.yml`, `ops/backup/README.md`, `README.md` | cópia de referência do backup por Release                                      |
+| `docs/seguranca.md`, `go-live.md`, `teste-em-celulares.md`   | teste repetível, checklist do piloto e roteiro nos aparelhos                   |
+
+### Decisões
+
+- **`_headers` como modelo:** o endereço do Supabase muda por projeto e não entra no Git. O build
+  troca os marcadores usando `VITE_SUPABASE_URL`. Sem a variável, sai sem a origem e avisa (o app
+  também não funcionaria).
+- **Script do `index.html` por hash**, calculado no build, em vez de `'unsafe-inline'`.
+- **`style-src` sem `'unsafe-inline'`:** os estilos do React são aplicados pelo CSSOM, que a CSP
+  não barra.
+- **Permissions-Policy:** liberados só microfone (gravação), tela acesa, copiar e compartilhar.
+- **CSP em Report-Only** neste PR. O navegador ignora `frame-ancestors` nesse modo; o
+  `X-Frame-Options: DENY` já impede o enquadramento.
+- **Sem `Cache-Control` no `_headers`:** o padrão do Cloudflare já é o que se quer.
+- **E2E com `wrangler dev` (versão fixa, via `npx`):** o servidor de desenvolvimento do Vite não
+  aplica o `_headers` e injeta scripts que a CSP recusaria.
+- **Trava no pgTAP:** função `SECURITY DEFINER` nova em `public` executável por `anon` reprova o CI.
+- **`--linked`:** conferido no CI (3.2.0) e numa pasta vazia (3.5.0): ainda aceito, com aviso de que
+  sai na v4. A ajuda já não o lista.
+- **Backup:** `backup.sh` e `restore.sh` já eram iguais aos do repositório privado; mudaram o
+  workflow e o texto.
