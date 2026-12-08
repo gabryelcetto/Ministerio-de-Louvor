@@ -32,7 +32,9 @@ describe('login', () => {
     await user.type(await screen.findByLabelText('E-mail'), 'isa@teste.local');
     await user.type(screen.getByLabelText('Senha'), 'errada');
     await user.click(screen.getByRole('button', { name: 'Entrar' }));
-    expect(await screen.findByText('E-mail ou senha incorretos.')).toBeTruthy();
+    expect(
+      await screen.findByText('E-mail ou senha incorretos. Você ainda tem 2 tentativas.'),
+    ).toBeTruthy();
 
     await user.clear(screen.getByLabelText('Senha'));
     await user.type(screen.getByLabelText('Senha'), 'SenhaCerta2026');

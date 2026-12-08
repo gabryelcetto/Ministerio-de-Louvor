@@ -68,6 +68,12 @@ verify_jwt = true
 enabled = true
 verify_jwt = true
 
+# Login do app, com limite de tentativas decidido no servidor. Sem JWT porque a pessoa ainda não
+# está logada: a proteção é o próprio limite (migration 20261208120000_login_throttle.sql).
+[functions.login]
+enabled = true
+verify_jwt = false
+
 # Segredos das Edge Functions no ambiente LOCAL (na nuvem: supabase secrets set CRON_SECRET=...).
 [edge_runtime.secrets]
 CRON_SECRET = "env(CRON_SECRET)"

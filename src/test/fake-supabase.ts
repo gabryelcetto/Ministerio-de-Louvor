@@ -6,7 +6,7 @@
  * - `fake.fail(...)`: força um erro numa tabela/RPC (para testar as mensagens).
  * Uso: vi.mock('@/services/supabase', async () => ({ supabase: (await import('@/test/fake-supabase')).fake.client }))
  */
-import type { Session } from '@supabase/supabase-js';
+import { FunctionsHttpError, type Session } from '@supabase/supabase-js';
 
 type Row = Record<string, unknown>;
 export interface FakeResult {
@@ -29,8 +29,13 @@ export interface FakeState {
   tables: Record<string, Row[]>;
   rpc: Record<string, RpcValue>;
   session: Session | null;
-  /** Resposta de signInWithPassword por senha (padrão: aceita qualquer uma). */
+  /** Senha de cada e-mail na função `login` (padrão: aceita qualquer uma). */
   passwords?: Record<string, string>;
+}
+
+/** Erro HTTP de uma Edge Function, como o supabase-js devolve. */
+export function functionError(status: number, body: unknown) {
+  return new FunctionsHttpError(new Response(JSON.stringify(body), { status }));
 }
 
 const FILTERS = new Set(['eq', 'neq', 'in', 'is', 'gte', 'lte', 'gt', 'lt', 'not']);
@@ -102,12 +107,22 @@ export function createFakeSupabase() {
   const calls: Call[] = [];
   const failures: { kind: Call['kind']; name: string; method?: string; error: unknown }[] = [];
   const authListeners = new Set<(event: string, session: Session | null) => void>();
-  const invoke = {
-    handler: (async () => ({ data: null, error: null })) as (
-      name: string,
-      options: { body?: unknown },
-    ) => Promise<{ data: unknown; error: unknown }>,
+  type Invoke = (
+    name: string,
+    options: { body?: unknown },
+  ) => Promise<{ data: unknown; error: unknown }>;
+  // A função `login` responde por padrão; as outras devolvem vazio até o teste definir.
+  const defaultInvoke: Invoke = async (name, { body }) => {
+    if (name !== 'login') return { data: null, error: null };
+    const { email, password } = body as { email: string; password: string };
+    const expected = state.passwords?.[email];
+    if (expected !== undefined && expected !== password) {
+      const error = 'E-mail ou senha incorretos. Você ainda tem 2 tentativas.';
+      return { data: null, error: functionError(401, { error, attemptsLeft: 2 }) };
+    }
+    return { data: { access_token: 'token-teste', refresh_token: 'refresh-teste' }, error: null };
   };
+  const invoke = { handler: defaultInvoke };
 
   function failureFor(call: Call) {
     return failures.find(
@@ -227,11 +242,8 @@ export function createFakeSupabase() {
         authListeners.add(cb);
         return { data: { subscription: { unsubscribe: () => authListeners.delete(cb) } } };
       },
-      async signInWithPassword({ email, password }: { email: string; password: string }) {
-        const expected = state.passwords?.[email];
-        if (expected !== undefined && expected !== password) {
-          return { data: null, error: { message: 'Invalid login credentials', status: 400 } };
-        }
+      async setSession(tokens: { access_token: string; refresh_token: string }) {
+        void tokens;
         return { data: { session: state.session }, error: null };
       },
       async signOut() {
@@ -288,7 +300,7 @@ export function createFakeSupabase() {
       calls.length = 0;
       failures.length = 0;
       authListeners.clear();
-      invoke.handler = async () => ({ data: null, error: null });
+      invoke.handler = defaultInvoke;
     },
     /** Próximas chamadas a esta tabela/RPC (opcionalmente só com este método) dão erro. */
     fail(kind: Call['kind'], name: string, error: unknown, method?: string) {

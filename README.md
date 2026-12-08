@@ -474,6 +474,7 @@ gh release download backup-AAAA-MM-DDTHHMMZ --repo gabryelcetto/ministerio-louvo
   se faltar algum cabeçalho.
 - **Contas:** cadastro público desligado (só convite), senha provisória que expira em 7 dias e
   troca obrigatória no primeiro acesso.
+- **Login:** a cada 3 senhas erradas o e-mail espera (de 15 s até 15 min), decidido no servidor.
 - **Testes:** pgTAP no banco, tentativas de ataque pela API no CI (`e2e/api-checks.mjs`) e o
   teste manual com a chave pública descrito em [`docs/seguranca.md`](docs/seguranca.md).
 - **Ainda em aberto:** passar a CSP para o modo que bloqueia; teste de invasão feito por outra

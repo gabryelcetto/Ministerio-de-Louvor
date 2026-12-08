@@ -239,6 +239,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"login_attempts": {
+                  Row: {
+                    "blocks": number,"failures": number,"key_hash": string,"last_failure_at": string | null,"locked_until": string | null,"pending": number,"pending_at": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "blocks"?: number,"failures"?: number,"key_hash": string,"last_failure_at"?: string | null,"locked_until"?: string | null,"pending"?: number,"pending_at"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "blocks"?: number,"failures"?: number,"key_hash"?: string,"last_failure_at"?: string | null,"locked_until"?: string | null,"pending"?: number,"pending_at"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"media_files": {
                   Row: {
                     "created_at": string,"created_by": string | null,"duration_seconds": number | null,"event_id": string | null,"id": string,"kind": string,"label": string | null,"mime_type": string,"size_bytes": number,"song_id": string | null,"storage_path": string
@@ -753,6 +767,23 @@ isOneToOne: false
                            },
 "is_unavailable":
 { Args: { "p_day": string,"p_user_id": string }; Returns: boolean
+                           },
+"login_gate":
+{ Args: { "p_key": string }; Returns: number
+                           },
+"login_lock_row":
+{ Args: { "p_key": string }; Returns: undefined
+                           },
+"login_register_failure":
+{ Args: { "p_key": string }; Returns: {
+              "attempts_left": number,"wait_seconds": number
+            }[]
+                           },
+"login_register_success":
+{ Args: { "p_key": string }; Returns: undefined
+                           },
+"login_release":
+{ Args: { "p_key": string }; Returns: undefined
                            },
 "mark_announcement_read":
 { Args: { "p_id": string }; Returns: undefined

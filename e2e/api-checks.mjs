@@ -1052,6 +1052,106 @@ async function callReset(client, body) {
   }
 }
 
+// ---------------------------------------------------------------- limite de tentativas de login
+// Conta descartável só deste teste: travar um usuário demo quebraria o resto do E2E.
+{
+  const { SERVICE_ROLE_KEY } = process.env;
+  const email = `limite-${Date.now()}@demo.local`;
+  const created = await fetch(`${API_URL}/auth/v1/admin/users`, {
+    method: 'POST',
+    headers: {
+      apikey: SERVICE_ROLE_KEY,
+      Authorization: `Bearer ${SERVICE_ROLE_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ email, password: DEMO_PASSWORD, email_confirm: true }),
+  });
+  check(created.ok, 'limite de login: cria a conta descartável', `${created.status}`);
+
+  const tryLogin = async (who, password) => {
+    const res = await fetch(`${API_URL}/functions/v1/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: ANON_KEY },
+      body: JSON.stringify({ email: who, password }),
+    });
+    return { status: res.status, headers: res.headers, body: await res.json().catch(() => ({})) };
+  };
+  // Três erradas e uma com a senha certa; devolve o que a pessoa veria.
+  const sequence = async (who) => {
+    const seen = [];
+    for (const password of ['errada-1', 'errada-2', 'errada-3', DEMO_PASSWORD]) {
+      const r = await tryLogin(who, password);
+      seen.push({ ...r, summary: `${r.status} ${r.body.error ?? 'sem erro'}` });
+    }
+    return seen;
+  };
+
+  const real = await sequence(email);
+  const ghost = await sequence(`ninguem-${Date.now()}@demo.local`);
+  check(
+    real.map((r) => r.status).join() === '401,401,401,429',
+    'limite de login: 3 erradas e a 4ª, com a senha certa, é barrada',
+    real.map((r) => r.summary).join(' | '),
+  );
+  const wait = real[3].body.retryAfterSeconds;
+  check(
+    real[0].body.attemptsLeft === 2 &&
+      real[2].body.retryAfterSeconds === 15 &&
+      wait > 0 &&
+      wait <= 15 &&
+      real[3].headers.get('retry-after') === String(wait) &&
+      real[3].headers.get('cache-control') === 'no-store' &&
+      !real[3].body.access_token,
+    'limite de login: espera de 15 s, com Retry-After e sem token',
+    JSON.stringify(real[3].body),
+  );
+  // A espera da 4ª pode diferir em 1 s entre os dois; o resto da mensagem é idêntico.
+  const shape = (list) => list.map((r) => r.summary.replace(/Aguarde \d+/, 'Aguarde N')).join();
+  check(
+    shape(real) === shape(ghost),
+    'limite de login: e-mail inexistente recebe a mesma sequência e as mesmas mensagens',
+    ghost.map((r) => r.summary).join(' | '),
+  );
+
+  await new Promise((resolve) => setTimeout(resolve, 16_000));
+  const after = await tryLogin(email, DEMO_PASSWORD);
+  check(
+    after.status === 200 && Boolean(after.body.access_token && after.body.refresh_token),
+    'limite de login: depois da espera a senha certa entra',
+    `${after.status} ${after.body.error ?? ''}`,
+  );
+  const reset = await tryLogin(email, 'errada');
+  check(
+    reset.status === 401 && reset.body.attemptsLeft === 2,
+    'limite de login: o sucesso zera a contagem',
+    JSON.stringify(reset.body),
+  );
+
+  // Rajada em paralelo: não passam mais que 3 senhas antes do bloqueio.
+  const target = `rajada-${Date.now()}@demo.local`;
+  const burst = await Promise.all(Array.from({ length: 12 }, () => tryLogin(target, 'errada')));
+  const tried = burst.filter((r) => r.status === 401).length;
+  check(
+    tried >= 1 && tried <= 3 && burst.every((r) => r.status === 401 || r.status === 429),
+    'ataque: 12 senhas em paralelo, no máximo 3 chegam a ser testadas',
+    burst.map((r) => r.status).join(),
+  );
+
+  const anon = createClient(API_URL, ANON_KEY, { auth: { persistSession: false } });
+  for (const [who, client] of [
+    ['visitante', anon],
+    ['admin', admin],
+  ]) {
+    const rpc = await client.rpc('login_register_success', { p_key: 'x' });
+    const table = await client.from('login_attempts').select('key_hash');
+    check(
+      Boolean(rpc.error) && Boolean(table.error),
+      `${who}: não zera o limite de login nem lê a tabela`,
+      `${rpc.error?.code ?? 'sem erro'} ${table.error?.code ?? 'sem erro'}`,
+    );
+  }
+}
+
 if (failures) {
   console.log(`\n${failures} verificação(ões) falharam.`);
   process.exit(1);

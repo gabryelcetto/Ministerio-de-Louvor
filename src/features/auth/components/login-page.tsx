@@ -13,6 +13,9 @@ import { signIn } from '../api';
 import { useSession } from '../session-context';
 import { useSystemThemeWhileMounted } from '@/hooks/use-theme';
 import { friendlyError } from '@/lib/errors';
+import { formatDuration, MESSAGES } from '@/lib/messages';
+import { EdgeFunctionError } from '@/services/edge-function';
+import { useLoginWait } from '../hooks/use-login-wait';
 
 const schema = z.object({
   email: z.string().trim().min(1, 'Informe o e-mail.').email('E-mail inválido.'),
@@ -32,18 +35,35 @@ export function LoginPage() {
   const {
     register,
     handleSubmit,
+    setFocus,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ resolver: zodResolver(schema) });
+  // Espera imposta pelo servidor (nada é guardado no aparelho). `notice` só muda no começo e no
+  // fim dela, para o leitor de tela não narrar a contagem.
+  const [notice, setNotice] = useState<string | null>(null);
+  const wait = useLoginWait(() => {
+    setNotice(MESSAGES.loginWaitOver);
+    setFocus('password');
+  });
+  const locked = wait.seconds > 0;
 
   if (!loading && session) return <Navigate to={from} replace />;
 
   const onSubmit = handleSubmit(async ({ email, password }) => {
+    if (locked) return;
     setFormError(null);
+    setNotice(null);
     try {
       await signIn(email, password);
       void navigate(from, { replace: true });
     } catch (error) {
-      setFormError(friendlyError(error, 'Não foi possível entrar. Tente novamente.'));
+      const message = friendlyError(error, 'Não foi possível entrar. Tente novamente.');
+      if (error instanceof EdgeFunctionError && error.retryAfterSeconds) {
+        setNotice(message);
+        wait.start(error.retryAfterSeconds);
+      } else {
+        setFormError(message);
+      }
     }
   });
 
@@ -95,8 +115,22 @@ export function LoginPage() {
                 {formError}
               </p>
             )}
-            <Button type="submit" size="lg" disabled={isSubmitting}>
-              {isSubmitting ? 'Entrando…' : 'Entrar'}
+            {/* Sempre montado: o leitor de tela só anuncia mudanças numa região que já existe. */}
+            <p role="status" className={notice ? 'rounded-md bg-muted p-3 text-sm' : 'sr-only'}>
+              {notice}
+            </p>
+            <Button type="submit" size="lg" disabled={isSubmitting || locked}>
+              {locked ? (
+                <>
+                  {/* A contagem é só visual; o nome do botão não muda. */}
+                  <span aria-hidden="true">Aguarde {formatDuration(wait.seconds)}</span>
+                  <span className="sr-only">Entrar</span>
+                </>
+              ) : isSubmitting ? (
+                'Entrando…'
+              ) : (
+                'Entrar'
+              )}
             </Button>
           </form>
           <ForgotPassword />

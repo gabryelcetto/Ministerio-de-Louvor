@@ -2,7 +2,14 @@
  * Mensagens que aparecem para a pessoa, num lugar só, em linguagem simples (sem termo técnico
  * nem nome de coluna). Erros do banco e da rede passam por friendlyError (src/lib/errors.ts),
  * que usa estas mensagens; o envio de áudio (src/lib/audio/upload.ts) também.
+ * As do limite de tentativas de login são montadas no servidor e reexportadas aqui.
  */
+export {
+  attemptsLeftMessage,
+  formatDuration,
+  waitMessage,
+} from '../../supabase/functions/_shared/login-throttle.ts';
+
 export const MESSAGES = {
   noPermission: 'Você não tem permissão para isso. Fale com um administrador.',
   offline: 'Sem conexão. Tente de novo.',
@@ -10,6 +17,7 @@ export const MESSAGES = {
   generic: 'Não foi possível concluir. Tente de novo.',
   nothingSaved: 'Nada foi salvo: você não tem permissão para isso ou o item não existe mais.',
   signOutFailed: 'Não foi possível sair. Tente de novo.',
+  loginWaitOver: 'Você já pode tentar de novo.',
   uploadFailed: 'Não foi possível enviar o áudio. Tente de novo.',
   uploadCanceled: 'Envio cancelado.',
   uploadTooLarge: 'O arquivo passou do limite de 45 MB.',

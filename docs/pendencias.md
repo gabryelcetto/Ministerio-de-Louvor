@@ -370,7 +370,8 @@ antigas; para ver se alguma está fora do limite (opcional), rode no SQL Editor
 O repositório só traz a configuração do Supabase **local**. No painel da nuvem, conferir em
 _Authentication_: limite de tentativas (Rate Limits), senha mínima de 10 caracteres com letras e
 números, cadastro público desligado, e, se o plano permitir, proteção contra senha vazada e tempo
-máximo de sessão. Sem limite de tentativas no painel, o login aceita força bruta.
+máximo de sessão. O app já limita as tentativas pela função `login`, mas quem chamar o Auth direto
+não passa por ela: nesse caminho, o limite do painel é a única barreira contra força bruta.
 
 ### 77. Avisos moderados em ferramentas de build — baixo
 
@@ -451,6 +452,36 @@ não só dos Estados Unidos; se a revisão jurídica pedir precisão, ajustar es
 Os testes cobrem a faixa e o clique, mas não a troca do service worker num aparelho de verdade. Na
 próxima publicação, abrir o app instalado no iPhone e no Android: a faixa "Nova versão disponível"
 aparece, "Atualizar" recarrega na versão nova e, fechando, ela volta na abertura seguinte.
+
+### 87. Limite por IP do Auth agora é dividido por todos os logins — dono / médio
+
+Com o login passando pela função `login`, o Auth enxerga o endereço da função, não o de cada
+pessoa. O limite de _sign-ins_ por IP (padrão: 30 a cada 5 minutos) vira um balde único: num dia de
+cadastro de muita gente, ou com alguém martelando a função, o login pode ficar indisponível por
+alguns minutos para todos (sessões abertas não são afetadas). Não foi medido na nuvem. Correção
+oficial: repassar o IP de quem chamou no cabeçalho `Sb-Forwarded-For`, usando uma **chave secreta**
+nova (`sb_secret_…`, a `service_role` antiga não serve) e ligando _IP Address Forwarding_ em
+_Authentication → Rate Limits_. Documentação:
+<https://supabase.com/docs/guides/auth/rate-limits/ip-forwarding>.
+
+### 88. CAPTCHA no Auth (Cloudflare Turnstile) — decisão futura
+
+O limite da função `login` não vale para quem chama o Supabase Auth direto. O Turnstile ligado no
+Auth cobriria esse caminho; exige conta na Cloudflare, um componente na tela de login e ajuste na
+função `login` para repassar o token.
+
+### 89. Tabela do limite de login pode crescer com e-mails inventados — baixo
+
+A função é aberta: cada e-mail diferente cria uma linha em `login_attempts`. O que segura: a
+limpeza de hora em hora (apaga o que passou de um dia), a cota de chamadas de funções do plano e o
+aviso de 85% do banco.
+
+### 90. Publicar o limite de login na nuvem, antes do merge — dono
+
+Ordem obrigatória, porque o site publica sozinho no merge: `npx.cmd supabase db push --remote`
+(migration `20261208120000_login_throttle.sql`), `npx.cmd supabase functions deploy login
+--use-api`, `npx.cmd supabase functions deploy change-password --use-api`, testar na tela e **só
+então** fazer o merge.
 
 ## Resolvidas recentemente
 

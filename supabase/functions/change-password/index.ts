@@ -5,7 +5,8 @@
  * 1. Valida o JWT de quem chamou — sem login, 401.
  * 2. Lê o próprio perfil COMO O USUÁRIO (RLS): troca obrigatória (primeiro acesso / senha
  *    redefinida) ou troca normal. Provisória vencida (7 dias) → 403 com a explicação.
- * 3. Troca normal: confere a senha atual (login com e-mail + senha atual num cliente à parte).
+ * 3. Troca normal: confere a senha atual (login com e-mail + senha atual num cliente à parte),
+ *    com o mesmo limite de tentativas do login (chave "cp:<id>").
  * 4. Só então a service role troca a senha no Auth e chama finish_password_change(), que só ela
  *    executa (o usuário não consegue se liberar sem trocar a senha de verdade).
  */
@@ -15,6 +16,11 @@ import {
   EXPIRED_MESSAGE,
   parseChangePasswordInput,
 } from '../_shared/change-password.ts';
+import {
+  waitMessage,
+  withLoginThrottle,
+  WRONG_CURRENT_PASSWORD,
+} from '../_shared/login-throttle.ts';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -22,7 +28,10 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
-function json(status: number, body: { ok: true } | { error: string }): Response {
+function json(
+  status: number,
+  body: { ok: true } | { error: string; retryAfterSeconds?: number },
+): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
@@ -81,23 +90,42 @@ Deno.serve(async (req) => {
     );
     if (requirement === 'expired') return fail(403, EXPIRED_MESSAGE);
 
+    const admin = createClient(url, env('SUPABASE_SERVICE_ROLE_KEY'), {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
     if (requirement === 'needs-current') {
       if (!currentPassword) return fail(400, 'Informe a senha atual.');
-      if (!user.email) return fail(400, 'Conta sem e-mail. Fale com um administrador.');
+      const email = user.email;
+      if (!email) return fail(400, 'Conta sem e-mail. Fale com um administrador.');
       // Cliente à parte: confere a senha atual sem mexer na sessão de quem chamou.
       const checker = createClient(url, anonKey, {
         auth: { persistSession: false, autoRefreshToken: false },
       });
-      const { error: signInError } = await checker.auth.signInWithPassword({
-        email: user.email,
-        password: currentPassword,
-      });
-      if (signInError) return fail(400, 'A senha atual está incorreta.');
+      const check = await withLoginThrottle(
+        admin,
+        `cp:${user.id}`,
+        WRONG_CURRENT_PASSWORD,
+        async () => {
+          const { error } = await checker.auth.signInWithPassword({
+            email,
+            password: currentPassword,
+          });
+          return error ? { code: error.code } : null;
+        },
+      );
+      if (check.kind === 'blocked') {
+        return json(429, {
+          error: waitMessage(check.retryAfterSeconds),
+          retryAfterSeconds: check.retryAfterSeconds,
+        });
+      }
+      if (check.kind === 'wrong') return json(400, check.body);
+      if (check.kind === 'unavailable') {
+        console.error('change-password:', check.reason);
+        return fail(503, 'Não foi possível conferir a senha atual. Tente de novo.');
+      }
     }
-
-    const admin = createClient(url, env('SUPABASE_SERVICE_ROLE_KEY'), {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
     const { error: updateError } = await admin.auth.admin.updateUserById(user.id, { password });
     if (updateError) {
       if (

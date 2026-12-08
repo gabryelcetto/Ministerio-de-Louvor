@@ -47,6 +47,7 @@ select table_privs_are(
     when 'songs' then array['INSERT', 'SELECT', 'UPDATE'] -- excluir só pela RPC
     when 'events' then array['INSERT', 'SELECT', 'UPDATE'] -- excluir só pela RPC
     when 'tour_progress' then array['SELECT'] -- escrita por coluna (abaixo)
+    when 'login_attempts' then array[]::text[] -- só a service_role (limite de login)
     else array['DELETE', 'INSERT', 'SELECT', 'UPDATE']
   end::name[],
   format('authenticated: privilégios de tabela em %s', t.tablename)

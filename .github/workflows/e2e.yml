@@ -100,13 +100,15 @@ jobs:
       - name: Edge Function no ar
         if: ${{ !cancelled() && steps.users.outcome == 'success' }}
         run: |
-          code() { curl -s -o /dev/null -w "%{http_code}" -X OPTIONS "$API_URL/functions/v1/invite-member"; }
-          if [ "$(code)" != "200" ]; then
+          code() { curl -s -o /dev/null -w "%{http_code}" -X OPTIONS "$API_URL/functions/v1/$1"; }
+          if [ "$(code invite-member)" != "200" ]; then
             supabase functions serve > e2e-output/functions.log 2>&1 &
-            for i in $(seq 1 60); do [ "$(code)" = "200" ] && break; sleep 2; done
+            for i in $(seq 1 60); do [ "$(code invite-member)" = "200" ] && break; sleep 2; done
           fi
-          echo "invite-member OPTIONS: $(code)"
-          [ "$(code)" = "200" ]
+          echo "invite-member OPTIONS: $(code invite-member) · login OPTIONS: $(code login)"
+          [ "$(code invite-member)" = "200" ]
+          # Sem a função login ninguém entra pela tela.
+          [ "$(code login)" = "200" ]
 
       - name: Verificações de permissão pela API
         if: ${{ !cancelled() && steps.users.outcome == 'success' }}

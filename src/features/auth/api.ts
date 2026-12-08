@@ -23,8 +23,18 @@ export async function fetchMyPermissions(): Promise<string[]> {
   return (data ?? []) as string[];
 }
 
+/**
+ * Entra pela Edge Function `login`, que aplica o limite de tentativas no servidor, e guarda a
+ * sessão devolvida. Senha errada ou bloqueio saem como EdgeFunctionError (com
+ * `retryAfterSeconds` quando há espera).
+ */
 export async function signIn(email: string, password: string) {
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  const tokens = await invokeEdgeFunction<{ access_token: string; refresh_token: string }>(
+    'login',
+    { email, password },
+    'Não foi possível entrar. Tente novamente.',
+  );
+  const { error } = await supabase.auth.setSession(tokens);
   if (error) throw error;
 }
 

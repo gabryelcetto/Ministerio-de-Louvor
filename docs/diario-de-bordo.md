@@ -1501,3 +1501,35 @@ PR "fix: ajustes do piloto" (branch `fix/ajustes-piloto`). Sem migration.
   avisa de novo na próxima.
 - **Regra de lint em vez de teste:** `no-alert` já entende `window.x` e `globalThis.x` e roda no CI.
 - **Todos aceitam a privacidade de novo** (comportamento atual ao subir a versão).
+
+## Fase M: limite de tentativas de login (08/12/2026)
+
+PR "feat: limite de tentativas de login" (branch `feat/limite-login`). **Publicar banco e funções
+antes do merge** (pendência 90).
+
+### Arquivos
+
+| Arquivo                                        | Para que serve                                            |
+| ---------------------------------------------- | --------------------------------------------------------- |
+| `20261208120000_login_throttle.sql`            | tabela, regra de escalonamento e limpeza de hora em hora  |
+| `supabase/functions/login`                     | o login do app: confere o limite antes de chamar o Auth   |
+| `supabase/functions/_shared/login-throttle.ts` | validação, chave, mensagens e o fluxo (testável sem Deno) |
+| `supabase/functions/change-password`           | a senha atual passa pelo mesmo limite                     |
+| `src/features/auth` (`api.ts`, tela, hook)     | entra pela função; contagem regressiva no botão           |
+| `src/services/edge-function.ts`                | `retryAfterSeconds`; falha de rede vira "Sem conexão"     |
+| `supabase/tests/login-throttle.test.sql`       | escalonamento, bloqueio, reinício, permissões             |
+
+### Decisões
+
+- **Reserva de chamada em andamento** (`pending`, `login_release`), além do pedido: sem ela, várias
+  tentativas simultâneas passariam todas pelo `login_gate` antes de o primeiro erro ser contado.
+- **Falha do banco no limite bloqueia o login** (503): sem o limite não há como decidir. Por isso a
+  ordem de publicação.
+- **Mensagens com singular e plural** ("1 tentativa", "2 tentativas"). Na troca de senha, o começo
+  é "A senha atual está incorreta."; o resto é igual ao do login.
+- **Rede caída em qualquer Edge Function** agora mostra "Sem conexão. Tente de novo.".
+
+### Limites
+
+Quem chama o Auth direto não passa pela função, e o limite por IP do Auth passa a ser dividido
+entre todos os logins (pendências 76 e 87).
