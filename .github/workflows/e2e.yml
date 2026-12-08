@@ -164,6 +164,19 @@ jobs:
           BASE: http://127.0.0.1:5173
           OUT: qa-output
 
+      # A CSP só vale no build de produção: o `wrangler dev` serve o dist/ como o Cloudflare faz,
+      # aplicando o _headers. Roda por último porque envia áudios.
+      - name: Cabeçalhos e CSP no build de produção
+        if: ${{ !cancelled() && steps.pw.outcome == 'success' }}
+        run: |
+          npm run build
+          npx --yes wrangler@4.171.1 dev --ip 127.0.0.1 --port 8788 > e2e-output/wrangler.log 2>&1 &
+          for i in $(seq 1 90); do curl -sf http://127.0.0.1:8788/ > /dev/null && break; sleep 2; done
+          node e2e/cabecalhos.mjs
+        env:
+          BASE: http://127.0.0.1:8788
+          WRANGLER_SEND_METRICS: 'false'
+
       - name: Relatório de QA (prints e resultados)
         if: always()
         uses: actions/upload-artifact@v4

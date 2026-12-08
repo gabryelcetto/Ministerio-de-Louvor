@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { securityHeaders } from './scripts/security-headers.mjs';
 import { brand, brandTitle } from './src/config/brand';
 
 /** "0.1.0 (2026-12-07, abc1234)": vai junto no Fale com a gente, se a pessoa autorizar. */
@@ -28,6 +29,8 @@ export default defineConfig({
     },
     react(),
     tailwindcss(),
+    // Preenche o dist/_headers (CSP com a origem do Supabase e o hash do script do index.html).
+    securityHeaders(),
     VitePWA({
       // Service worker próprio (src/sw.ts): controle total sobre cache e, no futuro, Web Push.
       strategies: 'injectManifest',

@@ -10,7 +10,7 @@ export default defineConfig({
   // SoundTouch). Só vale para os testes; o build usa o vite.config.ts.
   server: { fs: { strict: false } },
   test: {
-    include: ['src/**/*.test.{ts,tsx}'],
+    include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.mjs'],
     // Padrão sem DOM (rápido). Testes de tela pedem o DOM no topo do arquivo:
     // // @vitest-environment happy-dom
     environment: 'node',

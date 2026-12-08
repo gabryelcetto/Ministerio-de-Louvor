@@ -1,0 +1,22 @@
+# Cabeçalhos de segurança (Cloudflare Workers, static assets).
+# Documentação: https://developers.cloudflare.com/workers/static-assets/headers/
+#
+# Este arquivo é um MODELO: no `npm run build`, scripts/security-headers.mjs preenche
+#   __SUPABASE_ORIGIN__ e __SUPABASE_WS__ com a origem de VITE_SUPABASE_URL (https:// e wss://)
+#   __SCRIPT_HASHES__ com o hash dos scripts escritos dentro do index.html
+# e scripts/check-headers.mjs derruba o build se faltar algum cabeçalho obrigatório.
+# Nunca escreva aqui o endereço de um projeto.
+#
+# A CSP está em Report-Only: o navegador só avisa no console, não bloqueia. Para passar a
+# bloquear, troque o nome "Content-Security-Policy-Report-Only" por "Content-Security-Policy"
+# (docs/seguranca.md).
+#
+# Cache-Control fica de fora de propósito: o padrão do Cloudflare
+# (public, max-age=0, must-revalidate) já vale para index.html e sw.js.
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=31536000
+  Permissions-Policy: accelerometer=(), camera=(), clipboard-write=(self), display-capture=(), encrypted-media=(), fullscreen=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(self), midi=(), payment=(), picture-in-picture=(), publickey-credentials-get=(), screen-wake-lock=(self), usb=(), web-share=(self), xr-spatial-tracking=()
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' __SCRIPT_HASHES__; style-src 'self'; img-src 'self' data: blob: __SUPABASE_ORIGIN__; media-src 'self' data: blob: __SUPABASE_ORIGIN__; font-src 'self'; connect-src 'self' __SUPABASE_ORIGIN__ __SUPABASE_WS__; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
