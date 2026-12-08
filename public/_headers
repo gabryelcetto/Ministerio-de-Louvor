@@ -11,6 +11,9 @@
 # bloquear, troque o nome "Content-Security-Policy-Report-Only" por "Content-Security-Policy"
 # (docs/seguranca.md).
 #
+# Permissions-Policy: "web-share" não entra porque o Chromium no Linux não conhece o nome e
+# reclama no console; o padrão dele já é liberar só para o próprio site, que é o que o app precisa.
+#
 # Cache-Control fica de fora de propósito: o padrão do Cloudflare
 # (public, max-age=0, must-revalidate) já vale para index.html e sw.js.
 /*
@@ -18,5 +21,5 @@
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Strict-Transport-Security: max-age=31536000
-  Permissions-Policy: accelerometer=(), camera=(), clipboard-write=(self), display-capture=(), encrypted-media=(), fullscreen=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(self), midi=(), payment=(), picture-in-picture=(), publickey-credentials-get=(), screen-wake-lock=(self), usb=(), web-share=(self), xr-spatial-tracking=()
+  Permissions-Policy: accelerometer=(), camera=(), clipboard-write=(self), display-capture=(), encrypted-media=(), fullscreen=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(self), midi=(), payment=(), picture-in-picture=(), publickey-credentials-get=(), screen-wake-lock=(self), usb=(), xr-spatial-tracking=()
   Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' __SCRIPT_HASHES__; style-src 'self'; img-src 'self' data: blob: __SUPABASE_ORIGIN__; media-src 'self' data: blob: __SUPABASE_ORIGIN__; font-src 'self'; connect-src 'self' __SUPABASE_ORIGIN__ __SUPABASE_WS__; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'

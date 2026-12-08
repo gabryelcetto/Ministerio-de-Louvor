@@ -1366,7 +1366,8 @@ como visitante. Migration `20261207100000_revoke_trigger_functions.sql`; sem dep
 - **Script do `index.html` por hash**, calculado no build, em vez de `'unsafe-inline'`.
 - **`style-src` sem `'unsafe-inline'`:** os estilos do React são aplicados pelo CSSOM, que a CSP
   não barra.
-- **Permissions-Policy:** liberados só microfone (gravação), tela acesa, copiar e compartilhar.
+- **Permissions-Policy:** liberados só microfone (gravação), tela acesa e copiar. `web-share` fica
+  de fora: o Chromium do CI (Linux) não conhece o nome e o padrão já é liberar só para o site.
 - **CSP em Report-Only** neste PR. O navegador ignora `frame-ancestors` nesse modo; o
   `X-Frame-Options: DENY` já impede o enquadramento.
 - **Sem `Cache-Control` no `_headers`:** o padrão do Cloudflare já é o que se quer.

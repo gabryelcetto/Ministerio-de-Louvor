@@ -157,7 +157,14 @@ await check('Telas principais', async () => {
   ];
   for (const path of paths) {
     await open(path);
-    await page.locator('main').first().waitFor();
+    // A política de privacidade (tela pública) não tem <main>: vale o título.
+    await page
+      .locator('main, h1')
+      .first()
+      .waitFor()
+      .catch(() => {
+        throw new Error(`${path} não carregou`);
+      });
   }
   return `${paths.length} telas`;
 });

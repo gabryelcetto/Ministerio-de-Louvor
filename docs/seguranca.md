@@ -101,14 +101,14 @@ curl -sI "$SITE/sw.js" | grep -i cache-control
 
 **Esperado em `/`:**
 
-| Cabeçalho                             | Valor                                                  |
-| ------------------------------------- | ------------------------------------------------------ |
-| `X-Content-Type-Options`              | `nosniff`                                              |
-| `X-Frame-Options`                     | `DENY`                                                 |
-| `Referrer-Policy`                     | `strict-origin-when-cross-origin`                      |
-| `Strict-Transport-Security`           | `max-age=31536000`                                     |
-| `Permissions-Policy`                  | microfone, tela acesa, copiar e compartilhar em `self` |
-| `Content-Security-Policy-Report-Only` | com a origem do seu Supabase em `connect-src`          |
+| Cabeçalho                             | Valor                                         |
+| ------------------------------------- | --------------------------------------------- |
+| `X-Content-Type-Options`              | `nosniff`                                     |
+| `X-Frame-Options`                     | `DENY`                                        |
+| `Referrer-Policy`                     | `strict-origin-when-cross-origin`             |
+| `Strict-Transport-Security`           | `max-age=31536000`                            |
+| `Permissions-Policy`                  | microfone, tela acesa e copiar em `self`      |
+| `Content-Security-Policy-Report-Only` | com a origem do seu Supabase em `connect-src` |
 
 Em `/` e `/sw.js`, `Cache-Control: public, max-age=0, must-revalidate`.
 
