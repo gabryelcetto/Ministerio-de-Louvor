@@ -2,12 +2,15 @@
 # gabryelcetto/ministerio-louvor-ops, como .github/workflows/backup.yml, com backup.sh e
 # restore.sh na raiz daquele repositório.
 # Esta cópia em ops/backup/ do repositório público é a referência versionada: aqui ela NÃO roda
-# (está fora de .github/workflows). O teste automático dela é o workflow "Backup (autoteste)".
+# (está fora de .github/workflows). O teste automático dos scripts é o workflow "Backup (autoteste)"
+# (backup → restauração num Supabase local → comparação).
 #
 # O que faz:
 #   1. supabase db dump: papéis (roles), estrutura (schema) e dados;
 #   2. compacta (tar.gz) e CRIPTOGRAFA com age usando a chave PÚBLICA (secret AGE_PUBLIC_KEY);
-#   3. guarda como artefato da execução por 30 dias.
+#   3. publica o arquivo criptografado como Release deste repositório (tag backup-AAAA-MM-DDTHHMMZ)
+#      e mantém só os 30 mais recentes. Release NÃO usa a cota de artefatos do Actions (que é da
+#      conta inteira e já estourou uma vez: execuções #14 a #16 falharam por isso).
 # Só quem tem a chave PRIVADA (fora do GitHub) consegue abrir o backup.
 # Também é keep-alive: o dump (e o ping opcional na API) conta como atividade e evita a pausa do
 # plano grátis por inatividade.
@@ -21,7 +24,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # criar/apagar Releases de backup
 
 concurrency:
   group: backup
@@ -37,6 +40,7 @@ jobs:
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
       # Chave PÚBLICA do age (age1…).
       AGE_PUBLIC_KEY: ${{ secrets.AGE_PUBLIC_KEY }}
+      GH_TOKEN: ${{ github.token }}
       # Opcionais (keep-alive pela API): valores PÚBLICOS do projeto.
       SUPABASE_URL: ${{ vars.SUPABASE_URL }}
       SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
@@ -66,14 +70,27 @@ jobs:
           ls -la "$file"
           echo "FILE=$(basename "$file")" >> "$GITHUB_ENV"
 
-      - name: Guardar (30 dias)
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ env.FILE }}
-          path: ${{ env.FILE }}
-          retention-days: 30
-          if-no-files-found: error
-          compression-level: 0 # já está compactado e criptografado
+      - name: Publicar como Release (arquivo criptografado)
+        run: |
+          tag="${FILE%.tar.gz.age}"
+          tag="backup-${tag#louvor-backup-}"
+          gh release create "$tag" "$FILE" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Backup $tag" \
+            --notes "Dump criptografado com age (roles, schema, dados). Só abre com a chave privada." \
+            --latest=false
+          echo "Release publicada: $tag"
+
+      - name: Manter só os 30 backups mais recentes
+        run: |
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 500 --json tagName,createdAt \
+            --jq '[.[] | select(.tagName | startswith("backup-"))] | sort_by(.createdAt) | reverse | .[30:] | .[].tagName' \
+            | while read -r old; do
+                [ -n "$old" ] || continue
+                echo "Apagando backup antigo: $old"
+                gh release delete "$old" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+              done
 
       - name: Keep-alive pela API (opcional)
         if: ${{ env.SUPABASE_URL != '' && env.SUPABASE_PUBLISHABLE_KEY != '' }}

@@ -2,7 +2,7 @@
 
 Backup automático do banco da nuvem: todo dia às **03:17 (Brasília)** e quando você quiser
 (botão "Run workflow"). O backup é **criptografado** antes de sair do runner e fica guardado
-**30 dias** como artefato do GitHub Actions.
+como **Release** do repositório privado (aba **Releases**); ficam os **30 mais recentes**.
 
 > **Onde roda:** no repositório **privado** `gabryelcetto/ministerio-louvor-ops`
 > (`.github/workflows/backup.yml`). Este repositório do app é público, e mesmo criptografado um
@@ -79,15 +79,16 @@ gh workflow run "Backup do banco" --repo gabryelcetto/ministerio-louvor-ops
 gh run watch --repo gabryelcetto/ministerio-louvor-ops
 ```
 
-O artefato `louvor-backup-AAAA-MM-DDTHHMMZ.tar.gz.age` aparece na execução (aba **Actions**).
+O arquivo `louvor-backup-AAAA-MM-DDTHHMMZ.tar.gz.age` aparece como anexo de uma Release
+`backup-AAAA-MM-DDTHHMMZ` (aba **Releases**).
 
 ## Restaurar um backup (para testar num Supabase local)
 
 Faça isso de vez em quando: **backup que nunca foi restaurado não é backup**.
 
 ```bash
-# 1. Baixar o artefato (ou pela aba Actions → execução → Artifacts)
-gh run download --repo gabryelcetto/ministerio-louvor-ops -n louvor-backup-AAAA-MM-DDTHHMMZ.tar.gz.age
+# 1. Baixar o anexo da Release (ou pela aba Releases → backup-AAAA-MM-DDTHHMMZ → anexo)
+gh release download backup-AAAA-MM-DDTHHMMZ --repo gabryelcetto/ministerio-louvor-ops --pattern '*.age'
 
 # 2. Abrir com a chave PRIVADA
 mkdir restaurar
@@ -125,5 +126,6 @@ banco (e, com as variables opcionais, chama a API do Auth), o que conta como ati
 ## Custos
 
 Zero: GitHub Actions em repositório privado tem minutos grátis por mês (cada backup usa ~2–3
-min) e os artefatos ficam dentro da cota grátis de armazenamento. `age` e a CLI do Supabase são
+min) e os arquivos ficam em Releases, que não usam a cota de artefatos do Actions (a cota é da
+conta inteira e, quando estourou, o backup parou de ser guardado). `age` e a CLI do Supabase são
 livres.

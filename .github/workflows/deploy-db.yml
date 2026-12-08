@@ -66,17 +66,17 @@ jobs:
       - name: Prévia (dry run)
         run: |
           if [ "$INCLUDE_SEED" = "true" ]; then
-            supabase db push --linked --dry-run --include-seed
+            supabase db push --remote --dry-run --include-seed
           else
-            supabase db push --linked --dry-run
+            supabase db push --remote --dry-run
           fi
 
       - name: Enviar migrations
         run: |
           if [ "$INCLUDE_SEED" = "true" ]; then
             echo "Enviando migrations + seed."
-            supabase db push --linked --yes --include-seed
+            supabase db push --remote --yes --include-seed
           else
             echo "Enviando só as migrations (sem seed)."
-            supabase db push --linked --yes
+            supabase db push --remote --yes
           fi

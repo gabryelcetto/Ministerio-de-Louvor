@@ -417,9 +417,13 @@ Os usuários de demonstração continuam sendo criados no painel + `supabase/dem
 
 ## Backup diário do banco
 
-O banco da nuvem tem backup diário **criptografado** (madrugada, 03:17 de Brasília), guardado por
-**30 dias** como artefato do GitHub Actions. Ele também serve de keep-alive contra a pausa do
-plano grátis.
+O banco da nuvem tem backup diário **criptografado** (madrugada, 03:17 de Brasília), publicado como
+**Release** do repositório privado; ficam os **30 mais recentes**. Ele também serve de keep-alive
+contra a pausa do plano grátis. Para baixar um deles:
+
+```bash
+gh release download backup-AAAA-MM-DDTHHMMZ --repo gabryelcetto/ministerio-louvor-ops --pattern '*.age'
+```
 
 - Roda no repositório **privado** [`gabryelcetto/ministerio-louvor-ops`](https://github.com/gabryelcetto/ministerio-louvor-ops)
   (este repositório é público).

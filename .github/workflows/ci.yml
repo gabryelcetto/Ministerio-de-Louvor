@@ -88,14 +88,18 @@ jobs:
           done
           exit 1
 
-      # O "Deploy banco" só roda à mão e com segredos. Aqui, sem projeto ligado e sem segredo
-      # (nada sai do runner), conferimos o que a CLI diz sobre os flags do `db push`.
-      - name: Ajuda do db push
+      # O "Deploy banco" só roda à mão e com segredos. Aqui, sem projeto nenhum, conferimos que os
+      # flags de `db push` que ele usa estão na ajuda da CLI (um flag obsoleto sai da ajuda antes
+      # de deixar de funcionar).
+      - name: Flags do db push usados no Deploy banco
         run: |
-          supabase --version
-          supabase db push --help
-          echo "== com --linked"
-          supabase db push --linked --dry-run && echo "saiu com 0" || echo "saiu com $?"
+          help="$(supabase db push --help)"
+          flags="$(grep -E '^[[:space:]]*supabase db push ' .github/workflows/deploy-db.yml | grep -oE -- '--[a-z-]+' | sort -u)"
+          [ -n "$flags" ]
+          for flag in $flags; do
+            grep -qF -- "$flag" <<< "$help" || { echo "::error::'db push' não lista $flag"; exit 1; }
+            echo "ok: $flag"
+          done
 
       # Roda supabase/tests/*.test.sql (RLS, triggers, permissões).
       - run: supabase test db
