@@ -48,7 +48,7 @@
 | O que está acontecendo                 | Primeiro passo                                                                                              |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | Tela branca ou erro depois de publicar | Reverter o deploy na Cloudflare (abaixo)                                                                    |
-| Uma pessoa vê a versão antiga          | Fechar o app e abrir de novo; aceitar "Há uma nova versão do app"                                           |
+| Uma pessoa vê a versão antiga          | Fechar o app e abrir de novo; tocar em "Atualizar" no aviso "Nova versão disponível"                        |
 | "Não foi possível carregar" para todos | Painel do Supabase: o projeto está pausado? (**Restore**). Ver _Logs_                                       |
 | Uma pessoa não entra                   | _Integrantes → a pessoa → Redefinir senha_; conferir se está ativa                                          |
 | Ação nova falha com erro               | Faltou o `db push` da última entrega                                                                        |
