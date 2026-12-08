@@ -152,6 +152,50 @@ Revisão de 26 pontos no código (não na nuvem). Sem falha crítica. Três corr
 Também saiu um aviso crítico de dependência de desenvolvimento (`cross-spawn`). O que não deu para
 verificar pelo código está nas pendências 70, 71 e 76.
 
+## Custos e limites de uso (08/12/2026)
+
+Segunda parte da auditoria: o que pode gerar gasto ou consumo sem teto. O app **não usa IA nem
+serviço pago por uso**; o risco aqui é estourar a cota dos planos gratuitos (o app para) ou, se um
+dia o plano for pago, a fatura crescer.
+
+| Recurso                      | Teto que está no código                                                                                    | O que depende do painel                          |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Áudios (Storage)             | 45 MB por arquivo, só `audio/*`, 3 referências por música, envio bloqueado a 90% do espaço, limpeza diária | cota de armazenamento e de tráfego do plano      |
+| Banco                        | limite de tamanho em todo texto; Fale com a gente com limite diário; 10 aparelhos de aviso por conta       | cota de tamanho do banco                         |
+| Edge Functions de senha      | login obrigatório e permissão conferida no banco                                                           | cota de chamadas do plano                        |
+| `send-push` e limpeza diária | segredo próprio no cabeçalho; sem ele, 401. `send-push`: 10 aparelhos e 10 s por envio                     | segredos cadastrados nas funções                 |
+| Site (Cloudflare)            | só arquivos estáticos; nenhum código roda por visita                                                       | plano da conta                                   |
+| GitHub Actions               | repositório público; workflows com `timeout-minutes` e `concurrency`                                       | limite de gasto da conta (repositório do backup) |
+
+Achado corrigido: `save_push_subscription` não limitava os aparelhos por conta (migration
+`20261208100000_push_device_cap.sql`).
+
+**Como desligar rápido**, sem mexer no código:
+
+- **Tudo:** pausar o projeto no painel do Supabase (_Project Settings → General_). O site continua
+  abrindo, mas ninguém entra.
+- **Uma chave vazada:** trocar a chave em _Project Settings → API Keys_ e atualizar a variável do
+  build na Cloudflare.
+- **Avisos no celular:** apagar o segredo `PUSH_WEBHOOK_SECRET` das Edge Functions (a função passa
+  a responder 500) ou os dois segredos `send_push_*` do Vault (o banco deixa de chamar).
+- **Limpeza diária:** desativar o workflow `purge-recordings` no GitHub, ou apagar `CRON_SECRET`
+  (a função responde 503).
+- **Uma pessoa abusando:** desativar o integrante na tela Integrantes (perde o acesso na hora).
+
+O plano de cada serviço, os alertas de uso e o limite de gasto ficam nos painéis: pendência 80.
+
+### Teste de ataque
+
+`e2e/api-checks.mjs` roda no workflow E2E contra um Supabase de verdade (com os privilégios da
+nuvem simulados) e tenta, pela API, o que a interface não deixa: integrante se promovendo,
+forjando auditoria, gravando texto gigante, apontando o push para outro servidor e registrando
+aparelhos em série; e visitante sem login lendo tabelas, chamando RPC, listando áudios e chamando
+as funções. Cada tentativa precisa ser recusada para o PR passar.
+
+Esses testes foram escritos pela mesma IA que escreveu o app. Eles provam que as brechas
+conhecidas estão fechadas; não substituem um teste feito por outra pessoa ou ferramenta
+(pendência 81).
+
 ## A CSP (Content-Security-Policy)
 
 Ela diz ao navegador de onde o app pode carregar coisas. Está em **Report-Only**: o navegador avisa

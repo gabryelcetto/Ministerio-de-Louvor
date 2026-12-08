@@ -52,6 +52,11 @@ export function isGoneStatus(status: number | undefined): boolean {
  * poderia apontá-la para qualquer servidor (SSRF). A mesma lista está na CHECK de
  * push_subscriptions (migration 20261208090000).
  */
+/** Teto de aparelhos por conta (o mesmo de save_push_subscription no banco). */
+export const MAX_PUSH_DEVICES = 10;
+/** Tempo máximo de cada envio a um serviço de push. */
+export const PUSH_SEND_TIMEOUT_MS = 10_000;
+
 export const PUSH_SERVICE_HOSTS = [
   'fcm.googleapis.com',
   'push.services.mozilla.com',

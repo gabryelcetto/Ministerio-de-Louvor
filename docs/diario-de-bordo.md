@@ -1405,3 +1405,31 @@ relatório completo está na descrição do PR. Migration `20261208090000_securi
   A função trata endereço fora da lista como inscrição vencida e apaga.
 - **Sem mudança:** CORS `*` das Edge Functions, actions por tag e a senha provisória pelo WhatsApp
   (pendência 78). Os 6 avisos moderados de build ficam (pendência 77).
+
+## Auditoria de custos e teste de ataque (08/12/2026)
+
+PR "fix: auditoria de custos" (branch `fix/auditoria-custos`). Sete pontos a mais na auditoria
+(27 a 33): limite de gasto, uso por pessoa, função paga sem login e teste independente.
+
+### Arquivos
+
+| Arquivo                                                  | Para que serve                                              |
+| -------------------------------------------------------- | ----------------------------------------------------------- |
+| `supabase/migrations/20261208100000_push_device_cap.sql` | no máximo 10 aparelhos de aviso por conta                   |
+| `supabase/functions/_shared/push.ts`, `send-push`        | a função lê no máximo 10 aparelhos e espera 10 s por envio  |
+| `supabase/tests/push.test.sql`, `src/lib/push.test.ts`   | teto conferido no banco; número igual no banco e na função  |
+| `e2e/api-checks.mjs`                                     | bloco "ataques pela API" (integrante e visitante sem login) |
+| `docs/seguranca.md`                                      | seção "Custos e limites de uso" e como desligar cada parte  |
+
+### Decisões
+
+- **O app não tem IA nem serviço pago por uso.** Os pontos sobre chave de IA não se aplicam; a
+  auditoria olhou o que consome cota dos planos gratuitos.
+- **Teto de aparelhos apagando os mais antigos**, em vez de recusar: quem troca de celular não
+  precisa limpar nada. O aparelho que acabou de ativar nunca sai.
+- **Sem limite de requisições próprio** nas escritas comuns: ficaria no banco, a cada gravação, e
+  hoje todo texto e todo arquivo já tem teto. Fica como está.
+- **`timeout-minutes` em todo workflow:** `ci.yml` (30 min por job) e `deploy-db.yml` (15 min) não
+  tinham; um job travado rodaria até o limite de 6 horas do GitHub.
+- **Ataques no E2E, não na nuvem:** as regras do projeto não deixam tocar na produção daqui. O
+  teste independente fica como pendência 81.

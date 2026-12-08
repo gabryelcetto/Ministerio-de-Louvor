@@ -897,6 +897,111 @@ async function callReset(client, body) {
   await member.from('media_files').delete().eq('storage_path', keepPath);
 }
 
+// ---------------------------------------------------------------- auditoria: ataques pela API
+// Tenta explorar, por fora da interface, cada brecha que a auditoria de 08/12/2026 fechou, e o
+// que um visitante sem login alcança só com a chave publicável (que é pública).
+{
+  const { data: me } = await member.auth.getUser();
+  {
+    const { error } = await member.rpc('save_push_subscription', {
+      p_endpoint: 'https://interno.exemplo/hook',
+      p_p256dh: 'k',
+      p_auth: 'a',
+    });
+    check(
+      error?.code === '23514',
+      'ataque: endpoint de push fora dos serviços conhecidos é recusado (SSRF)',
+      error?.code ?? 'sem erro',
+    );
+  }
+  {
+    for (let i = 0; i < 12; i++) {
+      await member.rpc('save_push_subscription', {
+        p_endpoint: `https://fcm.googleapis.com/fcm/send/ataque-${i}`,
+        p_p256dh: 'k',
+        p_auth: 'a',
+      });
+    }
+    const { data: subs } = await member.from('push_subscriptions').select('id');
+    check(
+      subs?.length === 10,
+      'ataque: registrar aparelhos em série para no teto de 10 por conta',
+      `${subs?.length}`,
+    );
+    await member.from('push_subscriptions').delete().like('endpoint', '%/ataque-%');
+  }
+  {
+    const { error } = await member
+      .from('audit_logs')
+      .insert({ action: 'member_deleted', entity: 'profiles', details: { forjado: true } });
+    check(
+      error?.code === '42501',
+      'ataque: integrante não forja linha na auditoria',
+      error?.code ?? 'sem erro',
+    );
+  }
+  {
+    const { error } = await member
+      .from('profiles')
+      .update({ display_name: 'x'.repeat(5000) })
+      .eq('id', me.user.id)
+      .select('id');
+    check(
+      error?.code === '23514',
+      'ataque: texto gigante no próprio perfil é recusado pelo banco',
+      error?.code ?? 'sem erro',
+    );
+  }
+
+  const visitor = createClient(API_URL, ANON_KEY, { auth: { persistSession: false } });
+  for (const table of [
+    'profiles',
+    'songs',
+    'song_chords',
+    'events',
+    'notifications',
+    'audit_logs',
+    'push_subscriptions',
+    'media_files',
+    'feedback',
+  ]) {
+    const { data, error } = await visitor.from(table).select('*').limit(1);
+    check(
+      Boolean(error) && !data?.length,
+      `ataque: visitante sem login não lê ${table}`,
+      error?.code ?? `${data?.length} linha(s)`,
+    );
+  }
+  {
+    const { data, error } = await visitor.rpc('get_dashboard');
+    check(
+      Boolean(error) && !data,
+      'ataque: visitante sem login não chama RPC',
+      error?.code ?? 'sem erro',
+    );
+  }
+  {
+    const { data, error } = await visitor.storage.from('audios').list('reference');
+    check(
+      Boolean(error) || data?.length === 0,
+      'ataque: visitante sem login não lista os áudios',
+      error?.message ?? `${data?.length} arquivo(s)`,
+    );
+  }
+  {
+    const res = await fetch(`${API_URL}/functions/v1/send-push`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-push-secret': 'errado' },
+      body: JSON.stringify({ notification_id: '00000000-0000-4000-8000-000000000000' }),
+    });
+    check(
+      res.status === 401 || res.status === 500,
+      'ataque: send-push sem o segredo certo não envia nada',
+      `${res.status}`,
+    );
+  }
+}
+
 if (failures) {
   console.log(`\n${failures} verificação(ões) falharam.`);
   process.exit(1);

@@ -27,6 +27,7 @@ jobs:
   deploy:
     name: Migrations no Supabase (staging)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     # O environment permite exigir aprovação manual antes de rodar (Settings → Environments →
     # staging → Required reviewers) e guarda os segredos só para este job.
     environment: staging

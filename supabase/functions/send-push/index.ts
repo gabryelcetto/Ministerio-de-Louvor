@@ -21,6 +21,8 @@ import {
   parseDispatchBody,
   pushPayload,
   isAllowedPushEndpoint,
+  MAX_PUSH_DEVICES,
+  PUSH_SEND_TIMEOUT_MS,
   safeEqual,
   type NotificationRow,
 } from '../_shared/push.ts';
@@ -31,7 +33,7 @@ interface WebPush {
   sendNotification(
     subscription: { endpoint: string; keys: { p256dh: string; auth: string } },
     payload: string,
-    options: { TTL: number; urgency: 'very-low' | 'low' | 'normal' | 'high' },
+    options: { TTL: number; urgency: 'very-low' | 'low' | 'normal' | 'high'; timeout: number },
   ): Promise<unknown>;
 }
 const webpush = webpushModule as unknown as WebPush;
@@ -91,7 +93,9 @@ Deno.serve(async (req) => {
   const { data: subs, error: subsError } = await admin
     .from('push_subscriptions')
     .select('id, endpoint, p256dh, auth')
-    .eq('user_id', notification.user_id);
+    .eq('user_id', notification.user_id)
+    .order('created_at', { ascending: false })
+    .limit(MAX_PUSH_DEVICES);
   if (subsError) return json(500, { error: 'Não foi possível ler os aparelhos.' });
 
   const payload = JSON.stringify(pushPayload(notification));
@@ -107,7 +111,7 @@ Deno.serve(async (req) => {
       await webpush.sendNotification(
         { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
         payload,
-        { TTL: 60 * 60 * 24, urgency: 'normal' },
+        { TTL: 60 * 60 * 24, urgency: 'normal', timeout: PUSH_SEND_TIMEOUT_MS },
       );
       sent++;
     } catch (e) {
