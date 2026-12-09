@@ -475,6 +475,9 @@ gh release download backup-AAAA-MM-DDTHHMMZ --repo gabryelcetto/ministerio-louvo
 - **Contas:** cadastro público desligado (só convite), senha provisória que expira em 7 dias e
   troca obrigatória no primeiro acesso.
 - **Login:** a cada 3 senhas erradas o e-mail espera (de 15 s até 15 min), decidido no servidor.
+  O IP real da pessoa é repassado ao Supabase Auth (com `AUTH_SECRET_KEY` e _IP address
+  forwarding_ ligado), para o limite por IP do painel valer por pessoa e não pela igreja toda:
+  [`docs/seguranca.md`](docs/seguranca.md#limite-de-tentativas-e-ip-real).
 - **Testes:** pgTAP no banco, tentativas de ataque pela API no CI (`e2e/api-checks.mjs`) e o
   teste manual com a chave pública descrito em [`docs/seguranca.md`](docs/seguranca.md).
 - **Ainda em aberto:** passar a CSP para o modo que bloqueia; teste de invasão feito por outra

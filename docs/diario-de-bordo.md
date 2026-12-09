@@ -1533,3 +1533,36 @@ antes do merge** (pendência 90).
 
 Quem chama o Auth direto não passa pela função, e o limite por IP do Auth passa a ser dividido
 entre todos os logins (pendências 76 e 87).
+
+## Fase N: IP real da pessoa repassado ao Auth (09/12/2026)
+
+PR "feat(auth): repassa o IP real ao Supabase Auth" (branch `feat/auth-ip-real`). Sem migration e
+sem `db push`; o dono publica pelos passos da pendência 91.
+
+### Arquivos
+
+| Arquivo                                       | Para que serve                                                 |
+| --------------------------------------------- | -------------------------------------------------------------- |
+| `supabase/functions/_shared/client-ip.ts`     | valida o IP (IPv4/IPv6 único, até 45 caracteres); função pura  |
+| `supabase/functions/_shared/auth-client.ts`   | monta o cliente do Auth por requisição, com ou sem o cabeçalho |
+| `supabase/functions/login`, `change-password` | usam a fábrica (login e conferência da senha atual)            |
+| `src/lib/client-ip.test.ts`                   | IPs válidos e inválidos, fallback, avisos sem IP nem chave     |
+
+### Decisões
+
+- **Origem do IP: só `cf-connecting-ip`.** O `x-forwarded-for` é forjável pelo cliente.
+- **Sem `AUTH_SECRET_KEY` ou sem IP válido: comportamento de antes** (chave anon, sem cabeçalho).
+  Aviso (`console.warn`) uma vez por inicialização no primeiro caso, por chamada no segundo, nunca
+  com o IP. O CI/E2E não recebem o segredo e seguem pelo fallback.
+- **Validador próprio, sem `node:net`:** o `tsconfig` do app não carrega os tipos do Node e o
+  código compartilhado não depende de runtime. Conferido contra `isIP` do Node com 200 mil
+  entradas aleatórias, sem diferença (conferência pontual, não ficou no repositório).
+- **Cliente por requisição:** o cabeçalho é por chamada; as RPCs com a service role não mudaram.
+- **`change-password` também usa a fábrica** (era simples): a senha atual conta no limite do Auth
+  por pessoa, como o login.
+
+### Limites
+
+Não testado com a nuvem: a doc oficial não descreve cabeçalho inválido nem vários IPs, e a chave
+`sb_secret_` como `apikey` no `createClient` só foi exercida nos testes com cliente de mentira.
+Conferir nos logs depois de publicar (pendência 91).

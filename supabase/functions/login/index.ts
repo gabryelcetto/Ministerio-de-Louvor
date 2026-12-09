@@ -4,13 +4,15 @@
  *
  * 1. Valida a entrada e calcula a chave (sha256 do e-mail).
  * 2. `login_gate` (service role): bloqueado → 429, sem chamar o Auth.
- * 3. signInWithPassword num cliente anônimo. Certo → devolve os tokens; senha errada → conta;
- *    outra falha do Auth → 503, sem contar.
+ * 3. signInWithPassword num cliente do Auth criado por requisição, repassando o IP real da pessoa
+ *    (`cf-connecting-ip`) quando o segredo AUTH_SECRET_KEY existe; sem ele, cliente anônimo como
+ *    antes. Certo → devolve os tokens; senha errada → conta; outra falha do Auth → 503, sem contar.
  *
- * E-mail inexistente passa pelo mesmo caminho e recebe as mesmas respostas. Nunca registre e-mail
- * nem senha em log.
+ * E-mail inexistente passa pelo mesmo caminho e recebe as mesmas respostas. Nunca registre e-mail,
+ * senha nem IP em log.
  */
 import { createClient } from 'npm:@supabase/supabase-js@2.119.1';
+import { createAuthClientFactory } from '../_shared/auth-client.ts';
 import {
   loginKey,
   LOGIN_UNAVAILABLE,
@@ -47,6 +49,12 @@ function env(name: string): string {
 
 const NO_SESSION = { auth: { persistSession: false, autoRefreshToken: false } };
 
+const authClientFor = createAuthClientFactory({
+  createClient: (url, key, options) => createClient(url, key, options),
+  getEnv: (name) => Deno.env.get(name),
+  warn: (message) => console.warn('login:', message),
+});
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS });
   if (req.method !== 'POST') return fail(405, 'Método não permitido.');
@@ -64,7 +72,7 @@ Deno.serve(async (req) => {
 
     const url = env('SUPABASE_URL');
     const admin = createClient(url, env('SUPABASE_SERVICE_ROLE_KEY'), NO_SESSION);
-    const auth = createClient(url, env('SUPABASE_ANON_KEY'), NO_SESSION);
+    const auth = authClientFor(url, env('SUPABASE_ANON_KEY'), req);
 
     let tokens: { access_token: string; refresh_token: string } | null = null;
     const result = await withLoginThrottle(admin, await loginKey(email), WRONG_LOGIN, async () => {

@@ -254,10 +254,56 @@ bloqueios.
 - **Todos os logins do app chegam ao Auth pelo endereço da função.** O limite por IP do Auth passa
   a ser dividido entre todo mundo (padrão: 30 a cada 5 minutos). Muitos logins ao mesmo tempo, ou
   alguém martelando a função com e-mails diferentes, podem fazer o login responder "tente de novo
-  em alguns minutos" para todos. Quem já está logado não é afetado. Ver pendência 87.
+  em alguns minutos" para todos. Quem já está logado não é afetado. Ver pendência 87. **Isso some
+  quando o IP real é repassado ao Auth** (seção a seguir).
 - **Risco aceito:** um terceiro que saiba o e-mail de alguém pode forçar uma espera de até 15
   minutos para essa pessoa.
 - Um CAPTCHA (Cloudflare Turnstile no Auth) cobriria o caminho direto: pendência 88.
+
+## Limite de tentativas e IP real
+
+**Por quê.** O Supabase Auth limita sign-ins por IP (padrão: 30 a cada 5 minutos). Como o login
+sai da Edge Function `login`, o Auth enxerga sempre o IP da função, e esse limite vira da igreja
+inteira. O Supabase tem o recurso _IP address forwarding_: ligado no painel, o Auth usa o IP que a
+função informa no cabeçalho `Sb-Forwarded-For`, e o limite passa a valer por pessoa.
+
+**O que a função faz** (`login` e a conferência da senha atual em `change-password`, via
+`supabase/functions/_shared/auth-client.ts` e `client-ip.ts`):
+
+- Lê o IP **só** do cabeçalho `cf-connecting-ip` (a Cloudflare o preenche com o IP da conexão). O
+  `x-forwarded-for` não é usado: quem chama pode escrever o que quiser nele.
+- Só repassa um **IP único e válido** (IPv4 ou IPv6, até 45 caracteres; nada de lista, vírgula,
+  espaço, porta ou zona). Na dúvida, não envia.
+- Exige uma **chave secreta** (`sb_secret_...`): a chave publicável e as chaves legadas
+  `anon`/`service_role` não servem para isso. Ela fica no segredo `AUTH_SECRET_KEY` da função
+  (o nome não pode começar com `SUPABASE_`). **Nunca** no repositório, em `.env.example`, em log ou
+  em teste.
+- Cria o cliente do Auth **a cada requisição**, com a chave secreta e o cabeçalho.
+- **Fallback:** sem `AUTH_SECRET_KEY`, ou sem IP válido, a função se comporta como antes (chave
+  anon, sem cabeçalho). O login nunca falha por causa disso. Sem o segredo, sai um `console.warn`
+  por inicialização; sem IP válido, um `console.warn` por chamada, **sem o IP**.
+- O IP é dado pessoal (LGPD): não é gravado em tabela, nem registrado em log, nem devolvido na
+  resposta. O limite por e-mail (`login_attempts`) não muda.
+- A documentação oficial não diz como o Auth trata cabeçalho ausente, inválido ou com vários IPs;
+  por isso a função nunca envia nada além de um IP único e validado.
+
+**Passos do dono** (nesta ordem; não precisa de `db push`):
+
+1. Painel → _Project Settings → API Keys_: copiar uma chave secreta (`sb_secret_...`), criando uma
+   se não houver. Nunca colar a chave em chat, issue ou commit.
+2. `npx.cmd supabase secrets set AUTH_SECRET_KEY=<cole a chave> --project-ref SEU_PROJECT_REF`
+3. Painel → _Authentication → Rate Limits_ → ligar **Enable IP address forwarding**.
+4. `npx.cmd supabase functions deploy login --use-api` e
+   `npx.cmd supabase functions deploy change-password --use-api`.
+5. Testar: entrar no app pelo celular e pelo computador. Nos logs da função `login` (_Edge
+   Functions → login → Logs_), conferir que **não** aparece "cf-connecting-ip ausente ou
+   inválido" nem "AUTH_SECRET_KEY ausente". Se aparecer, o IP não chegou ao Auth: o recurso não
+   pegou (pendência 76).
+6. **Para desfazer:** apagar o segredo (`npx.cmd supabase secrets unset AUTH_SECRET_KEY --project-ref
+SEU_PROJECT_REF`) e/ou desligar a opção no painel, ou reverter o PR.
+
+Ligar a opção **sem** a função enviando o cabeçalho (ou o contrário) não derruba o login, mas só
+com as duas pontas o limite do Auth passa a valer por pessoa.
 
 ## A CSP (Content-Security-Policy)
 

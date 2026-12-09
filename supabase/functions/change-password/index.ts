@@ -11,6 +11,7 @@
  *    executa (o usuário não consegue se liberar sem trocar a senha de verdade).
  */
 import { createClient } from 'npm:@supabase/supabase-js@2.119.1';
+import { createAuthClientFactory } from '../_shared/auth-client.ts';
 import {
   changeRequirement,
   EXPIRED_MESSAGE,
@@ -48,6 +49,12 @@ function env(name: string): string {
   if (!value) throw new Error(`Variável de ambiente ausente: ${name}`);
   return value;
 }
+
+const authClientFor = createAuthClientFactory({
+  createClient: (url, key, options) => createClient(url, key, options),
+  getEnv: (name) => Deno.env.get(name),
+  warn: (message) => console.warn('change-password:', message),
+});
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS });
@@ -98,10 +105,9 @@ Deno.serve(async (req) => {
       if (!currentPassword) return fail(400, 'Informe a senha atual.');
       const email = user.email;
       if (!email) return fail(400, 'Conta sem e-mail. Fale com um administrador.');
-      // Cliente à parte: confere a senha atual sem mexer na sessão de quem chamou.
-      const checker = createClient(url, anonKey, {
-        auth: { persistSession: false, autoRefreshToken: false },
-      });
+      // Cliente à parte: confere a senha atual sem mexer na sessão de quem chamou. Repassa o IP
+      // real da pessoa ao Auth, como o login (ver _shared/auth-client.ts).
+      const checker = authClientFor(url, anonKey, req);
       const check = await withLoginThrottle(
         admin,
         `cp:${user.id}`,
