@@ -373,6 +373,13 @@ números, cadastro público desligado, e, se o plano permitir, proteção contra
 máximo de sessão. O app já limita as tentativas pela função `login`, mas quem chamar o Auth direto
 não passa por ela: nesse caminho, o limite do painel é a única barreira contra força bruta.
 
+**Limite do painel e IP real.** Hoje o Auth vê sempre o IP da função, então o limite por IP é da
+igreja inteira: **não mexer nele** (apertar derrubaria o login de todos). Com o IP real repassado
+(`AUTH_SECRET_KEY` + _Enable IP address forwarding_, passos em
+[`docs/seguranca.md`](seguranca.md#limite-de-tentativas-e-ip-real)) **e conferido** (sem o aviso de
+IP ausente nos logs da função `login`), o limite passa a valer por pessoa; só então vale pensar em
+apertá-lo. Publicar isso é a pendência 91.
+
 ### 77. Avisos moderados em ferramentas de build — baixo
 
 `npm audit` ainda aponta 6 avisos moderados (`glob`/`minimatch`, vindos de `vite-plugin-pwa` e do
@@ -462,7 +469,8 @@ alguns minutos para todos (sessões abertas não são afetadas). Não foi medido
 oficial: repassar o IP de quem chamou no cabeçalho `Sb-Forwarded-For`, usando uma **chave secreta**
 nova (`sb_secret_…`, a `service_role` antiga não serve) e ligando _IP Address Forwarding_ em
 _Authentication → Rate Limits_. Documentação:
-<https://supabase.com/docs/guides/auth/rate-limits/ip-forwarding>.
+<https://supabase.com/docs/guides/auth/rate-limits/ip-forwarding>. **O código já repassa o IP**
+(PR "repasse do IP real ao Auth"); falta o dono publicar e ligar a opção: pendência 91.
 
 ### 88. CAPTCHA no Auth (Cloudflare Turnstile) — decisão futura
 
@@ -482,6 +490,13 @@ Ordem obrigatória, porque o site publica sozinho no merge: `npx.cmd supabase db
 (migration `20261208120000_login_throttle.sql`), `npx.cmd supabase functions deploy login
 --use-api`, `npx.cmd supabase functions deploy change-password --use-api`, testar na tela e **só
 então** fazer o merge.
+
+### 91. Publicar o repasse do IP real ao Auth — dono
+
+Depois do merge do PR "repasse do IP real ao Auth": seguir os passos da seção _Limite de
+tentativas e IP real_ de [`docs/seguranca.md`](seguranca.md#limite-de-tentativas-e-ip-real)
+(chave secreta → `supabase secrets set AUTH_SECRET_KEY` → ligar _IP address forwarding_ → deploy de
+`login` e `change-password` → conferir os logs). Sem isso nada muda: a função segue no fallback.
 
 ## Resolvidas recentemente
 
