@@ -1640,3 +1640,14 @@ sem segredo e sem custo. **Publicar a função `song-lookup` antes do merge** (p
   no …" embaixo do player (o `sandbox` não deixa o player abrir outra aba).
 - **Conferido no navegador (Edge, 360 px, CSP bloqueando, serviços reais):** nenhum pedido a
   terceiros antes de "Ouvir", nenhuma violação da CSP, e os três players tocaram.
+
+## Privacidade e README depois da Fase P (11/12/2026)
+
+PR "docs: privacidade cita o player e README atualizado" (branch `docs/privacidade-e-readme`). Sem
+migration e sem função nova.
+
+- **Política `2026-12.5` (todos aceitam de novo):** o player e quando ele carrega; presença,
+  indisponibilidade (quem vê) e o código dos avisos no celular, que já eram guardados e não
+  apareciam no texto.
+- **README:** funcionalidades, tabela das Edge Functions, presença, offline e avisos, índice dos
+  documentos e instruções antigas de publicação. A lista de funções do `go-live.md` também.

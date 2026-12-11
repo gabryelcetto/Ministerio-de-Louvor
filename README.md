@@ -6,10 +6,14 @@ celular, inclusive tocando. Em uso na **ADVOP** (Louvor ADVOP) desde dezembro de
 **piloto** com um grupo pequeno.
 
 - **Escalas e agenda:** quem toca/canta em cada culto, ensaio ou evento; montar escala com
-  funções; confirmação ("Confirmo" / "Não posso"); notificação para quem entra ou sai.
+  funções; confirmação ("Confirmo" / "Não posso") com sugestão de substituto; dias em que a pessoa
+  não pode; notificação para quem entra ou sai.
 - **Repertório:** busca sem acento, letra e cifra (ChordPro) com troca de tom na hora, tom oficial
   e "tom do dia" de cada culto, histórico de alterações com restauração, áudios de referência com
   troca de tom e velocidade.
+- **Cadastro de música com ajuda:** busca por nome ou link, sugestão de letra e atalhos para achar o
+  vídeo e a cifra; na música, player do YouTube, Spotify ou Deezer.
+- **Sem internet:** cifras, letras e escalas já abertas continuam disponíveis no aparelho.
 - **Ensaios:** gravação direto no celular, com envio mesmo se a internet cair no meio.
 - **Comunicados, integrantes e notificações**, com tutorial guiado na primeira visita a cada tela e
   o canal **Fale com a gente** para problemas e ideias.
@@ -34,12 +38,21 @@ Durante o piloto só entram correções e ajustes pequenos. Pendências e decis�
 | Interface     | React 19, TypeScript, Vite, Tailwind CSS v4, shadcn/ui, React Router |
 | Dados no app  | TanStack Query, `@supabase/supabase-js`                              |
 | Banco e login | Supabase (Postgres com RLS, Auth, RPCs em SQL)                       |
+| No servidor   | Supabase Edge Functions (Deno), em `supabase/functions`              |
 | PWA           | `vite-plugin-pwa` com service worker próprio (`src/sw.ts`)           |
-| Testes        | Vitest (app) e pgTAP (banco, `supabase/tests`)                       |
+| Testes        | Vitest, pgTAP (`supabase/tests`), Playwright (`e2e`) e StrykerJS     |
 | Hospedagem    | Cloudflare Workers (arquivos estáticos, `wrangler.jsonc`)            |
 
 Mais detalhes de cada decisão em [`docs/diario-de-bordo.md`](docs/diario-de-bordo.md); o que
 está em aberto, em [`docs/pendencias.md`](docs/pendencias.md).
+
+| Documento                                                  | Para que serve                                 |
+| ---------------------------------------------------------- | ---------------------------------------------- |
+| [`docs/go-live.md`](docs/go-live.md)                       | conferências do piloto e o que fazer se falhar |
+| [`docs/seguranca.md`](docs/seguranca.md)                   | teste de ataque, CSP e limite de login         |
+| [`docs/roteiro-de-teste.md`](docs/roteiro-de-teste.md)     | roteiro de teste manual                        |
+| [`docs/teste-em-celulares.md`](docs/teste-em-celulares.md) | conferência no iPhone e no Android             |
+| [`ops/backup/README.md`](ops/backup/README.md)             | backup e restauração                           |
 
 ## Rodar localmente
 
@@ -97,7 +110,7 @@ CHECK ficam em `src/types/app.types.ts`.
 O workflow **E2E (dados reais)** (`.github/workflows/e2e.yml`) roda em todo PR: sobe o Supabase
 local no runner, roda o pgTAP, gera os tipos, cria os usuários demo (senha aleatória),
 executa `supabase/demo-users.sql`, confere as permissões chamando a API direto
-(`e2e/api-checks.mjs`) e percorre o app com Playwright nos 3 perfis, no celular e no
+(`e2e/api-checks.mjs`) e percorre o app com Playwright com os usuários demo, no celular e no
 computador (`e2e/varredura.mjs` e `e2e/fluxos.mjs`). As capturas de tela e o relatório ficam no
 artefato **e2e-output** da execução.
 
@@ -171,8 +184,8 @@ rodada comentada fica em `docs/qa/`.
    e-mails, trocando-os no topo do script.
 5. No **SQL Editor**, rode o conteúdo de
    [`supabase/demo-users.sql`](supabase/demo-users.sql). Ele cria o perfil de quem ainda não
-   tem, define papéis (admin dono, líder, integrante), funções no ministério e escalas nos eventos
-   do seed. Pode rodar de novo sem duplicar nada.
+   tem, define papéis (um admin dono e dois integrantes; o e-mail `lider@demo.local` é antigo),
+   funções no ministério e escalas nos eventos do seed. Pode rodar de novo sem duplicar nada.
 6. Em **Project Settings → API**, copie a **URL** e a **chave pública** (publishable) para o
    `.env.local`:
 
@@ -189,6 +202,25 @@ rodada comentada fica em `docs/qa/`.
 8. **Regra de senha** (a mesma do app e do `supabase/config.toml`): em **Authentication →
    Providers → Email** (ou **Authentication → Policies**, conforme a versão do painel), defina
    "Minimum password length" = **10** e "Password requirements" = **Letters and digits**.
+
+## Edge Functions
+
+| Função                  | O que faz                            | Configuração extra                   |
+| ----------------------- | ------------------------------------ | ------------------------------------ |
+| `login`                 | login com espera após senhas erradas | `AUTH_SECRET_KEY` (opcional)         |
+| `change-password`       | troca da própria senha               | `AUTH_SECRET_KEY` (opcional)         |
+| `invite-member`         | cadastra integrante                  | —                                    |
+| `reset-member-password` | admin redefine a senha de alguém     | —                                    |
+| `song-lookup`           | busca de músicas e letra             | —                                    |
+| `purge-old-recordings`  | apaga gravações de ensaio antigas    | `CRON_SECRET`                        |
+| `send-push`             | avisos no celular (Web Push)         | chaves VAPID e `PUSH_WEBHOOK_SECRET` |
+
+```bash
+npx supabase functions deploy NOME --use-api
+```
+
+O `verify_jwt` de cada uma está em `supabase/config.toml`. O merge na `main` **não** publica
+funções nem migrations: publique-as **antes** do merge que depende delas.
 
 ## Perfis e permissões (ADVOP)
 
@@ -221,7 +253,18 @@ só para selos e para filtrar a montagem de escala — **não** dão permissão.
 - Quem decide é o banco (`has_permission`, RLS e triggers); esconder botão é só conforto.
 - O valor `leader` continua no enum do banco, mas ninguém usa (uma CHECK impede).
 
-## Busca de músicas e letra (Edge Function `song-lookup`)
+## Presença, uso sem internet e avisos no celular
+
+- **Presença:** quem está na escala responde "Confirmo" ou "Não posso" (pode sugerir quem vai no
+  lugar); quem monta a escala é avisado da recusa.
+- **Indisponibilidade:** cada pessoa marca os dias em que não pode; só ela e quem monta escala veem.
+- **Sem internet:** o que foi aberto fica salvo no aparelho por 7 dias, e as músicas das próximas
+  escalas são baixadas ao abrir o app. Áudios e players não funcionam, e o que grava fica
+  desativado. Sair da conta apaga o que foi salvo.
+- **Avisos no celular (opcional):** só aparecem com `VITE_VAPID_PUBLIC_KEY` no build, a função
+  `send-push` publicada com as chaves e os segredos `send_push_url` e `send_push_secret` no Vault.
+
+## Busca de músicas, letra e player
 
 Em **Nova música**, a primeira caixa aceita o nome da música ou um link (YouTube, YouTube Music,
 Spotify ou Deezer). Mostra o que já está no repertório e até 8 sugestões do Deezer; escolher uma
@@ -418,15 +461,8 @@ Regras (no banco, migration `20261124090000_member_password_reset.sql`):
 - a pessoa entra com a senha provisória e é **obrigada a trocar** (o banco bloqueia tudo até lá,
   inclusive sessões que já estavam abertas).
 
-Publicar (depois do merge):
-
-```bash
-npx supabase db push --dry-run   # deve listar só 20261124090000_member_password_reset.sql
-npx supabase db push
-npx supabase functions deploy reset-member-password --use-api
-```
-
-`verify_jwt = true` no `config.toml`; nenhum segredo novo.
+Publicar: `npx supabase functions deploy reset-member-password --use-api`. Não há segredo para
+configurar.
 
 ### Funções do ministério
 
@@ -510,19 +546,22 @@ gh release download backup-AAAA-MM-DDTHHMMZ --repo gabryelcetto/ministerio-louvo
 ## Privacidade (LGPD)
 
 A página **Privacidade** do app (aberta para todos, até sem login) diz em linguagem simples quais
-dados são guardados (nome, apelido, e-mail, telefone, funções, escalas, gravações e quais
-tutoriais a pessoa já viu), para quê, quem vê, por quanto tempo e como corrigir ou excluir. Cada
+dados são guardados (nome, apelido, e-mail, telefone, funções, escalas, presença, dias em que não
+pode, gravações, tutoriais vistos e o código do aparelho para os avisos), para quê, quem vê, por quanto tempo e como corrigir ou excluir. Cada
 pessoa aceita a versão vigente no primeiro acesso. O texto está em `src/app/privacy-page.tsx` e a
 versão em `src/lib/privacy.ts` (`PRIVACY_VERSION`): ao mudar o texto, suba a versão para todos
 aceitarem de novo.
 
 Na busca de "Nova música", o nome digitado vai para o Deezer e o LRCLIB, e um link colado para o
 YouTube, o Spotify ou o Deezer, sem identificar a pessoa; as capas são carregadas direto do Deezer.
+O player da música só é carregado depois do toque em "Ouvir"; aí o serviço recebe dados do aparelho.
 
 Os dados ficam em servidores do Supabase (hoje nos Estados Unidos) e da Cloudflare. Na migração
 de janeiro, o projeto novo pode ser criado na região de São Paulo.
 
 ## Publicar (Cloudflare Workers)
+
+A Cloudflare publica o site sozinha a cada merge na `main` (Workers Builds). Para publicar à mão:
 
 ```bash
 npm run build

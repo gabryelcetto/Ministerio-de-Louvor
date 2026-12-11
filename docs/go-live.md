@@ -14,8 +14,9 @@
 
 - [ ] `git pull` e `npx.cmd supabase db push --remote --dry-run`: não deve sobrar migration. Se
       sobrar, `npx.cmd supabase db push --remote`.
-- [ ] As Edge Functions estão publicadas (_Supabase → Edge Functions_): `invite-member`,
-      `reset-member-password`, `change-password`, `purge-old-recordings`, `send-push`.
+- [ ] As Edge Functions estão publicadas (_Supabase → Edge Functions_): `login`,
+      `change-password`, `invite-member`, `reset-member-password`, `song-lookup`,
+      `purge-old-recordings`, `send-push`.
 
 **Contas**
 

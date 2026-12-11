@@ -537,11 +537,12 @@ colar um link do YouTube, usar uma letra e cadastrar uma música sem a busca.
 O axe reprova `text-destructive` direto sobre o fundo (fora de cartão). Já era assim nas mensagens
 de campo dos formulários; os avisos da busca usam a cor normal do texto.
 
-### 96. Publicar a `song-lookup` antes do merge da Fase P — dono
+### 96. Conferir a `song-lookup` publicada e testar no celular — dono
 
-`npx.cmd supabase functions deploy song-lookup --use-api` **antes** do merge. Depois, testar no
-celular uma música escolhida pela busca (o campo de link fica com o endereço do Deezer) e uma com
-link do YouTube. Com a função antiga no ar nada quebra: só o link do Deezer não é guardado.
+O PR da Fase P foi mesclado em 11/12/2026. Se a função ainda não foi publicada:
+`npx.cmd supabase functions deploy song-lookup --use-api`. Depois, no celular, testar uma música
+escolhida pela busca (o campo de link fica com o endereço do Deezer) e uma com link do YouTube, e
+tocar em "Ouvir" nas duas.
 
 ### 97. Player: o que não toca inteiro — baixo
 
@@ -563,15 +564,10 @@ na função. Hoje o app só abre a busca e a pessoa cola o link.
 
 Ficou fora das fases O e P.
 
-### 100. Privacidade: citar o player — decisão do dono
-
-O texto de privacidade fala da busca, mas não do player: ao tocar em "Ouvir", o YouTube, o Spotify
-ou o Deezer recebem o IP do aparelho e podem usar cookies. Não foi alterado porque mudar a versão faz
-todos aceitarem de novo. Frase sugerida: "Ao tocar em 'Ouvir' numa música, o player é carregado
-direto do YouTube, do Spotify ou do Deezer, que recebem dados do seu aparelho conforme as regras de
-cada um."
-
 ## Resolvidas recentemente
+
+- **100 (privacidade citar o player):** incluído no texto, na versão `2026-12.5`, junto com
+  presença, indisponibilidade e o código dos avisos no celular, que faltavam (11/12/2026).
 
 - **63 (tutorial na lista de dados da privacidade):** incluído no texto, na versão `2026-12.3`
   (08/12/2026).
