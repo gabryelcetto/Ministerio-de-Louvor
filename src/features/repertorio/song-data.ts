@@ -6,7 +6,8 @@ import { normalizeKey } from '@/lib/chords';
 import { invalidateAfterSave, songKeys } from './editing';
 
 /**
- * Dados da música (título, artista, categoria, tom original, link e observações).
+ * Dados da música (título, artista, categoria, tom original e observações). Os links ficam em
+ * song-links.ts.
  * Cadastrar exige songs.manage; editar dados também; arquivar exige songs.delete.
  * Quem decide é o banco (RLS + trigger guard_song_changes); aqui só validamos o formulário.
  */
@@ -23,10 +24,6 @@ export const songDataSchema = z.object({
   artist: optionalText(200),
   category: optionalText(60),
   originalKey: keyField,
-  mediaUrl: z
-    .string()
-    .trim()
-    .refine((v) => v === '' || /^https?:\/\/\S+$/i.test(v), 'Use um link começando com https://'),
   notes: optionalText(1000),
 });
 
@@ -38,15 +35,9 @@ const lenient = (max: number) =>
     .trim()
     .transform((v) => v.slice(0, max));
 
-/** Link válido (http/https) ou vazio. */
-export function isMediaUrl(value: string): boolean {
-  return /^https?:\/\/\S+$/i.test(value.trim());
-}
-
 /**
  * Nova música: só o título é obrigatório. O resto NUNCA impede o salvamento: texto longo
- * demais é cortado, link que não começa com http(s) e tom desconhecido ficam de fora (a tela
- * avisa embaixo do campo).
+ * demais é cortado e tom desconhecido fica de fora.
  */
 export const newSongSchema = z.object({
   title: z.string().trim().min(1, 'Informe o título.').max(200, 'Use até 200 caracteres.'),
@@ -56,10 +47,6 @@ export const newSongSchema = z.object({
     .string()
     .trim()
     .transform((v) => (v && normalizeKey(v) ? v : '')),
-  mediaUrl: z
-    .string()
-    .trim()
-    .transform((v) => (isMediaUrl(v) ? v : '')),
   notes: lenient(1000),
 });
 
@@ -69,20 +56,21 @@ export interface NewSongInput extends SongDataValues {
   officialKey: string;
   lyrics: string;
   chords: string;
+  links: string[];
 }
 
-/** Cadastra a música com letra e cifra numa transação só (RPC create_song). */
+/** Cadastra a música com letra, cifra e links numa transação só. */
 export async function createSong(input: NewSongInput): Promise<string> {
-  const { data, error } = await supabase.rpc('create_song', {
+  const { data, error } = await supabase.rpc('create_song_with_links', {
     p_title: input.title.trim(),
     p_artist: input.artist,
     p_category: input.category,
     p_original_key: input.originalKey,
     p_official_key: input.officialKey,
-    p_media_url: input.mediaUrl,
     p_notes: input.notes,
     p_lyrics: input.lyrics,
     p_chords: input.chords,
+    p_links: input.links,
   });
   if (error) throw error;
   return data;
@@ -96,7 +84,6 @@ export async function updateSongData(songId: string, values: SongDataValues): Pr
       artist: orNull(values.artist),
       category: orNull(values.category),
       original_key: orNull(values.originalKey),
-      media_url: orNull(values.mediaUrl),
       notes: orNull(values.notes),
     })
     .eq('id', songId)
@@ -158,7 +145,6 @@ export function songDataDefaults(song: {
   artist: string | null;
   category: string | null;
   original_key: string | null;
-  media_url: string | null;
   notes: string | null;
 }): SongDataValues {
   return {
@@ -166,7 +152,6 @@ export function songDataDefaults(song: {
     artist: song.artist ?? '',
     category: song.category ?? '',
     originalKey: song.original_key ?? '',
-    mediaUrl: song.media_url ?? '',
     notes: song.notes ?? '',
   };
 }

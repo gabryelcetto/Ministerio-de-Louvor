@@ -40,6 +40,7 @@ const CONSTRAINT_MESSAGES: Record<string, string> = {
   events_ends_after_starts: 'O término precisa ser depois do início.',
   event_songs_song_id_fkey: 'Esta música está no repertório de algum evento.',
   ministry_functions_name_key: 'Já existe uma função com esse nome.',
+  song_links_song_id_url_key: 'Esse link já está na música.',
   // Não é constraint: `detail` do limite diário do Fale com a gente (trigger).
   feedback_daily_limit: MESSAGES.feedbackDailyLimit,
 };

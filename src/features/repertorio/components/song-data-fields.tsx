@@ -94,18 +94,6 @@ export function SongDataFields({
         {keyHint}
         {error('originalKey')}
       </div>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`${id}-mediaUrl`}>Link de áudio/vídeo (opcional)</Label>
-        <Input
-          {...field('mediaUrl')}
-          type="url"
-          inputMode="url"
-          placeholder="https://…"
-          className="h-11 text-base"
-          {...register('mediaUrl')}
-        />
-        {error('mediaUrl')}
-      </div>
       <div className="flex flex-col gap-1.5 sm:col-span-2">
         <Label htmlFor={`${id}-notes`}>Observações (opcional)</Label>
         <Textarea {...field('notes')} rows={3} className="text-base" {...register('notes')} />

@@ -11,8 +11,10 @@ celular, inclusive tocando. Em uso na **ADVOP** (Louvor ADVOP) desde dezembro de
 - **Repertório:** busca sem acento, letra e cifra (ChordPro) com troca de tom na hora, tom oficial
   e "tom do dia" de cada culto, histórico de alterações com restauração, áudios de referência com
   troca de tom e velocidade.
-- **Cadastro de música com ajuda:** busca por nome ou link, sugestão de letra e atalhos para achar o
-  vídeo e a cifra; na música, player do YouTube, Spotify ou Deezer.
+- **Cadastro de música com ajuda:** busca por nome ou link, sugestão de letra, letra e cifra em
+  campos separados e atalhos para achar o vídeo e a cifra.
+- **Na música:** até 5 links "onde ouvir" com player do YouTube, Spotify ou Deezer, e rolagem
+  automática.
 - **Sem internet:** cifras, letras e escalas já abertas continuam disponíveis no aparelho.
 - **Ensaios:** gravação direto no celular, com envio mesmo se a internet cair no meio.
 - **Comunicados, integrantes e notificações**, com tutorial guiado na primeira visita a cada tela e
@@ -281,11 +283,20 @@ agora" e o cadastro manual continua funcionando.
 Para desligar só a busca de letra, mude `LYRICS_LOOKUP_ENABLED` para `false` em
 `supabase/functions/_shared/song-lookup.ts` e publique a função de novo (o app sai no merge).
 
-Escolher um resultado também guarda o link do Deezer, se não houver outro link. Os atalhos
-"Procurar no YouTube" e "Procurar a cifra na internet" só abrem uma pesquisa em outra aba.
+Os atalhos "Procurar no YouTube" e "Procurar a cifra na internet" só abrem uma pesquisa em outra
+aba. **Letra** e **Cifra (acordes)** são campos separados: colar a cifra preenche a letra vazia, e a
+letra preenchida nunca é trocada sozinha.
 
-Na página da música, um link do YouTube, Spotify ou Deezer vira um player, carregado só depois do
-toque em "Ouvir". No Deezer e no Spotify o trecho é de 30 s. O app não baixa nem guarda áudio.
+### Onde ouvir
+
+Cada música tem até **5 links** (tabela `song_links`): quem tem `songs.manage` adiciona e remove,
+todo integrante ativo ouve. A plataforma sai do endereço. Escolher um resultado da busca, sem link
+nenhum, guarda o do Deezer. A coluna `songs.media_url` ficou só por compatibilidade.
+
+O player é carregado depois do toque em "Ouvir", um de cada vez, e fica preso no topo enquanto está
+aberto. No Spotify e no Deezer, sem login toca só um trecho. O app não baixa nem guarda áudio.
+
+**Rolar** (no rodapé da música) desce a letra/cifra em três velocidades e para ao tocar na tela.
 
 ## Fale com a gente e Ajuda
 

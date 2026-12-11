@@ -121,6 +121,7 @@ export function baseState(as: 'admin' | 'member' | null = 'admin'): Partial<Fake
       original_key: 'G',
       official_key: 'A',
       media_url: null,
+      song_links: [],
       notes: 'Começar só com voz.',
       created_by: ADMIN_ID,
       archived_at: null,
@@ -137,6 +138,7 @@ export function baseState(as: 'admin' | 'member' | null = 'admin'): Partial<Fake
       original_key: null,
       official_key: null,
       media_url: null,
+      song_links: [],
       notes: null,
       created_by: MEMBER_ID,
       archived_at: null,
@@ -455,7 +457,7 @@ export function baseState(as: 'admin' | 'member' | null = 'admin'): Partial<Fake
       check_audio_upload: null,
       complete_password_change: null,
       restore_song_version: null,
-      create_song: SONG2_ID,
+      create_song_with_links: SONG2_ID,
     },
   };
 }

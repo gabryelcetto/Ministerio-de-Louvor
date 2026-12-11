@@ -18,6 +18,7 @@ select plan(
   + 5 -- colunas de feedback
   + 4 -- colunas de audit_logs
   + 3 -- colunas de tour_progress
+  + 5 -- colunas de song_links
   + 5 -- RLS, schema e privilégios padrão
 );
 
@@ -47,6 +48,7 @@ select table_privs_are(
     when 'songs' then array['INSERT', 'SELECT', 'UPDATE'] -- excluir só pela RPC
     when 'events' then array['INSERT', 'SELECT', 'UPDATE'] -- excluir só pela RPC
     when 'tour_progress' then array['SELECT'] -- escrita por coluna (abaixo)
+    when 'song_links' then array['DELETE', 'SELECT'] -- escrita por coluna (abaixo)
     when 'login_attempts' then array[]::text[] -- só a service_role (limite de login)
     else array['DELETE', 'INSERT', 'SELECT', 'UPDATE']
   end::name[],
@@ -166,6 +168,20 @@ from (
     ('user_id', array['SELECT']),
     ('version', array['INSERT', 'SELECT', 'UPDATE']),
     ('updated_at', array['SELECT'])
+) as c(col, privs);
+
+-- song_links: plataforma, created_by e a data são sempre do banco.
+select column_privs_are(
+  'public', 'song_links', c.col::name, 'authenticated', c.privs::name[],
+  format('song_links.%s: %s', c.col, array_to_string(c.privs, ', '))
+)
+from (
+  values
+    ('url', array['INSERT', 'SELECT', 'UPDATE']),
+    ('song_id', array['INSERT', 'SELECT']),
+    ('position', array['INSERT', 'SELECT', 'UPDATE']),
+    ('platform', array['SELECT']),
+    ('created_by', array['SELECT'])
 ) as c(col, privs);
 
 -- ---------------------------------------------------------------------------

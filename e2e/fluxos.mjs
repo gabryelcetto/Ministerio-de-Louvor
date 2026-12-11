@@ -617,7 +617,10 @@ let newSongPath = '';
       await page.getByRole('link', { name: 'Nova música' }).click();
       await page.waitForURL(/\/repertorio\/nova$/);
       await page.getByLabel('Título').fill(NEW_SONG);
-      await page.getByRole('textbox', { name: 'Cole a cifra ou a letra' }).fill(PASTED);
+      await page.getByRole('textbox', { name: 'Cifra (acordes)' }).fill(PASTED);
+      // Link inventado: o player só é conferido sem tocar (nada de fora é carregado).
+      await page.getByLabel('Adicionar link').fill('https://youtu.be/abcdefghijk');
+      await page.getByRole('button', { name: 'Adicionar', exact: true }).click();
       await expectText(page, /acordes em cima da letra/);
       const preview = page.getByRole('region', { name: 'Pré-visualização' });
       await preview.getByText('Refrão').waitFor();
@@ -638,6 +641,18 @@ let newSongPath = '';
     await expectText(page, 'Luz que vem de manhã');
     await page.getByRole('tab', { name: 'Cifra' }).click();
     return newSongPath;
+  });
+
+  await step(page, who, 'Nova música: onde ouvir e rolagem automática', async () => {
+    const player = page.getByRole('region', { name: 'Onde ouvir' });
+    await page.getByRole('tab', { name: 'YouTube' }).waitFor();
+    await player.getByRole('button', { name: 'Ouvir' }).waitFor();
+    if (await page.locator('iframe').count()) throw new Error('player carregou sem tocar em Ouvir');
+    const scroll = page.getByRole('group', { name: 'Rolagem automática' });
+    await scroll.getByText('Lenta', { exact: true }).click();
+    const saved = await page.evaluate(() => localStorage.getItem('louvor.rolagem'));
+    if (saved !== 'lenta') throw new Error(`velocidade salva: ${saved}`);
+    await scroll.getByRole('button', { name: 'Rolar' }).waitFor();
   });
 
   await step(page, who, 'Nova música: transpõe', async () => {

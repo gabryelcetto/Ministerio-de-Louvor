@@ -1651,3 +1651,52 @@ migration e sem função nova.
   apareciam no texto.
 - **README:** funcionalidades, tabela das Edge Functions, presença, offline e avisos, índice dos
   documentos e instruções antigas de publicação. A lista de funções do `go-live.md` também.
+
+## Fase P completa: vários links, letra e cifra separadas e rolagem (11/12/2026)
+
+PR "feat: vários links por música, player, letra e cifra separadas e rolagem automática" (branch
+`feat/musica-completa`), por cima do player da primeira parte. **Tem migration**; ordem de
+publicação na pendência 96.
+
+### Arquivos
+
+| Arquivo                                             | Para que serve                                                            |
+| --------------------------------------------------- | ------------------------------------------------------------------------- |
+| `supabase/migrations/20261211090000_song_links.sql` | tabela, RLS, limite de 5, backfill e `create_song_with_links`             |
+| `supabase/tests/song-links.test.sql`                | admin, integrante, sem permissão, inativo, anônimo, limite, backfill, URL |
+| `src/lib/song-links.ts`, `src/lib/auto-scroll.ts`   | regras puras dos links e da rolagem                                       |
+| `components/song-player.tsx`                        | abas por plataforma, "Ouvir", bloco fixo e recolhível                     |
+| `components/song-links-field.tsx`                   | adicionar e remover links (nova música e página)                          |
+| `components/auto-scroll.tsx`                        | botão "Rolar" no rodapé da música                                         |
+| `components/new-song-page.tsx`                      | campos Letra e Cifra, "Onde ouvir"                                        |
+| `_shared/song-lookup.ts`                            | a leitura de um link devolve `platform`                                   |
+| `public/_headers`                                   | `encrypted-media` para Spotify e Deezer                                   |
+
+### Decisões
+
+- **Embed, nunca download,** e o player só carrega no toque em "Ouvir" (ver a primeira parte).
+- **A cifra continua colada,** com apenas um link de busca: é conteúdo de terceiros.
+- **Tabela `song_links` em vez de mais colunas:** vários links, ordem e RLS próprios. A coluna
+  `media_url` ficou para não quebrar quem está com o app antigo aberto; o app novo não a usa.
+- **Plataforma e `created_by` são do banco:** o cliente nem tem GRANT para enviar.
+- **"Líder" não existe mais como perfil** (CHECK no banco): os testes usam um integrante sem
+  `songs.manage` no lugar.
+- **Letra automática uma vez só:** preenche quando está vazia (ao colar ou sair do campo da cifra) e
+  nunca troca o que já está lá.
+- **Recolher não esconde o player:** ele fica menor, mas visível (tocar escondido fere as regras do
+  YouTube).
+- **`encrypted-media`** foi liberado só para os players do Spotify e do Deezer. Sem ele, a mensagem
+  "entre na sua conta para ouvir inteira" seria falsa.
+- **Rolagem:** para no fim da letra/cifra (não no fim da página) e ao tocar na tela.
+- **Só o player fica preso no topo.** Na conferência em 360 px, o bloco inteiro fixo deixava
+  70 px de cifra à vista; com abas, ajuda e "Abrir em" rolando junto da página, sobram cerca de
+  240 px (380 px recolhido).
+
+### Conferido no navegador (Edge, 360 px, claro e escuro, CSP bloqueando, banco simulado)
+
+Nada de terceiros carrega antes de "Ouvir"; os três players aparecem; sem rolagem lateral; axe sem
+violações; a rolagem para ao toque e no fim da cifra. Os avisos de "Permissions policy violation"
+vistos no console vêm dos próprios players pedindo sensores e picture-in-picture que o app não
+libera. **Não conferido:** áudio tocando e conta do Spotify/Deezer conectada (teste no celular).
+
+Corrigido junto: "sem tom oficial definido" invadia os botões − e + em telas estreitas.

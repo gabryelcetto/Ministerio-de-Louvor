@@ -16,7 +16,7 @@ import { useSingleFlight } from '@/hooks/use-single-flight';
 
 type SongLike = Parameters<typeof songDataDefaults>[0] & { id: string };
 
-/** "Editar dados" (songs.manage): título, artista, categoria, tom original, link, observações. */
+/** "Editar dados" (songs.manage): título, artista, categoria, tom original e observações. */
 export function SongDataEditor({
   song,
   onDone,

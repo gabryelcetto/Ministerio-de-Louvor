@@ -1,9 +1,12 @@
 /**
  * Preferências de leitura da tela da música, guardadas neste aparelho:
  * - tamanho da letra (botão "Aa" do dock: 3 tamanhos, alterna em círculo);
- * - última aba escolhida (Cifra ou Letra).
+ * - última aba escolhida (Cifra ou Letra);
+ * - velocidade da rolagem automática.
  * TypeScript puro (sem React).
  */
+import { DEFAULT_SCROLL_SPEED, isScrollSpeed, type ScrollSpeed } from './auto-scroll';
+
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 
 function defaultStorage(): StorageLike | null {
@@ -74,6 +77,28 @@ export function readLastTab(storage: StorageLike | null = defaultStorage()): Son
 export function saveLastTab(tab: SongTab, storage: StorageLike | null = defaultStorage()) {
   try {
     storage?.setItem(LAST_TAB_STORAGE_KEY, tab);
+  } catch {
+    // Sem armazenamento: vale só nesta visita.
+  }
+}
+
+export const SCROLL_SPEED_STORAGE_KEY = 'louvor.rolagem';
+
+export function readScrollSpeed(storage: StorageLike | null = defaultStorage()): ScrollSpeed {
+  try {
+    const value = storage?.getItem(SCROLL_SPEED_STORAGE_KEY);
+    return isScrollSpeed(value) ? value : DEFAULT_SCROLL_SPEED;
+  } catch {
+    return DEFAULT_SCROLL_SPEED;
+  }
+}
+
+export function saveScrollSpeed(
+  speed: ScrollSpeed,
+  storage: StorageLike | null = defaultStorage(),
+) {
+  try {
+    storage?.setItem(SCROLL_SPEED_STORAGE_KEY, speed);
   } catch {
     // Sem armazenamento: vale só nesta visita.
   }

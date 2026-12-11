@@ -109,6 +109,7 @@ curl -sI "$SITE/sw.js" | grep -i cache-control
 | `Referrer-Policy`                     | `strict-origin-when-cross-origin`             |
 | `Strict-Transport-Security`           | `max-age=31536000`                            |
 | `Permissions-Policy`                  | microfone, tela acesa e copiar em `self`      |
+|                                       | `encrypted-media` só para Spotify e Deezer    |
 | `Content-Security-Policy-Report-Only` | com a origem do seu Supabase em `connect-src` |
 
 Em `/` e `/sw.js`, `Cache-Control: public, max-age=0, must-revalidate`.
@@ -322,6 +323,9 @@ no console e **não bloqueia nada**.
 - `frame-src` libera só os três players da página da música (`youtube-nocookie.com`,
   `open.spotify.com` e `widget.deezer.com`). O iframe só existe depois do toque em "Ouvir", leva
   `sandbox` e o endereço é montado com o ID do link, nunca com a URL digitada.
+- `Permissions-Policy`: `encrypted-media` é liberado só para o próprio app, `open.spotify.com` e
+  `widget.deezer.com`. Sem isso o player não consegue tocar a música inteira nem para quem está
+  logado. Os demais recursos continuam desligados.
 - O app instalado recebe os cabeçalhos novos quando a pessoa aceita a atualização.
 
 ## Avisos do Security Advisor que são esperados

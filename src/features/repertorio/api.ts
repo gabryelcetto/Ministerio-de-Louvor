@@ -3,6 +3,7 @@ import { useSession } from '@/features/auth';
 import { normalizeSearch } from '@/lib/text';
 import { supabase } from '@/services/supabase';
 import type { Json, ReviewStatus, SongRow } from '@/types/app.types';
+import type { SongLink } from './song-links';
 import type { SongStat } from './song-list';
 import { uniqueCategories } from './song-key';
 
@@ -33,26 +34,31 @@ export async function fetchCategories(): Promise<string[]> {
   return uniqueCategories(data.map((row) => row.category));
 }
 
-export interface SongDetail extends SongRow {
+// media_url ficou só para apps antigos: os links vêm de song_links.
+export interface SongDetail extends Omit<SongRow, 'media_url'> {
+  links: SongLink[];
   lyrics: string | null;
   chords: string | null;
   chordsStatus: ReviewStatus | null;
 }
 
-/** Música com letra e cifra. `null` se não existir ou não for visível. */
+/** Música com letra, cifra e links. `null` se não existir ou não for visível. */
 export async function fetchSong(songId: string): Promise<SongDetail | null> {
   const { data, error } = await supabase
     .from('songs')
     .select(
-      'id, title, artist, category, original_key, official_key, media_url, notes, created_by, archived_at, created_at, updated_at, song_lyrics(content), song_chords(content, review_status)',
+      'id, title, artist, category, original_key, official_key, notes, created_by, archived_at, created_at, updated_at, song_lyrics(content), song_chords(content, review_status), song_links(id, platform, url, position, created_at)',
     )
     .eq('id', songId)
     .maybeSingle();
   if (error) throw error;
   if (!data) return null;
-  const { song_lyrics, song_chords, ...song } = data;
+  const { song_lyrics, song_chords, song_links, ...song } = data;
   return {
     ...song,
+    links: [...(song_links ?? [])]
+      .sort((a, b) => a.position - b.position || a.created_at.localeCompare(b.created_at))
+      .map(({ id, platform, url, position }) => ({ id, platform, url, position })),
     lyrics: song_lyrics?.content.trim() ? song_lyrics.content : null,
     chords: song_chords?.content.trim() ? song_chords.content : null,
     chordsStatus: song_chords?.review_status ?? null,

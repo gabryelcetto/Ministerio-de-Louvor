@@ -13,8 +13,9 @@ import {
   SquarePen,
   Trash2,
 } from 'lucide-react';
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { FormError } from '@/components/common/form-error';
 import { ErrorState, LoadingState } from '@/components/common/states';
 import { OverflowMenu, type OverflowMenuItem } from '@/components/layout/overflow-menu';
 import { ScreenHeader } from '@/components/layout/screen-header';
@@ -28,6 +29,7 @@ import {
 } from '@/features/escalas';
 import { TourHelpButton } from '@/features/tour';
 import { Button } from '@/components/ui/button';
+import { useSingleFlight } from '@/hooks/use-single-flight';
 import { useWakeLock } from '@/hooks/use-wake-lock';
 import { shortestSemitones } from '@/lib/audio/semitones';
 import {
@@ -40,8 +42,11 @@ import {
   type SongTab,
   type TextSizeIndex,
 } from '@/lib/reading-prefs';
+import { MAX_SONG_LINKS } from '@/lib/song-links';
 import { cn } from '@/lib/utils';
 import { useFavorites, useSong, type SongDetail } from '../api';
+import { useAddSongLink, useRemoveSongLink } from '../song-links';
+import { AutoScroll } from './auto-scroll';
 import { FavoriteToggle } from './favorite-toggle';
 import { PlayedIn } from './played-in';
 import { chordProToLyrics } from '../editor-checks';
@@ -50,16 +55,16 @@ import {
   formatSemitones,
   keyOptions,
   normalizeSemitones,
-  safeMediaUrl,
   semitonesTo,
   sheetBaseKey,
   transposeLegend,
 } from '../song-key';
 import { ChordSheet } from './chord-sheet';
 import { DeleteSongDialog } from './delete-song-dialog';
-import { MediaPlayer } from './media-player';
 import { ArchiveSongDialog, SongDataEditor } from './song-data-editor';
 import { ChordsEditor, LyricsEditor, OfficialKeyEditor } from './song-editors';
+import { SongLinksField } from './song-links-field';
+import { SongPlayer } from './song-player';
 import { LABELS } from '@/lib/messages';
 
 /** Tela da música ("modo tocar"). */
@@ -259,7 +264,8 @@ function SongView({ song }: { song: SongDetail }) {
       : []),
   ];
 
-  const media = safeMediaUrl(song.media_url);
+  const links = song.links ?? []; // cache salvo antes desta versão não tem a lista
+  const sheetRef = useRef<HTMLDivElement>(null);
   const textSize = TEXT_SIZES[size];
 
   return (
@@ -380,70 +386,74 @@ function SongView({ song }: { song: SongDetail }) {
           />
         )}
 
-        <SongTabs
-          tab={tab}
-          onChange={setTab}
-          cifra={
-            editing === 'cifra' ? (
-              <ChordsEditor
-                songId={song.id}
-                initial={
-                  song.chords ??
-                  (song.lyrics
-                    ? `${song.original_key ? `{key: ${song.original_key}}\n` : ''}${song.lyrics}`
-                    : '')
-                }
-                onDone={finishEditing}
-              />
-            ) : song.chords ? (
-              <div className="flex flex-col gap-3">
-                {song.chordsStatus === 'pending' && (
-                  <p
-                    role="note"
-                    className="rounded-lg bg-accent p-3 text-sm text-accent-foreground"
-                  >
-                    Cifra enviada por um integrante · <strong>{LABELS.pending}</strong>.
-                  </p>
-                )}
+        <SongPlayer links={links} title={song.title} canManage={canManageSongs} />
+
+        <div ref={sheetRef}>
+          <SongTabs
+            tab={tab}
+            onChange={setTab}
+            cifra={
+              editing === 'cifra' ? (
+                <ChordsEditor
+                  songId={song.id}
+                  initial={
+                    song.chords ??
+                    (song.lyrics
+                      ? `${song.original_key ? `{key: ${song.original_key}}\n` : ''}${song.lyrics}`
+                      : '')
+                  }
+                  onDone={finishEditing}
+                />
+              ) : song.chords ? (
+                <div className="flex flex-col gap-3">
+                  {song.chordsStatus === 'pending' && (
+                    <p
+                      role="note"
+                      className="rounded-lg bg-accent p-3 text-sm text-accent-foreground"
+                    >
+                      Cifra enviada por um integrante · <strong>{LABELS.pending}</strong>.
+                    </p>
+                  )}
+                  <ChordSheet
+                    content={song.chords}
+                    semitones={semitones}
+                    fromKey={baseKey}
+                    style={{ fontSize: `${textSize.px}px` }}
+                  />
+                </div>
+              ) : (
+                <p className="text-muted-foreground">Esta música ainda não tem cifra.</p>
+              )
+            }
+            letra={
+              editing === 'letra' ? (
+                <LyricsEditor
+                  songId={song.id}
+                  initial={song.lyrics ?? (song.chords ? chordProToLyrics(song.chords) : '')}
+                  onDone={finishEditing}
+                />
+              ) : song.lyrics ? (
+                <p
+                  className="leading-[1.35] whitespace-pre-line"
+                  style={{ fontSize: `${textSize.px}px` }}
+                >
+                  {song.lyrics}
+                </p>
+              ) : song.chords ? (
+                // Sem letra cadastrada: mostra a letra da própria cifra, sem acordes.
                 <ChordSheet
                   content={song.chords}
-                  semitones={semitones}
-                  fromKey={baseKey}
+                  showChords={false}
                   style={{ fontSize: `${textSize.px}px` }}
                 />
-              </div>
-            ) : (
-              <p className="text-muted-foreground">Esta música ainda não tem cifra.</p>
-            )
-          }
-          letra={
-            editing === 'letra' ? (
-              <LyricsEditor
-                songId={song.id}
-                initial={song.lyrics ?? (song.chords ? chordProToLyrics(song.chords) : '')}
-                onDone={finishEditing}
-              />
-            ) : song.lyrics ? (
-              <p
-                className="leading-[1.35] whitespace-pre-line"
-                style={{ fontSize: `${textSize.px}px` }}
-              >
-                {song.lyrics}
-              </p>
-            ) : song.chords ? (
-              // Sem letra cadastrada: mostra a letra da própria cifra, sem acordes.
-              <ChordSheet
-                content={song.chords}
-                showChords={false}
-                style={{ fontSize: `${textSize.px}px` }}
-              />
-            ) : (
-              <p className="text-muted-foreground">Esta música ainda não tem letra.</p>
-            )
-          }
-        />
+              ) : (
+                <p className="text-muted-foreground">Esta música ainda não tem letra.</p>
+              )
+            }
+          />
+        </div>
 
-        {(song.artist || song.category || song.notes || media) && (
+        {(song.artist || song.category || song.notes) && (
           <section
             aria-label="Sobre a música"
             className="flex flex-col gap-2 rounded-xl border bg-card p-4 text-sm"
@@ -455,9 +465,10 @@ function SongView({ song }: { song: SongDetail }) {
               </p>
             )}
             {song.notes && <p className="whitespace-pre-line">{song.notes}</p>}
-            {media && <MediaPlayer url={media} title={song.title} />}
           </section>
         )}
+
+        {canManageSongs && <SongLinksSection songId={song.id} links={links} />}
 
         <PlayedIn songId={song.id} />
 
@@ -469,7 +480,7 @@ function SongView({ song }: { song: SongDetail }) {
         />
 
         {/* Espaço para o dock fixo não cobrir o fim da página. */}
-        {editing === null && <div aria-hidden="true" className="h-40" />}
+        {editing === null && <div aria-hidden="true" className="h-56" />}
       </section>
 
       {editing === null && (
@@ -482,6 +493,7 @@ function SongView({ song }: { song: SongDetail }) {
           onChange={setSemitones}
           size={size}
           onSize={cycleSize}
+          endRef={sheetRef}
         />
       )}
     </SongAudioProvider>
@@ -501,6 +513,7 @@ function PlayDock({
   onChange,
   size,
   onSize,
+  endRef,
 }: {
   baseKey: string | null;
   semitones: number;
@@ -510,6 +523,8 @@ function PlayDock({
   onChange: (semitones: number) => void;
   size: TextSizeIndex;
   onSize: () => void;
+  /** Fim da letra/cifra, onde a rolagem automática para. */
+  endRef: RefObject<HTMLDivElement | null>;
 }) {
   const selectId = useId();
   const audio = useSongAudio();
@@ -523,10 +538,12 @@ function PlayDock({
     <div
       role="region"
       aria-label="Controles da música"
+      data-dock
       className="fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 border-t bg-card px-3 pt-2 pb-2 md:bottom-0 md:left-60 md:pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
     >
       <div className="mx-auto flex max-w-3xl flex-col gap-2">
         <SongAudioBar />
+        <AutoScroll endRef={endRef} />
         <div
           role="toolbar"
           aria-label="Tom"
@@ -562,7 +579,7 @@ function PlayDock({
                 {formatSemitones(semitones)}
               </span>
             )}
-            <span className="truncate text-caption text-muted-foreground">
+            <span className="max-w-full truncate text-caption text-muted-foreground">
               {officialKey ? legend : 'sem tom oficial definido'}
             </span>
           </div>
@@ -595,6 +612,40 @@ function PlayDock({
         </div>
       </div>
     </div>
+  );
+}
+
+/** "Links de onde ouvir" (songs.manage): adiciona e remove na hora. */
+function SongLinksSection({ songId, links }: { songId: string; links: SongDetail['links'] }) {
+  const [draft, setDraft] = useState('');
+  const add = useAddSongLink(songId);
+  const remove = useRemoveSongLink(songId);
+  const once = useSingleFlight();
+
+  return (
+    <details className="rounded-xl border bg-card">
+      <summary className="flex min-h-12 cursor-pointer items-center rounded-xl px-4 font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+        Links de onde ouvir ({links.length} de {MAX_SONG_LINKS})
+      </summary>
+      <div className="flex flex-col gap-2 border-t p-4">
+        <SongLinksField
+          links={links.map((l) => ({ key: l.id, url: l.url }))}
+          draft={draft}
+          onDraft={setDraft}
+          busy={add.isPending || remove.isPending}
+          needsNetwork
+          onAdd={(url) => {
+            const position = Math.max(-1, ...links.map((l) => l.position)) + 1;
+            void once(async () => {
+              await add.mutateAsync({ url, position });
+              setDraft('');
+            }).catch(() => undefined); // o erro aparece pelo add.error
+          }}
+          onRemove={(id) => remove.mutate(id)}
+        />
+        <FormError error={add.error ?? remove.error} fallback="Não foi possível salvar o link." />
+      </div>
+    </details>
   );
 }
 
