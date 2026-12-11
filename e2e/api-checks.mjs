@@ -188,6 +188,26 @@ const member = await login('integrante@demo.local');
       e3?.message ?? '',
     );
     globalThis.apiSongId = id;
+
+    // Fase P: vários links por música (song_links).
+    const { error: e4 } = await member
+      .from('song_links')
+      .insert({ song_id: id, url: 'https://youtu.be/abcdefghijk' })
+      .select('id');
+    const { data: links } = await member
+      .from('song_links')
+      .select('platform, url')
+      .eq('song_id', id);
+    check(
+      !e4 && links?.length === 1 && links[0].platform === 'youtube',
+      'integrante: adiciona link e o banco detecta a plataforma',
+      e4?.message ?? JSON.stringify(links),
+    );
+    const { error: e5 } = await member
+      .from('song_links')
+      .insert({ song_id: id, url: 'https://exemplo.org/x', created_by: id })
+      .select('id');
+    check(e5?.code === '42501', 'integrante: não escolhe created_by', e5?.code ?? 'sem erro');
   }
 }
 
