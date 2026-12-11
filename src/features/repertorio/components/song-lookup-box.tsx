@@ -32,7 +32,7 @@ const SAVED_LIMIT = 3;
  * formulário: nada é salvo daqui, e a letra só entra no campo quando a pessoa confirma.
  */
 export function SongLookupBox({
-  sheet,
+  lyrics,
   formQuery,
   linkNote,
   onSearchEdit,
@@ -40,8 +40,8 @@ export function SongLookupBox({
   onUseLyrics,
   onManual,
 }: {
-  /** O que já está em "Cole a cifra ou a letra" (para confirmar antes de substituir). */
-  sheet: string;
+  /** O que já está em "Letra" (para confirmar antes de substituir). */
+  lyrics: string;
   /** "Título artista" do formulário, para o atalho do YouTube quando a caixa não diz o nome. */
   formQuery: string;
   /** Aviso sobre o link que a escolha guardou. */
@@ -160,7 +160,7 @@ export function SongLookupBox({
           />
         </div>
         <p id={`${id}-dica`} className="text-caption text-muted-foreground">
-          O link (YouTube, Spotify ou Deezer) é opcional: serve para descobrir o nome.
+          O link (YouTube, Spotify ou Deezer) é opcional: descobre o nome e entra em “Onde ouvir”.
         </p>
       </div>
 
@@ -213,7 +213,7 @@ export function SongLookupBox({
             <LyricsSuggestion
               key={`${selected.title}|${selected.artist}|${selected.durationSec}`}
               song={selected}
-              sheet={sheet}
+              lyrics={lyrics}
               onUse={onUseLyrics}
             />
           )}
@@ -233,7 +233,7 @@ export function SongLookupBox({
         <SearchShortcut
           href={youtubeSearchUrl(videoQuery)}
           label="Procurar no YouTube"
-          help="Copie o link do vídeo e cole no campo de link (em “Mais detalhes”)."
+          help="Copie o link do vídeo e cole no campo de link (em “Onde ouvir”)."
         />
       )}
 
@@ -310,11 +310,11 @@ function AlreadySaved({ title }: { title: string }) {
 
 function LyricsSuggestion({
   song,
-  sheet,
+  lyrics: current,
   onUse,
 }: {
   song: SongSearchResult;
-  sheet: string;
+  lyrics: string;
   onUse: (lyrics: string) => void;
 }) {
   const id = useId();
@@ -336,7 +336,7 @@ function LyricsSuggestion({
   };
 
   let message = '';
-  if (outcome === 'used') message = 'Letra colocada em “Cole a cifra ou a letra”. Confira.';
+  if (outcome === 'used') message = 'Letra colocada no campo “Letra”. Confira.';
   else if (outcome === 'dismissed') message = 'Letra não usada.';
   else if (lyrics.isError || lyrics.fetchStatus === 'paused') message = LOOKUP_UNAVAILABLE;
   else if (!lyrics.data) message = 'Procurando a letra…';
@@ -369,7 +369,7 @@ function LyricsSuggestion({
             {found}
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" onClick={() => (sheet.trim() ? setConfirming(true) : use())}>
+            <Button type="button" onClick={() => (current.trim() ? setConfirming(true) : use())}>
               Usar esta letra
             </Button>
             <Button type="button" variant="outline" onClick={() => setOutcome('dismissed')}>
@@ -380,13 +380,13 @@ function LyricsSuggestion({
       )}
       <ConfirmDialog
         open={confirming}
-        title="Substituir o que está no campo?"
+        title="Substituir a letra?"
         confirmLabel="Substituir"
         cancelLabel="Manter o que está"
         onConfirm={use}
         onCancel={() => setConfirming(false)}
       >
-        O que está em “Cole a cifra ou a letra” será trocado pela letra encontrada.
+        O que está no campo “Letra” será trocado pela letra encontrada. A cifra não muda.
       </ConfirmDialog>
     </div>
   );

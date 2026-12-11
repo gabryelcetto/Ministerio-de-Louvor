@@ -485,6 +485,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"song_links": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"id": string,"platform": string,"position": number,"song_id": string,"url": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"platform"?: string,"position"?: number,"song_id": string,"url": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"platform"?: string,"position"?: number,"song_id"?: string,"url"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "song_links_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "song_links_song_id_fkey"
+      columns: ["song_id"]
+isOneToOne: false
+      referencedRelation: "songs"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"song_lyrics": {
                   Row: {
                     "content": string,"song_id": string,"updated_at": string,"updated_by": string | null
@@ -682,6 +708,9 @@ isOneToOne: false
 "audio_used_bytes":
 { Args: { "p_except_path"?: string }; Returns: number
                            },
+"backfill_song_links":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "check_audio_upload":
 { Args: { "p_kind": string,"p_target": string }; Returns: undefined
                            },
@@ -696,6 +725,9 @@ isOneToOne: false
                            },
 "create_song":
 { Args: { "p_artist": string,"p_category": string,"p_chords": string,"p_lyrics": string,"p_media_url": string,"p_notes": string,"p_official_key": string,"p_original_key": string,"p_title": string }; Returns: string
+                           },
+"create_song_with_links":
+{ Args: { "p_artist": string,"p_category": string,"p_chords": string,"p_links": (string)[],"p_lyrics": string,"p_notes": string,"p_official_key": string,"p_original_key": string,"p_title": string }; Returns: string
                            },
 "current_change_type":
 { Args: { "op": string }; Returns: string
@@ -866,6 +898,9 @@ isOneToOne: false
 { Args: { "p_song_id": string }; Returns: {
               "id": string,"starts_at": string,"title": string
             }[]
+                           },
+"song_link_platform":
+{ Args: { "p_url": string }; Returns: string
                            },
 "submit_feedback":
 { Args: { "p_body": string,"p_context"?: Json,"p_kind": Database["public"]['Enums']["feedback_kind"] }; Returns: string

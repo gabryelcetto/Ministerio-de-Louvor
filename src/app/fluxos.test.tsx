@@ -164,7 +164,7 @@ describe('repertório', () => {
     await user.click(screen.getByRole('button', { name: 'Salvar música' }));
     expect(await screen.findByText(/Informe o título/)).toBeTruthy();
     await user.type(screen.getByLabelText('Título'), 'Música colada');
-    fireEvent.change(screen.getByLabelText('Cole a cifra ou a letra'), {
+    fireEvent.change(screen.getByLabelText('Cifra (acordes)'), {
       target: {
         value:
           '[Intro] Em D\n\nG          D\nSanto santo santo\nEm        C\nDeus poderoso\n\n[Refrão]\nC    G\nAleluia',
@@ -180,24 +180,23 @@ describe('repertório', () => {
     await user.selectOptions(screen.getByLabelText('Tom'), 'G');
     expect(screen.getByText('O tom em que a cifra foi escrita.')).toBeTruthy();
 
+    fireEvent.blur(screen.getByLabelText('Cifra (acordes)'));
+    expect((screen.getByLabelText('Letra') as HTMLTextAreaElement).value).toContain(
+      'Santo santo santo',
+    );
     await user.click(screen.getByText('Mais detalhes'));
-    await user.click(screen.getByRole('button', { name: 'Gerar letra a partir da cifra' }));
-    expect(
-      (screen.getByLabelText('Letra (se for diferente da cifra)') as HTMLTextAreaElement).value,
-    ).toContain('Santo santo santo');
     await user.selectOptions(screen.getByLabelText('Tom oficial do ministério'), 'A');
-    // Link inválido não bloqueia: avisa que não vai ser salvo.
-    await user.type(screen.getByLabelText('Link de áudio ou vídeo'), 'youtube.com/x');
-    expect(screen.getByText(/não vai ser salvo/)).toBeTruthy();
+    // Link inválido não bloqueia: fica de fora.
+    await user.type(screen.getByLabelText('Adicionar link'), 'youtube.com/x');
     await user.dblClick(screen.getByRole('button', { name: 'Salvar música' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/repertorio/${SONG2_ID}`));
-    const creates = fake.calls.filter((c) => c.name === 'create_song');
+    const creates = fake.calls.filter((c) => c.name === 'create_song_with_links');
     expect(creates).toHaveLength(1);
     expect(creates[0]!.ops[0]!.args[0]).toMatchObject({
       p_title: 'Música colada',
       p_official_key: 'A',
       p_original_key: 'G',
-      p_media_url: '',
+      p_links: [],
     });
   });
 
@@ -206,13 +205,15 @@ describe('repertório', () => {
     await findHeading('Nova música');
     await screen.findByLabelText('Título');
     await user.type(screen.getByLabelText('Título'), 'Só letra');
-    fireEvent.change(screen.getByLabelText('Cole a cifra ou a letra'), {
+    fireEvent.change(screen.getByLabelText('Cifra (acordes)'), {
       target: { value: 'Santo santo santo\nDeus poderoso' },
     });
     expect(await screen.findByText(/só a letra, sem acordes/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Salvar música' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/repertorio/${SONG2_ID}`));
-    expect(fake.calls.find((c) => c.name === 'create_song')!.ops[0]!.args[0]).toMatchObject({
+    expect(
+      fake.calls.find((c) => c.name === 'create_song_with_links')!.ops[0]!.args[0],
+    ).toMatchObject({
       p_lyrics: 'Santo santo santo\nDeus poderoso',
       p_chords: '',
     });
@@ -240,16 +241,16 @@ describe('nova música: não perde o que foi digitado', () => {
     await router.navigate('/repertorio/nova');
     await findHeading('Nova música');
     await screen.findByLabelText('Título');
-    fireEvent.change(screen.getByLabelText('Cole a cifra ou a letra'), {
+    fireEvent.change(screen.getByLabelText('Cifra (acordes)'), {
       target: { value: 'G D Santo' },
     });
     await router.navigate('/repertorio');
     const dialog = await screen.findByRole('dialog', { name: 'Sair sem salvar?' });
     await user.click(within(dialog).getByRole('button', { name: 'Continuar editando' }));
     expect(router.state.location.pathname).toBe('/repertorio/nova');
-    expect(
-      (screen.getByLabelText('Cole a cifra ou a letra') as HTMLTextAreaElement).value,
-    ).toContain('Santo');
+    expect((screen.getByLabelText('Cifra (acordes)') as HTMLTextAreaElement).value).toContain(
+      'Santo',
+    );
     await router.navigate('/repertorio');
     await user.click(
       within(await screen.findByRole('dialog', { name: 'Sair sem salvar?' })).getByRole('button', {

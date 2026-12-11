@@ -8,6 +8,7 @@
  *   domínio, e `AppDatabase` é o tipo usado pelo cliente Supabase (`src/lib/supabase.ts`).
  * - O formato do JSON de `get_dashboard()` também mora aqui (no banco o retorno é `jsonb`).
  */
+import type { LinkPlatform } from '@/lib/song-links';
 import type { Database as GeneratedDatabase, Json } from './database.types';
 
 export type { Json };
@@ -62,6 +63,7 @@ type Narrowed = {
   user_permissions: NarrowTable<'user_permissions', { effect: PermissionEffect }>;
   events: NarrowTable<'events', { type: EventType; status: EventStatus }>;
   song_chords: NarrowTable<'song_chords', { review_status: ReviewStatus }>;
+  song_links: NarrowTable<'song_links', { platform: LinkPlatform }>;
   song_versions: NarrowTable<'song_versions', { field: VersionField; change_type: ChangeType }>;
   announcements: NarrowTable<'announcements', { audience: Audience }>;
   event_assignments: NarrowTable<'event_assignments', { response: AssignmentResponse }>;

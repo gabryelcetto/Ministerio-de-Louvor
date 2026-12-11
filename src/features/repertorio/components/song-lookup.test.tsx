@@ -13,7 +13,9 @@ vi.mock('@/services/supabase', async () => ({
 }));
 
 const SEARCH_LABEL = 'Digite o nome da música ou cole um link';
-const SHEET_LABEL = 'Cole a cifra ou a letra';
+const LYRICS_LABEL = 'Letra';
+const CHORDS_LABEL = 'Cifra (acordes)';
+const CREATE = 'create_song_with_links';
 const UNAVAILABLE = 'Busca indisponível agora. Preencha manualmente.';
 const LYRICS = 'Primeiro verso inventado\nSegundo verso inventado';
 const SLOW = { timeout: 4000 };
@@ -69,6 +71,23 @@ async function open(
 }
 
 const value = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value;
+const type = (label: string, text: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value: text } });
+/** Colar de verdade: o evento de colar e depois a mudança do campo. */
+const paste = (label: string, text: string) => {
+  fireEvent.paste(screen.getByLabelText(label));
+  type(label, text);
+};
+/** Endereços em "Onde ouvir". */
+const links = () =>
+  within(screen.getByRole('region', { name: 'Onde ouvir' }))
+    .queryAllByRole('button', { name: /^Remover link/ })
+    .map((button) => button.textContent!.replace(/^Remover link do [^:]+: /, ''));
+const addLink = (url: string) => {
+  type('Adicionar link', url);
+  fireEvent.keyDown(screen.getByLabelText('Adicionar link'), { key: 'Enter' });
+};
+const saved = () => fake.calls.find((c) => c.name === CREATE)?.ops[0]!.args[0];
 
 async function chooseSuggestion(user: Awaited<ReturnType<typeof open>>['user']) {
   const list = await screen.findByRole('list', { name: 'Sugestões' }, SLOW);
@@ -118,9 +137,9 @@ describe('nova música: busca por nome', () => {
 
     expect(value('Título')).toBe('Luz da Manhã');
     expect(value('Artista / autor')).toBe('Banda Exemplo');
-    // Sem link colado, fica o da música no Deezer (o player aparece na tela da música).
-    expect(value('Link de áudio ou vídeo')).toBe(suggestion.deezerUrl);
-    expect(screen.getByText(/O link do Deezer foi guardado\./)).toBeTruthy();
+    // Sem link nenhum, entra o da música no Deezer (o player aparece na tela da música).
+    expect(links()).toEqual([suggestion.deezerUrl]);
+    expect(screen.getByText(/O link do Deezer foi guardado em “Onde ouvir”\./)).toBeTruthy();
     expect(
       await screen.findByRole('heading', { name: 'Letra encontrada — confira antes de usar' }),
     ).toBeTruthy();
@@ -132,28 +151,31 @@ describe('nova música: busca por nome', () => {
       durationSec: 247,
     });
     // Nada foi para o campo nem para o banco sem confirmar.
-    expect(value(SHEET_LABEL)).toBe('');
+    expect(value(LYRICS_LABEL)).toBe('');
 
     await user.click(screen.getByRole('button', { name: 'Usar esta letra' }));
-    expect(value(SHEET_LABEL)).toBe(LYRICS);
+    expect(value(LYRICS_LABEL)).toBe(LYRICS);
+    expect(value(CHORDS_LABEL)).toBe('');
     expect(screen.queryByRole('button', { name: 'Usar esta letra' })).toBeNull();
-    expect(fake.calls.some((c) => c.name === 'create_song')).toBe(false);
+    expect(saved()).toBeUndefined();
   });
 
-  it('campo já preenchido: pede confirmação para substituir', async () => {
-    const { user, type } = await open();
-    fireEvent.change(screen.getByLabelText(SHEET_LABEL), { target: { value: 'meu rascunho' } });
-    type('luz da');
+  it('letra já preenchida: pede confirmação, e a cifra não muda', async () => {
+    const { user, type: search } = await open();
+    type(LYRICS_LABEL, 'meu rascunho');
+    type(CHORDS_LABEL, 'G D\nacorde inventado');
+    search('luz da');
     await chooseSuggestion(user);
 
     await user.click(await screen.findByRole('button', { name: 'Usar esta letra' }));
-    const dialog = () => screen.findByRole('dialog', { name: 'Substituir o que está no campo?' });
+    const dialog = () => screen.findByRole('dialog', { name: 'Substituir a letra?' });
     await user.click(within(await dialog()).getByRole('button', { name: 'Manter o que está' }));
-    expect(value(SHEET_LABEL)).toBe('meu rascunho');
+    expect(value(LYRICS_LABEL)).toBe('meu rascunho');
 
     await user.click(screen.getByRole('button', { name: 'Usar esta letra' }));
     await user.click(within(await dialog()).getByRole('button', { name: 'Substituir' }));
-    expect(value(SHEET_LABEL)).toBe(LYRICS);
+    expect(value(LYRICS_LABEL)).toBe(LYRICS);
+    expect(value(CHORDS_LABEL)).toBe('G D\nacorde inventado');
   });
 
   it('"Não usar" e letra não encontrada', async () => {
@@ -162,7 +184,7 @@ describe('nova música: busca por nome', () => {
     await chooseSuggestion(user);
     await user.click(await screen.findByRole('button', { name: 'Não usar' }));
     expect(screen.getByText('Letra não usada.')).toBeTruthy();
-    expect(value(SHEET_LABEL)).toBe('');
+    expect(value(LYRICS_LABEL)).toBe('');
   });
 
   it('sem letra, explica o que fazer', async () => {
@@ -203,9 +225,9 @@ describe('nova música: link colado', () => {
     ]);
     // A música salva é procurada só pelo título.
     expect(screen.getByRole('list', { name: 'Já no repertório' })).toBeTruthy();
-    expect(value('Link de áudio ou vídeo')).toBe(url);
+    expect(links()).toEqual([url]);
     type('');
-    expect(value('Link de áudio ou vídeo')).toBe('');
+    expect(links()).toEqual([]);
   });
 
   it('nada com título + artista: tenta só o título', async () => {
@@ -220,14 +242,13 @@ describe('nova música: link colado', () => {
     ]);
   });
 
-  it('não troca um link que a pessoa escreveu no campo', async () => {
-    const { type } = await open();
-    fireEvent.change(screen.getByLabelText('Link de áudio ou vídeo'), {
-      target: { value: 'https://meu.exemplo/audio' },
-    });
-    type(url);
-    type('');
-    expect(value('Link de áudio ou vídeo')).toBe('https://meu.exemplo/audio');
+  it('não mexe nos links que a pessoa adicionou', async () => {
+    const { type: search } = await open();
+    addLink('https://meu.exemplo/audio');
+    search(url);
+    expect(links()).toEqual(['https://meu.exemplo/audio', url]);
+    search('');
+    expect(links()).toEqual(['https://meu.exemplo/audio']);
   });
 
   it('link que não dá para ler: guarda o link e pede o nome', async () => {
@@ -236,7 +257,7 @@ describe('nova música: link colado', () => {
     expect(
       await screen.findByText('Não consegui ler esse link. Digite o nome da música.', {}, SLOW),
     ).toBeTruthy();
-    expect(value('Link de áudio ou vídeo')).toBe(url);
+    expect(links()).toEqual([url]);
   });
 
   it('site não aceito: mostra a mensagem do servidor', async () => {
@@ -248,41 +269,38 @@ describe('nova música: link colado', () => {
   });
 });
 
-describe('nova música: link guardado', () => {
-  const media = () => value('Link de áudio ou vídeo');
+describe('nova música: onde ouvir', () => {
   const pasted = 'https://youtu.be/abcdefghijk';
 
   async function choose(utils: Awaited<ReturnType<typeof open>>, text = 'luz da') {
     utils.type(text);
     await chooseSuggestion(utils.user);
   }
+  const save = (utils: Awaited<ReturnType<typeof open>>) =>
+    utils.user.click(screen.getByRole('button', { name: 'Salvar música' }));
 
-  it('link colado tem prioridade sobre o do Deezer', async () => {
+  it('com link colado ou adicionado, o do Deezer não entra', async () => {
     const utils = await open();
     await choose(utils, pasted);
     expect(value('Título')).toBe('Luz da Manhã');
-    expect(media()).toBe(pasted);
+    expect(links()).toEqual([pasted]);
     expect(screen.queryByText(/O link do Deezer foi guardado/)).toBeNull();
-  });
 
-  it('link escrito no campo também fica', async () => {
-    const utils = await open();
-    fireEvent.change(screen.getByLabelText('Link de áudio ou vídeo'), {
-      target: { value: 'https://meu.exemplo/audio' },
-    });
+    utils.type('');
+    addLink('https://meu.exemplo/audio');
     await choose(utils);
-    expect(media()).toBe('https://meu.exemplo/audio');
+    expect(links()).toEqual(['https://meu.exemplo/audio']);
   });
 
   it('busca nova desfaz o link da sugestão; colar um link o substitui', async () => {
     const utils = await open();
     await choose(utils);
     utils.type('outra');
-    expect(media()).toBe('');
+    expect(links()).toEqual([]);
     await choose(utils);
-    expect(media()).toBe(suggestion.deezerUrl);
+    expect(links()).toEqual([suggestion.deezerUrl]);
     utils.type(pasted);
-    expect(media()).toBe(pasted);
+    expect(links()).toEqual([pasted]);
   });
 
   it('"cadastrar manualmente" desfaz o link da sugestão', async () => {
@@ -291,35 +309,120 @@ describe('nova música: link guardado', () => {
     await utils.user.click(
       screen.getByRole('button', { name: 'Não achei, cadastrar manualmente' }),
     );
-    expect(media()).toBe('');
+    expect(links()).toEqual([]);
   });
 
-  it('"Limpar link" esvazia o campo', async () => {
-    const utils = await open();
-    await choose(utils);
-    await utils.user.click(screen.getByText('Mais detalhes'));
-    await utils.user.click(screen.getByRole('button', { name: 'Limpar link' }));
-    expect(media()).toBe('');
-    expect(screen.queryByRole('button', { name: 'Limpar link' })).toBeNull();
+  it('adiciona, mostra a plataforma, recusa o inválido e o repetido, remove e para em 5', async () => {
+    await open();
+    const section = within(screen.getByRole('region', { name: 'Onde ouvir' }));
+    addLink('exemplo.org/sem-protocolo');
+    expect(section.getByRole('alert').textContent).toBe('Use um link começando com https://');
+    addLink(pasted);
+    addLink(pasted);
+    expect(section.getByRole('alert').textContent).toBe('Esse link já está na lista.');
+    addLink('https://open.spotify.com/track/abc');
+    addLink('https://exemplo.org/1');
+    const list = section.getByRole('list', { name: 'Links da música' });
+    expect(list.textContent).toContain('YouTube');
+    expect(list.textContent).toContain('Spotify');
+    expect(list.textContent).toContain('Outro');
+    addLink('https://exemplo.org/2');
+    addLink('https://exemplo.org/3');
+    expect(links()).toHaveLength(5);
+    expect(section.queryByLabelText('Adicionar link')).toBeNull();
+    expect(section.getByText('Máximo de 5 links por música.')).toBeTruthy();
+    fireEvent.click(section.getByRole('button', { name: `Remover link do YouTube: ${pasted}` }));
+    expect(links()).not.toContain(pasted);
   });
 
-  it('o link do Deezer vai junto ao salvar', async () => {
+  it('salva os links na ordem, inclusive o digitado e não adicionado', async () => {
     const utils = await open();
     await choose(utils);
-    await utils.user.click(screen.getByRole('button', { name: 'Salvar música' }));
+    addLink(pasted);
+    type('Adicionar link', ' https://exemplo.org/pendente ');
+    await save(utils);
     await waitFor(() =>
-      expect(fake.calls.find((c) => c.name === 'create_song')?.ops[0]!.args[0]).toMatchObject({
-        p_media_url: suggestion.deezerUrl,
+      expect(saved()).toMatchObject({
+        p_links: [suggestion.deezerUrl, pasted, 'https://exemplo.org/pendente'],
       }),
     );
   });
 
-  it('função ainda sem deezerUrl: preenche o resto e deixa o link vazio', async () => {
+  it('função ainda sem deezerUrl: preenche o resto e não adiciona link', async () => {
     const old = { ...suggestion, deezerId: undefined, deezerUrl: undefined };
     const utils = await open({ search: () => ({ results: [old] }) });
     await choose(utils);
     expect(value('Título')).toBe('Luz da Manhã');
-    expect(media()).toBe('');
+    expect(links()).toEqual([]);
+  });
+});
+
+describe('nova música: letra e cifra separadas', () => {
+  const SHEET = 'G          D\nPalavra inventada';
+  const save = async (utils: Awaited<ReturnType<typeof open>>) => {
+    type('Título', 'Hino de teste');
+    await utils.user.click(screen.getByRole('button', { name: 'Salvar música' }));
+    await waitFor(() => expect(saved()).toBeDefined());
+    return saved() as { p_lyrics: string; p_chords: string };
+  };
+
+  it('colar na cifra preenche a letra vazia, sem acordes', async () => {
+    await open();
+    paste(CHORDS_LABEL, SHEET);
+    expect(value(LYRICS_LABEL)).toBe('Palavra inventada');
+    expect(value(CHORDS_LABEL)).toBe(SHEET);
+  });
+
+  it('digitar na cifra preenche a letra vazia só ao sair do campo', async () => {
+    await open();
+    type(CHORDS_LABEL, SHEET);
+    expect(value(LYRICS_LABEL)).toBe('');
+    fireEvent.blur(screen.getByLabelText(CHORDS_LABEL));
+    expect(value(LYRICS_LABEL)).toBe('Palavra inventada');
+  });
+
+  it('nunca sobrescreve uma letra já preenchida', async () => {
+    await open();
+    type(LYRICS_LABEL, 'minha letra');
+    paste(CHORDS_LABEL, SHEET);
+    fireEvent.blur(screen.getByLabelText(CHORDS_LABEL));
+    expect(value(LYRICS_LABEL)).toBe('minha letra');
+    expect(screen.queryByRole('button', { name: /Usar a letra como base/ })).toBeNull();
+  });
+
+  it('"Usar a letra como base da cifra" só com a cifra vazia', async () => {
+    const { user } = await open();
+    const button = () => screen.queryByRole('button', { name: 'Usar a letra como base da cifra' });
+    expect(button()).toBeNull();
+    type(LYRICS_LABEL, 'verso inventado');
+    await user.click(button()!);
+    expect(value(CHORDS_LABEL)).toBe('verso inventado');
+    expect(value(LYRICS_LABEL)).toBe('verso inventado');
+    expect(button()).toBeNull();
+  });
+
+  it('salva só a letra', async () => {
+    const utils = await open();
+    type(LYRICS_LABEL, 'só a letra');
+    expect(await save(utils)).toMatchObject({ p_lyrics: 'só a letra', p_chords: '' });
+  });
+
+  it('salva só a cifra, se a pessoa apagar a letra preenchida', async () => {
+    const utils = await open();
+    paste(CHORDS_LABEL, SHEET);
+    type(LYRICS_LABEL, '');
+    const sent = await save(utils);
+    expect(sent.p_lyrics).toBe('');
+    expect(sent.p_chords).toContain('[G]');
+  });
+
+  it('salva as duas', async () => {
+    const utils = await open();
+    paste(CHORDS_LABEL, SHEET);
+    type(LYRICS_LABEL, 'letra corrigida à mão');
+    const sent = await save(utils);
+    expect(sent.p_lyrics).toBe('letra corrigida à mão');
+    expect(sent.p_chords).toContain('[G]');
   });
 });
 
@@ -347,7 +450,7 @@ describe('nova música: atalhos de busca', () => {
       expect(anchor.getAttribute('rel')).toBe('noopener noreferrer');
     }
     expect(screen.getByText(/Copie o link do vídeo e cole no campo de link/)).toBeTruthy();
-    expect(screen.getByText('Copie a cifra e cole no campo ao lado.')).toBeTruthy();
+    expect(screen.getByText('Copie a cifra e cole no campo “Cifra (acordes)”.')).toBeTruthy();
 
     // O que está sendo buscado na caixa vale mais que o formulário, no atalho do vídeo.
     type('outra busca');
@@ -379,7 +482,7 @@ describe('nova música: busca fora do ar', () => {
     await user.click(screen.getByRole('button', { name: 'Não achei, cadastrar manualmente' }));
     await user.click(screen.getByRole('button', { name: 'Salvar música' }));
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/repertorio\/b/));
-    expect(fake.calls.find((c) => c.name === 'create_song')!.ops[0]!.args[0]).toMatchObject({
+    expect(saved()).toMatchObject({
       p_title: 'Canção sem busca',
     });
   });
