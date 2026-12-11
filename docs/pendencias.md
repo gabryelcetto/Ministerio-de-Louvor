@@ -537,22 +537,25 @@ colar um link do YouTube, usar uma letra e cadastrar uma música sem a busca.
 O axe reprova `text-destructive` direto sobre o fundo (fora de cartão). Já era assim nas mensagens
 de campo dos formulários; os avisos da busca usam a cor normal do texto.
 
-### 96. Conferir a `song-lookup` publicada e testar no celular — dono
+### 96. Publicar a Fase P completa, nesta ordem — dono
 
-O PR da Fase P foi mesclado em 11/12/2026. Se a função ainda não foi publicada:
-`npx.cmd supabase functions deploy song-lookup --use-api`. Depois, no celular, testar uma música
-escolhida pela busca (o campo de link fica com o endereço do Deezer) e uma com link do YouTube, e
-tocar em "Ouvir" nas duas.
+1. `git switch main` e `git pull`; depois traga a branch do PR sem mesclar
+   (`gh pr checkout 38`), porque a migration nova está nela.
+2. `npx.cmd supabase db push --remote --dry-run` (deve listar só
+   `20261211090000_song_links.sql`) e então `npx.cmd supabase db push --remote`.
+3. `npx.cmd supabase functions deploy song-lookup --use-api`.
+4. Só então o merge.
+5. No celular: uma música com link do YouTube, uma com Spotify e uma só com Deezer.
 
 ### 97. Player: o que não toca inteiro — baixo
 
-- **Deezer e Spotify:** 30 s para quem não está logado no serviço. A música inteira toca no YouTube.
-- **Spotify logado:** provavelmente continua na prévia, porque o `Permissions-Policy` do app desliga
-  `encrypted-media`. Não foi testado com uma conta.
-- **Tela cheia no YouTube:** não funciona dentro do app (`fullscreen=()` no `Permissions-Policy`).
-  Liberar é afrouxar o cabeçalho; só se alguém sentir falta. "Abrir no YouTube" resolve.
-- **Vídeo com incorporação desativada pelo dono:** o player mostra o aviso do YouTube; o link
-  externo continua embaixo.
+- **Spotify e Deezer:** só tocam inteiros para quem está logado no serviço naquele navegador; sem
+  login, um trecho. No YouTube toca inteira. **Não foi testado com uma conta logada.** Navegadores
+  que bloqueiam cookies de terceiros (Safari/iPhone) podem tocar só o trecho mesmo logado.
+- **Tela cheia no YouTube:** não funciona dentro do app (`fullscreen=()`). "Abrir em YouTube"
+  resolve.
+- **Vídeo com incorporação desativada pelo dono:** o app não percebe; aparece o aviso do próprio
+  YouTube, com a orientação embaixo.
 - **Sem internet** o player não carrega (o botão "Ouvir" fica desligado).
 
 ### 98. Achar o vídeo do YouTube sozinho
@@ -563,6 +566,22 @@ na função. Hoje o app só abre a busca e a pessoa cola o link.
 ### 99. Fase Q: cadastro de várias músicas de uma vez
 
 Ficou fora das fases O e P.
+
+### 101. Fase Q: letra sincronizada com a música
+
+Destacar o verso que está tocando. Precisa de tempos por linha e de controlar o player por script,
+o que hoje o app não faz (os iframes são simples).
+
+### 102. Histórico não registra os links — baixo
+
+Antes, trocar o link aparecia no histórico da música. Os links de `song_links` não entram no
+histórico nem na restauração de versões.
+
+### 103. `media_url`: coluna antiga — baixo
+
+Continua no banco para apps antigos; um trigger copia para `song_links` o que ainda for gravado
+nela. Endereços antigos que não começam com http(s) não foram copiados. Remover a coluna só numa
+migration futura, depois que todos estiverem no app novo.
 
 ## Resolvidas recentemente
 
