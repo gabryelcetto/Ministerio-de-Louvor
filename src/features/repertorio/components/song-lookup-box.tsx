@@ -19,8 +19,10 @@ import {
   useLinkGuess,
   useLyricsLookup,
   useNameSearch,
+  youtubeSearchUrl,
   type SongSearchResult,
 } from '../song-lookup';
+import { SearchShortcut } from './search-shortcut';
 
 const SAVED_LIMIT = 3;
 
@@ -31,16 +33,23 @@ const SAVED_LIMIT = 3;
  */
 export function SongLookupBox({
   sheet,
-  onLink,
+  formQuery,
+  linkNote,
+  onSearchEdit,
   onChoose,
   onUseLyrics,
   onManual,
 }: {
   /** O que já está em "Cole a cifra ou a letra" (para confirmar antes de substituir). */
   sheet: string;
-  /** Link colado na caixa; `null` quando a caixa é esvaziada. */
-  onLink: (link: string | null) => void;
-  onChoose: (song: { title: string; artist: string }) => void;
+  /** "Título artista" do formulário, para o atalho do YouTube quando a caixa não diz o nome. */
+  formQuery: string;
+  /** Aviso sobre o link que a escolha guardou. */
+  linkNote: string;
+  /** A caixa mudou: o link colado nela (ou `null`) e se ficou vazia. */
+  onSearchEdit: (pasted: string | null, emptied: boolean) => void;
+  /** `deezerUrl` vem vazio quando há um link colado na caixa. */
+  onChoose: (song: { title: string; artist: string; deezerUrl: string }) => void;
   onUseLyrics: (lyrics: string) => void;
   /** "Cadastrar manualmente": o texto que deve ir para o título (pode ser vazio). */
   onManual: (title: string) => void;
@@ -82,15 +91,15 @@ export function SongLookupBox({
     setTyped(value);
     setSelected(null);
     setManual(false);
-    const pasted = pastedLink(value);
-    if (pasted) onLink(pasted.raw);
-    else if (!value.trim()) onLink(null);
+    onSearchEdit(pastedLink(value)?.raw ?? null, !value.trim());
   };
 
   const choose = (song: SongSearchResult) => {
     const title = cleanSongTitle(song.title);
     setSelected(song);
-    onChoose({ title, artist: song.artist });
+    // "?? ''": uma função ainda não republicada não devolve deezerUrl.
+    const deezerUrl = link ? '' : (song.deezerUrl ?? '');
+    onChoose({ title, artist: song.artist, deezerUrl });
   };
 
   const goManual = () => {
@@ -103,7 +112,7 @@ export function SongLookupBox({
   const describe = (): { text: string; error?: boolean } => {
     if (selected) {
       return {
-        text: `Preenchido: ${cleanSongTitle(selected.title)} — ${selected.artist}. Confira abaixo.`,
+        text: `Preenchido: ${cleanSongTitle(selected.title)} — ${selected.artist}. Confira abaixo. ${linkNote}`,
       };
     }
     if (!active) return { text: '' };
@@ -121,6 +130,8 @@ export function SongLookupBox({
     return { text: summary(savedSongs.length, suggestions.length) };
   };
   const status = describe();
+  const chosen = selected ? `${cleanSongTitle(selected.title)} ${selected.artist}` : '';
+  const videoQuery = chosen || (active ? query : '') || formQuery;
 
   return (
     <section aria-label="Buscar a música" className="flex flex-col gap-3">
@@ -216,6 +227,14 @@ export function SongLookupBox({
             Ver os resultados de novo
           </Button>
         </>
+      )}
+
+      {videoQuery && (
+        <SearchShortcut
+          href={youtubeSearchUrl(videoQuery)}
+          label="Procurar no YouTube"
+          help="Copie o link do vídeo e cole no campo de link (em “Mais detalhes”)."
+        />
       )}
 
       <Button type="button" variant="outline" className="self-start" onClick={goManual}>

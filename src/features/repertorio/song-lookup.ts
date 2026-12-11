@@ -50,6 +50,12 @@ export function songLength(seconds: number): string {
   return `${pad(Math.floor(seconds / 60))}:${pad(seconds % 60)}`;
 }
 
+// Atalhos que a pessoa abre em outra aba: o app não faz requisição nenhuma a esses endereços.
+export const youtubeSearchUrl = (query: string) =>
+  `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
+export const chordSearchUrl = (query: string) =>
+  `https://www.google.com/search?q=cifra+${encodeURIComponent(query)}`;
+
 /**
  * Recusa explicada pelo servidor (link de outro site, sem permissão) mostra a mensagem dele. O
  * resto (função não publicada, 5xx, tempo esgotado, sem rede) é "indisponível": o formulário
