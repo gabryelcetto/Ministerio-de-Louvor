@@ -1,5 +1,5 @@
 /** Versão da política de privacidade. Mudou o texto? Suba a versão: todos aceitam de novo. */
-export const PRIVACY_VERSION = '2026-12.4';
+export const PRIVACY_VERSION = '2026-12.5';
 
 /** Controlador dos dados (LGPD): a igreja, responsável pelo que o app guarda. */
 export const PRIVACY_CONTROLLER = 'Assembleia de Deus Voz Profética (ADVOP)';

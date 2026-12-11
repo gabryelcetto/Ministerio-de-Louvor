@@ -17,8 +17,11 @@ export function PrivacyPage() {
         </Block>
         <Block title="Que dados guardamos">
           Nome, apelido, e-mail de acesso, telefone, as funções que você faz (voz, instrumento…), as
-          escalas em que você está, as músicas e cifras que você edita, as gravações de áudio que
-          você envia e quais tutoriais do app você já viu.
+          escalas em que você está, a sua resposta de presença (e a observação, se escrever), os
+          dias em que você marcou que não pode (e o motivo, se escrever), as músicas e cifras que
+          você edita, as gravações de áudio que você envia e quais tutoriais do app você já viu. Se
+          você ligar os avisos no celular, guardamos também o código que permite entregá-los no seu
+          aparelho.
         </Block>
         <Block title="Fale com a gente">
           Guardamos o texto da mensagem que você enviar, quem enviou e a resposta. Se você deixar
@@ -34,13 +37,19 @@ export function PrivacyPage() {
           YouTube, o Spotify ou o Deezer. As capas dos álbuns são carregadas direto do Deezer, que
           por isso recebe o endereço de internet do seu aparelho.
         </Block>
+        <Block title="Ouvir a música">
+          Na página de uma música com link, o player só é carregado depois que você toca em “Ouvir”.
+          Aí o YouTube, o Spotify ou o Deezer recebem dados do seu aparelho, como o endereço de
+          internet, e podem usar cookies, conforme as regras de cada um.
+        </Block>
         <Block title="Para quê">
           Os dados servem só para organizar o ministério: montar as escalas, avisar você das
           mudanças, cuidar do repertório e dos ensaios. Nada é vendido nem usado para propaganda.
         </Block>
         <Block title="Quem vê">
           Os integrantes ativos veem nomes, funções, escalas e o repertório. O telefone só aparece
-          para quem a liderança autorizou. Os administradores veem o histórico de alterações.
+          para quem a liderança autorizou. Os dias em que você não pode, só você e quem monta as
+          escalas veem. Os administradores veem o histórico de alterações.
         </Block>
         <Block title="Por quanto tempo">
           Gravações de ensaio: 90 dias. Cópias de segurança (backup): 30 dias. O resto fica enquanto
