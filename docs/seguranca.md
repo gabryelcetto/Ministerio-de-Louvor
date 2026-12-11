@@ -319,6 +319,9 @@ no console e **não bloqueia nada**.
 - Recurso novo que venha de fora (vídeo incorporado, fonte, ferramenta de estatística) precisa
   entrar na política. O **Web Analytics** da Cloudflare, se ligado num domínio próprio, injeta um
   script que a política recusa.
+- `frame-src` libera só os três players da página da música (`youtube-nocookie.com`,
+  `open.spotify.com` e `widget.deezer.com`). O iframe só existe depois do toque em "Ouvir", leva
+  `sandbox` e o endereço é montado com o ID do link, nunca com a URL digitada.
 - O app instalado recebe os cabeçalhos novos quando a pessoa aceita a atualização.
 
 ## Avisos do Security Advisor que são esperados

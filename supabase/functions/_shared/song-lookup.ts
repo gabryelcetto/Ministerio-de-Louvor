@@ -38,6 +38,9 @@ export interface SongSearchResult {
   album: string;
   coverUrl: string;
   durationSec: number;
+  deezerId: number;
+  /** Montada aqui a partir do ID (nunca copiada da resposta do Deezer). */
+  deezerUrl: string;
 }
 export interface SearchResponse {
   results: SongSearchResult[];
@@ -284,7 +287,9 @@ export function parseDeezerSearch(body: unknown): SongSearchResult[] | null {
     if (!isObject(item)) continue;
     const title = text(item.title).slice(0, TITLE_MAX);
     const artist = isObject(item.artist) ? text(item.artist.name).slice(0, TITLE_MAX) : '';
+    const deezerId = item.id;
     if (!title || !artist) continue;
+    if (typeof deezerId !== 'number' || !Number.isSafeInteger(deezerId) || deezerId <= 0) continue;
     const album = isObject(item.album) ? item.album : {};
     results.push({
       title,
@@ -292,6 +297,8 @@ export function parseDeezerSearch(body: unknown): SongSearchResult[] | null {
       album: text(album.title).slice(0, TITLE_MAX),
       coverUrl: coverUrl(album.cover_small),
       durationSec: Math.max(0, Math.round(Number(item.duration) || 0)),
+      deezerId,
+      deezerUrl: `https://www.deezer.com/track/${deezerId}`,
     });
   }
   return results.slice(0, SEARCH_LIMIT);

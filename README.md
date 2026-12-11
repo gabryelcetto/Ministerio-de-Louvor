@@ -238,6 +238,12 @@ agora" e o cadastro manual continua funcionando.
 Para desligar só a busca de letra, mude `LYRICS_LOOKUP_ENABLED` para `false` em
 `supabase/functions/_shared/song-lookup.ts` e publique a função de novo (o app sai no merge).
 
+Escolher um resultado também guarda o link do Deezer, se não houver outro link. Os atalhos
+"Procurar no YouTube" e "Procurar a cifra na internet" só abrem uma pesquisa em outra aba.
+
+Na página da música, um link do YouTube, Spotify ou Deezer vira um player, carregado só depois do
+toque em "Ouvir". No Deezer e no Spotify o trecho é de 30 s. O app não baixa nem guarda áudio.
+
 ## Fale com a gente e Ajuda
 
 - **Mais → Fale com a gente:** problema, ideia ou dúvida (até 10 por pessoa por dia), com as

@@ -1602,3 +1602,41 @@ Também: `config.toml`, CI (`deno check`), `e2e/api-checks.mjs`, política de pr
 - **"Já está no repertório" também depois de escolher** uma sugestão (pelo título), para não
   duplicar quando o texto digitado tinha música e artista juntos.
 - **Além do pedido:** se título + artista de um link não acham nada, busca só o título.
+
+## Fase P: player na música e atalhos de busca (11/12/2026)
+
+PR "feat: player na música e atalhos de busca" (branch `feat/player-e-atalhos`). Sem migration,
+sem segredo e sem custo. **Publicar a função `song-lookup` antes do merge** (pendência 96).
+
+### Arquivos
+
+| Arquivo                                                              | Para que serve                                              |
+| -------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `src/lib/media-embed.ts`                                             | `parseMedia`: reconhece o link e monta o endereço do player |
+| `src/features/repertorio/components/media-player.tsx`                | botão "Ouvir", player e link externo                        |
+| `src/features/repertorio/components/search-shortcut.tsx`             | link de busca que abre em outra aba                         |
+| `song-page.tsx`                                                      | o player entra onde ficava o link, em "Sobre a música"      |
+| `new-song-page.tsx`, `song-lookup-box.tsx`                           | link do Deezer guardado, atalhos e "Limpar link"            |
+| `supabase/functions/_shared/song-lookup.ts`                          | a busca devolve `deezerId` e `deezerUrl`                    |
+| `public/_headers`                                                    | `frame-src` com os três players (CSP continua só avisando)  |
+| `media-embed.test.ts`, `media-player.test.tsx`, `song-lookup.test.*` | testes, só com texto inventado                              |
+
+### Decisões
+
+- **Player incorporado, nunca download:** o app não baixa nem guarda áudio de ninguém. Quem toca é o
+  próprio YouTube, Spotify ou Deezer, dentro das regras de cada um, sem custo de armazenamento.
+- **Carregar só no toque em "Ouvir":** abrir a música não chama nenhum terceiro (nem envia cookies a
+  eles) e não gasta os dados do celular de quem só quer ver a cifra.
+- **A URL da pessoa nunca vai para o `src`:** o player é montado só com o ID conferido por regex,
+  em três endereços fixos, com `sandbox`. Link que não é reconhecido continua um link comum.
+- **A cifra continua colada, com apenas um link de busca:** cifras são conteúdo de terceiros, e o app
+  não copia nem raspa sites. O link abre a pesquisa; quem escolhe e cola é a pessoa.
+- **O YouTube também só tem link de busca:** achar o vídeo sozinho pediria uma chave do Google
+  (pendência 98).
+- **Link colado ou escrito tem prioridade** sobre o do Deezer. O link do Deezer guardado
+  automaticamente é trocado se a pessoa escolher outra música e sai se ela buscar de novo ou for
+  para o cadastro manual.
+- **Além do pedido:** botão "Limpar link", o aviso "O link do Deezer foi guardado" e o link "Abrir
+  no …" embaixo do player (o `sandbox` não deixa o player abrir outra aba).
+- **Conferido no navegador (Edge, 360 px, CSP bloqueando, serviços reais):** nenhum pedido a
+  terceiros antes de "Ouvir", nenhuma violação da CSP, e os três players tocaram.

@@ -525,17 +525,51 @@ colar um link do YouTube, usar uma letra e cadastrar uma música sem a busca.
 - **Direitos autorais:** letras de terceiros podem ser protegidas. `LYRICS_LOOKUP_ENABLED` desliga a
   busca de letra.
 
-### 94. Para a Fase P: CSP, player e cadastro em lote
+### 94. Antes de a CSP passar a bloquear: capas da busca
 
-- Antes de a CSP passar a **bloquear**, incluir `https://cdn-images.dzcdn.net` em `img-src`
-  (`public/_headers`): são as capas da busca. Hoje (só aviso) elas aparecem, com aviso no console.
-- Player dentro do app (YouTube/Spotify) pede `frame-src` na CSP.
-- Cadastro de várias músicas de uma vez.
+- Incluir `https://cdn-images.dzcdn.net` em `img-src` (`public/_headers`): são as capas da busca.
+  Hoje (só aviso) elas aparecem, com aviso no console.
+- O `frame-src` dos players já entrou na Fase P.
+- Cadastro de várias músicas de uma vez: pendência 99.
 
 ### 95. Contraste do vermelho de erro sobre o fundo da página (tema claro) — baixo
 
 O axe reprova `text-destructive` direto sobre o fundo (fora de cartão). Já era assim nas mensagens
 de campo dos formulários; os avisos da busca usam a cor normal do texto.
+
+### 96. Publicar a `song-lookup` antes do merge da Fase P — dono
+
+`npx.cmd supabase functions deploy song-lookup --use-api` **antes** do merge. Depois, testar no
+celular uma música escolhida pela busca (o campo de link fica com o endereço do Deezer) e uma com
+link do YouTube. Com a função antiga no ar nada quebra: só o link do Deezer não é guardado.
+
+### 97. Player: o que não toca inteiro — baixo
+
+- **Deezer e Spotify:** 30 s para quem não está logado no serviço. A música inteira toca no YouTube.
+- **Spotify logado:** provavelmente continua na prévia, porque o `Permissions-Policy` do app desliga
+  `encrypted-media`. Não foi testado com uma conta.
+- **Tela cheia no YouTube:** não funciona dentro do app (`fullscreen=()` no `Permissions-Policy`).
+  Liberar é afrouxar o cabeçalho; só se alguém sentir falta. "Abrir no YouTube" resolve.
+- **Vídeo com incorporação desativada pelo dono:** o player mostra o aviso do YouTube; o link
+  externo continua embaixo.
+- **Sem internet** o player não carrega (o botão "Ouvir" fica desligado).
+
+### 98. Achar o vídeo do YouTube sozinho
+
+Exigiria uma chave da API do Google (YouTube Data API), que é uma conta do dono e um segredo a mais
+na função. Hoje o app só abre a busca e a pessoa cola o link.
+
+### 99. Fase Q: cadastro de várias músicas de uma vez
+
+Ficou fora das fases O e P.
+
+### 100. Privacidade: citar o player — decisão do dono
+
+O texto de privacidade fala da busca, mas não do player: ao tocar em "Ouvir", o YouTube, o Spotify
+ou o Deezer recebem o IP do aparelho e podem usar cookies. Não foi alterado porque mudar a versão faz
+todos aceitarem de novo. Frase sugerida: "Ao tocar em 'Ouvir' numa música, o player é carregado
+direto do YouTube, do Spotify ou do Deezer, que recebem dados do seu aparelho conforme as regras de
+cada um."
 
 ## Resolvidas recentemente
 

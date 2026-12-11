@@ -24,6 +24,8 @@ const suggestion = {
   album: 'Disco',
   coverUrl: '',
   durationSec: 247,
+  deezerId: 123,
+  deezerUrl: 'https://www.deezer.com/track/123',
 };
 
 type Body = { action: string; q?: string; url?: string };
@@ -116,7 +118,9 @@ describe('nova música: busca por nome', () => {
 
     expect(value('Título')).toBe('Luz da Manhã');
     expect(value('Artista / autor')).toBe('Banda Exemplo');
-    expect(value('Link de áudio ou vídeo')).toBe('');
+    // Sem link colado, fica o da música no Deezer (o player aparece na tela da música).
+    expect(value('Link de áudio ou vídeo')).toBe(suggestion.deezerUrl);
+    expect(screen.getByText(/O link do Deezer foi guardado\./)).toBeTruthy();
     expect(
       await screen.findByRole('heading', { name: 'Letra encontrada — confira antes de usar' }),
     ).toBeTruthy();
@@ -241,6 +245,125 @@ describe('nova música: link colado', () => {
     });
     type('https://exemplo.com/musica');
     expect(await screen.findByText('Esse link não é aceito.', {}, SLOW)).toBeTruthy();
+  });
+});
+
+describe('nova música: link guardado', () => {
+  const media = () => value('Link de áudio ou vídeo');
+  const pasted = 'https://youtu.be/abcdefghijk';
+
+  async function choose(utils: Awaited<ReturnType<typeof open>>, text = 'luz da') {
+    utils.type(text);
+    await chooseSuggestion(utils.user);
+  }
+
+  it('link colado tem prioridade sobre o do Deezer', async () => {
+    const utils = await open();
+    await choose(utils, pasted);
+    expect(value('Título')).toBe('Luz da Manhã');
+    expect(media()).toBe(pasted);
+    expect(screen.queryByText(/O link do Deezer foi guardado/)).toBeNull();
+  });
+
+  it('link escrito no campo também fica', async () => {
+    const utils = await open();
+    fireEvent.change(screen.getByLabelText('Link de áudio ou vídeo'), {
+      target: { value: 'https://meu.exemplo/audio' },
+    });
+    await choose(utils);
+    expect(media()).toBe('https://meu.exemplo/audio');
+  });
+
+  it('busca nova desfaz o link da sugestão; colar um link o substitui', async () => {
+    const utils = await open();
+    await choose(utils);
+    utils.type('outra');
+    expect(media()).toBe('');
+    await choose(utils);
+    expect(media()).toBe(suggestion.deezerUrl);
+    utils.type(pasted);
+    expect(media()).toBe(pasted);
+  });
+
+  it('"cadastrar manualmente" desfaz o link da sugestão', async () => {
+    const utils = await open();
+    await choose(utils);
+    await utils.user.click(
+      screen.getByRole('button', { name: 'Não achei, cadastrar manualmente' }),
+    );
+    expect(media()).toBe('');
+  });
+
+  it('"Limpar link" esvazia o campo', async () => {
+    const utils = await open();
+    await choose(utils);
+    await utils.user.click(screen.getByText('Mais detalhes'));
+    await utils.user.click(screen.getByRole('button', { name: 'Limpar link' }));
+    expect(media()).toBe('');
+    expect(screen.queryByRole('button', { name: 'Limpar link' })).toBeNull();
+  });
+
+  it('o link do Deezer vai junto ao salvar', async () => {
+    const utils = await open();
+    await choose(utils);
+    await utils.user.click(screen.getByRole('button', { name: 'Salvar música' }));
+    await waitFor(() =>
+      expect(fake.calls.find((c) => c.name === 'create_song')?.ops[0]!.args[0]).toMatchObject({
+        p_media_url: suggestion.deezerUrl,
+      }),
+    );
+  });
+
+  it('função ainda sem deezerUrl: preenche o resto e deixa o link vazio', async () => {
+    const old = { ...suggestion, deezerId: undefined, deezerUrl: undefined };
+    const utils = await open({ search: () => ({ results: [old] }) });
+    await choose(utils);
+    expect(value('Título')).toBe('Luz da Manhã');
+    expect(media()).toBe('');
+  });
+});
+
+describe('nova música: atalhos de busca', () => {
+  const link = (name: RegExp) => screen.queryByRole('link', { name }) as HTMLAnchorElement | null;
+  const YOUTUBE = /^Procurar no YouTube/;
+  const CHORDS = /^Procurar a cifra na internet/;
+
+  it('só aparecem quando há o que procurar, com o texto codificado e em outra aba', async () => {
+    const { type } = await open({ search: () => ({ results: [] }) });
+    expect(link(YOUTUBE)).toBeNull();
+    expect(link(CHORDS)).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'Pão & Vida #1?' } });
+    fireEvent.change(screen.getByLabelText('Artista / autor'), { target: { value: 'João' } });
+    const encoded = 'P%C3%A3o%20%26%20Vida%20%231%3F%20Jo%C3%A3o';
+    expect(link(YOUTUBE)!.getAttribute('href')).toBe(
+      `https://www.youtube.com/results?search_query=${encoded}`,
+    );
+    expect(link(CHORDS)!.getAttribute('href')).toBe(
+      `https://www.google.com/search?q=cifra+${encoded}`,
+    );
+    for (const anchor of [link(YOUTUBE)!, link(CHORDS)!]) {
+      expect(anchor.getAttribute('target')).toBe('_blank');
+      expect(anchor.getAttribute('rel')).toBe('noopener noreferrer');
+    }
+    expect(screen.getByText(/Copie o link do vídeo e cole no campo de link/)).toBeTruthy();
+    expect(screen.getByText('Copie a cifra e cole no campo ao lado.')).toBeTruthy();
+
+    // O que está sendo buscado na caixa vale mais que o formulário, no atalho do vídeo.
+    type('outra busca');
+    await waitFor(
+      () => expect(link(YOUTUBE)!.getAttribute('href')).toContain('=outra%20busca'),
+      SLOW,
+    );
+  });
+
+  it('depois de escolher, procuram a música escolhida', async () => {
+    const { user, type } = await open();
+    type('luz da');
+    await chooseSuggestion(user);
+    const query = 'Luz%20da%20Manh%C3%A3%20Banda%20Exemplo';
+    expect(link(YOUTUBE)!.getAttribute('href')).toContain(`=${query}`);
+    expect(link(CHORDS)!.getAttribute('href')).toContain(`=cifra+${query}`);
   });
 });
 

@@ -180,6 +180,8 @@ describe('entrada', () => {
 });
 
 const track = (over: Record<string, unknown> = {}) => ({
+  id: 123,
+  link: 'https://evil.test/track/123',
   title: 'Luz da Manhã',
   duration: 247,
   artist: { name: 'Banda Exemplo' },
@@ -196,8 +198,14 @@ describe('respostas dos serviços', () => {
         album: 'Disco',
         coverUrl: 'https://cdn-images.dzcdn.net/capa.jpg',
         durationSec: 247,
+        deezerId: 123,
+        // Montada pela função: o `link` da resposta é ignorado.
+        deezerUrl: 'https://www.deezer.com/track/123',
       },
     ]);
+    for (const id of [undefined, '123', 0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+      expect(parseDeezerSearch({ data: [track({ id })] })).toEqual([]);
+    }
     for (const cover_small of ['https://evil.test/x.jpg', 'http://a.dzcdn.net/x', 'x', undefined]) {
       expect(parseDeezerSearch({ data: [track({ album: { cover_small } })] })![0]!.coverUrl).toBe(
         '',

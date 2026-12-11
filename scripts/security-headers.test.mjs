@@ -30,12 +30,24 @@ describe('public/_headers depois do build', () => {
     expect(policy).toContain("style-src 'self';");
   });
 
+  it('só os três players podem ser embutidos', () => {
+    expect(policyOf(rendered)).toContain(
+      'frame-src https://www.youtube-nocookie.com https://open.spotify.com https://widget.deezer.com;',
+    );
+  });
+
   it('a CSP está em Report-Only', () => {
     expect(headersForAllPaths(rendered).has('content-security-policy')).toBe(false);
   });
 
   it('o modelo não traz endereço de projeto nenhum', () => {
-    const headers = [...headersForAllPaths(template).values()].join('\n');
+    // Os três players embutidos são endereços fixos de fora, iguais em qualquer projeto.
+    const headers = [...headersForAllPaths(template).values()]
+      .join('\n')
+      .replace(
+        /https:\/\/(www\.youtube-nocookie\.com|open\.spotify\.com|widget\.deezer\.com)/g,
+        '',
+      );
     expect(headers).not.toMatch(/supabase\.co|https?:\/\//);
   });
 

@@ -22,7 +22,9 @@ import {
 import { useSongCategories } from '../api';
 import { chordSheetWarnings } from '../editor-checks';
 import { isMediaUrl, newSongSchema, useCreateSong } from '../song-data';
+import { chordSearchUrl } from '../song-lookup';
 import { ChordSheet } from './chord-sheet';
+import { SearchShortcut } from './search-shortcut';
 import { KeyOptions, selectClass } from './song-data-fields';
 import { SongLookupBox } from './song-lookup-box';
 
@@ -81,8 +83,9 @@ function NewSongForm({ canSetKey }: { canSetKey: boolean }) {
   const [officialKey, setOfficialKey] = useState('');
   const [keyTouched, setKeyTouched] = useState(false);
 
-  // Link que veio da caixa de busca (para não apagar um que a pessoa tenha escrito no campo).
-  const [searchLink, setSearchLink] = useState('');
+  // Link que a busca pôs no campo ('' = nenhum), para nunca trocar um que a pessoa escreveu.
+  // `deezer`: veio da sugestão escolhida, e não de um link colado.
+  const [autoLink, setAutoLink] = useState({ url: '', deezer: false });
 
   const {
     register,
@@ -123,24 +126,35 @@ function NewSongForm({ canSetKey }: { canSetKey: boolean }) {
   const lyricsFromSheet = chordpro ? lyricsFromChordPro(chordpro) : '';
   const linkIgnored = Boolean(fields.mediaUrl?.trim()) && !isMediaUrl(fields.mediaUrl ?? '');
 
-  const fillFromLink = (link: string | null) => {
-    const current = getValues('mediaUrl');
-    if (current !== '' && current !== searchLink) return;
-    const next = link && isMediaUrl(link) ? link : '';
-    setValue('mediaUrl', next);
-    setSearchLink(next);
+  const putLink = (url: string, deezer = false) => {
+    setValue('mediaUrl', url);
+    setAutoLink({ url, deezer });
   };
-  const fillFromSearch = (song: { title: string; artist: string }) => {
+  const holdsDeezerLink = () => autoLink.deezer && getValues('mediaUrl') === autoLink.url;
+  const onSearchEdit = (pasted: string | null, emptied: boolean) => {
+    const current = getValues('mediaUrl');
+    if (current !== '' && current !== autoLink.url) return;
+    if (pasted !== null) putLink(isMediaUrl(pasted) ? pasted : '');
+    // Busca nova desfaz o link da sugestão anterior; esvaziar a caixa tira também o colado.
+    else if (emptied || autoLink.deezer) putLink('');
+  };
+  const fillFromSearch = (song: { title: string; artist: string; deezerUrl: string }) => {
     setValue('title', song.title, { shouldValidate: Boolean(errors.title) });
     setValue('artist', song.artist);
+    // O link colado tem prioridade: o do Deezer só entra em campo vazio ou no lugar de outro dele.
+    if (getValues('mediaUrl') === '' || holdsDeezerLink()) putLink(song.deezerUrl, true);
   };
+  const formQuery = [fields.title, fields.artist]
+    .map((value) => value?.trim())
+    .filter(Boolean)
+    .join(' ');
 
   // Algo digitado/colado? Voltar do navegador ou sair pelo menu pede confirmação. Só o link
   // colado na busca não conta: dá para abrir a música que já existe sem aviso.
   const typed =
     Object.entries(fields).some(
       ([name, v]) =>
-        typeof v === 'string' && v.trim() !== '' && !(name === 'mediaUrl' && v === searchLink),
+        typeof v === 'string' && v.trim() !== '' && !(name === 'mediaUrl' && v === autoLink.url),
     ) || Boolean(pasted.trim() || lyrics.trim() || officialKey);
   // Salvou: guarda o id e só navega depois (no efeito abaixo), quando o guarda já liberou.
   const [savedId, setSavedId] = useState<string | null>(null);
@@ -187,10 +201,18 @@ function NewSongForm({ canSetKey }: { canSetKey: boolean }) {
     <form noValidate onSubmit={onSubmit} className="mx-auto flex max-w-[45rem] flex-col gap-5">
       <SongLookupBox
         sheet={pasted}
-        onLink={fillFromLink}
+        formQuery={formQuery}
+        linkNote={
+          autoLink.deezer && autoLink.url && fields.mediaUrl === autoLink.url
+            ? 'O link do Deezer foi guardado.'
+            : ''
+        }
+        onSearchEdit={onSearchEdit}
         onChoose={fillFromSearch}
         onUseLyrics={setPasted}
         onManual={(title) => {
+          // "Não achei": o link da sugestão era de outra música.
+          if (holdsDeezerLink()) putLink('');
           if (title) setValue('title', title, { shouldValidate: Boolean(errors.title) });
           setFocus('title');
         }}
@@ -229,6 +251,13 @@ function NewSongForm({ canSetKey }: { canSetKey: boolean }) {
           Do jeito que vem do site ou do caderno: acordes em cima da letra, ou só a letra. Partes
           como [Refrão] e [Intro] G D são reconhecidas.
         </p>
+        {formQuery && (
+          <SearchShortcut
+            href={chordSearchUrl(formQuery)}
+            label="Procurar a cifra na internet"
+            help="Copie a cifra e cole no campo ao lado."
+          />
+        )}
         {converted.format !== 'empty' && (
           <p className="text-sm" aria-live="polite">
             O app entendeu: <strong>{FORMAT_LABEL[converted.format]}</strong>
@@ -301,6 +330,20 @@ function NewSongForm({ canSetKey }: { canSetKey: boolean }) {
               <p id={`${id}-mediaUrl-aviso`} className="text-caption text-muted-foreground">
                 Esse link não começa com https:// e não vai ser salvo.
               </p>
+            )}
+            {fields.mediaUrl && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="self-start"
+                onClick={() => {
+                  putLink('');
+                  setFocus('mediaUrl');
+                }}
+              >
+                Limpar link
+              </Button>
             )}
           </div>
           {textField('notes', 'Observações')}

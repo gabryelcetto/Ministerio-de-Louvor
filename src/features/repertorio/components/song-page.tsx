@@ -3,7 +3,6 @@ import {
   ArchiveRestore,
   ChevronLeft,
   ChevronRight,
-  ExternalLink,
   History,
   KeyRound,
   Mic,
@@ -50,7 +49,6 @@ import {
   currentKey,
   formatSemitones,
   keyOptions,
-  mediaHost,
   normalizeSemitones,
   safeMediaUrl,
   semitonesTo,
@@ -59,6 +57,7 @@ import {
 } from '../song-key';
 import { ChordSheet } from './chord-sheet';
 import { DeleteSongDialog } from './delete-song-dialog';
+import { MediaPlayer } from './media-player';
 import { ArchiveSongDialog, SongDataEditor } from './song-data-editor';
 import { ChordsEditor, LyricsEditor, OfficialKeyEditor } from './song-editors';
 import { LABELS } from '@/lib/messages';
@@ -456,18 +455,7 @@ function SongView({ song }: { song: SongDetail }) {
               </p>
             )}
             {song.notes && <p className="whitespace-pre-line">{song.notes}</p>}
-            {media && (
-              <a
-                href={media}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center gap-1.5 self-start rounded-lg font-semibold text-brand-text underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <ExternalLink aria-hidden="true" className="size-4" />
-                Ouvir / assistir ({mediaHost(media)})
-                <span className="sr-only">(abre em nova aba)</span>
-              </a>
-            )}
+            {media && <MediaPlayer url={media} title={song.title} />}
           </section>
         )}
 
