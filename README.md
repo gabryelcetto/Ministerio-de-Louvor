@@ -221,6 +221,23 @@ só para selos e para filtrar a montagem de escala — **não** dão permissão.
 - Quem decide é o banco (`has_permission`, RLS e triggers); esconder botão é só conforto.
 - O valor `leader` continua no enum do banco, mas ninguém usa (uma CHECK impede).
 
+## Busca de músicas e letra (Edge Function `song-lookup`)
+
+Em **Nova música**, a primeira caixa aceita o nome da música ou um link (YouTube, YouTube Music,
+Spotify ou Deezer). Mostra o que já está no repertório e até 8 sugestões do Deezer; escolher uma
+preenche título e artista e procura a letra no LRCLIB. A letra só entra no formulário se a pessoa
+confirmar. Serviços gratuitos e sem chave, sem segredo para configurar.
+
+```bash
+npx supabase functions deploy song-lookup --use-api
+```
+
+Publique **antes** de colocar o app novo no ar. Sem a função, a tela avisa "Busca indisponível
+agora" e o cadastro manual continua funcionando.
+
+Para desligar só a busca de letra, mude `LYRICS_LOOKUP_ENABLED` para `false` em
+`supabase/functions/_shared/song-lookup.ts` e publique a função de novo (o app sai no merge).
+
 ## Fale com a gente e Ajuda
 
 - **Mais → Fale com a gente:** problema, ideia ou dúvida (até 10 por pessoa por dia), com as
@@ -492,6 +509,9 @@ tutoriais a pessoa já viu), para quê, quem vê, por quanto tempo e como corrig
 pessoa aceita a versão vigente no primeiro acesso. O texto está em `src/app/privacy-page.tsx` e a
 versão em `src/lib/privacy.ts` (`PRIVACY_VERSION`): ao mudar o texto, suba a versão para todos
 aceitarem de novo.
+
+Na busca de "Nova música", o nome digitado vai para o Deezer e o LRCLIB, e um link colado para o
+YouTube, o Spotify ou o Deezer, sem identificar a pessoa; as capas são carregadas direto do Deezer.
 
 Os dados ficam em servidores do Supabase (hoje nos Estados Unidos) e da Cloudflare. Na migração
 de janeiro, o projeto novo pode ser criado na região de São Paulo.
