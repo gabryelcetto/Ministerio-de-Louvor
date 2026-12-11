@@ -45,7 +45,9 @@ export interface SongSearchResult {
 export interface SearchResponse {
   results: SongSearchResult[];
 }
-export type LinkResponse = { titleGuess: string; artistGuess: string } | { unreadable: true };
+export type LinkResponse = { platform: LinkProvider } & (
+  { titleGuess: string; artistGuess: string } | { unreadable: true }
+);
 export type LyricsResponse = { found: true; lyrics: string } | { found: false };
 
 export type LinkProvider = 'youtube' | 'spotify' | 'deezer';
@@ -393,7 +395,8 @@ async function search(q: string, deps: LookupDeps): Promise<SearchResponse> {
 }
 
 async function readLink(link: SupportedLink, deps: LookupDeps): Promise<LinkResponse> {
-  const unreadable: LinkResponse = { unreadable: true };
+  const platform = link.provider;
+  const unreadable: LinkResponse = { platform, unreadable: true };
   if (!link.id) return unreadable;
   const service = link.provider === 'deezer' ? 'deezer' : 'oembed';
   const { status, body } = await fetchJson(deps, service, linkLookupUrl(link.provider, link.id));
@@ -418,6 +421,7 @@ async function readLink(link: SupportedLink, deps: LookupDeps): Promise<LinkResp
   }
   if (!guess.titleGuess) return unreadable;
   return {
+    platform,
     titleGuess: guess.titleGuess.slice(0, TITLE_MAX),
     artistGuess: guess.artistGuess.slice(0, TITLE_MAX),
   };

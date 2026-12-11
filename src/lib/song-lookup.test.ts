@@ -332,15 +332,17 @@ describe('consultas', () => {
       reply({ title: 'Banda - Luz (Clipe Oficial)', author_name: 'Banda' }),
     );
     expect(await runLookup(link('https://youtu.be/abcdefghijk'), youtube)).toEqual({
+      platform: 'youtube',
       titleGuess: 'Luz',
       artistGuess: 'Banda',
     });
     const spotify = fakeFetch(reply({ title: 'Luz - Ao Vivo' }));
     expect(
       await runLookup(link(`https://open.spotify.com/track/${'a'.repeat(22)}`), spotify),
-    ).toEqual({ titleGuess: 'Luz', artistGuess: '' });
+    ).toEqual({ platform: 'spotify', titleGuess: 'Luz', artistGuess: '' });
     const deezer = fakeFetch(reply(track({ title: 'Luz (Ao Vivo)' })));
     expect(await runLookup(link('https://deezer.com/track/1'), deezer)).toEqual({
+      platform: 'deezer',
       titleGuess: 'Luz',
       artistGuess: 'Banda Exemplo',
     });
@@ -351,7 +353,7 @@ describe('consultas', () => {
   it('link: o que não dá para ler', async () => {
     const youtube = link('https://youtu.be/abcdefghijk');
     const deezer = link('https://deezer.com/track/1');
-    const unreadable = { unreadable: true };
+    const unreadable = { platform: 'youtube', unreadable: true };
     const none = fakeFetch();
     expect(await runLookup(link('https://www.youtube.com/@canal'), none)).toEqual(unreadable);
     expect(none.calls).toHaveLength(0);
@@ -359,7 +361,10 @@ describe('consultas', () => {
       expect(await runLookup(youtube, fakeFetch(reply({}, status)))).toEqual(unreadable);
     }
     expect(await runLookup(youtube, fakeFetch(reply({})))).toEqual(unreadable);
-    expect(await runLookup(deezer, fakeFetch(reply({ error: { code: 800 } })))).toEqual(unreadable);
+    expect(await runLookup(deezer, fakeFetch(reply({ error: { code: 800 } })))).toEqual({
+      platform: 'deezer',
+      unreadable: true,
+    });
     for (const bad of [reply({}, 429), reply({}, 500), reply([1])]) {
       await expect(runLookup(youtube, fakeFetch(bad))).rejects.toThrow(UpstreamError);
     }
