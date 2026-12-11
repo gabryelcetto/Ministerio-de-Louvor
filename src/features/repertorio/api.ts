@@ -59,10 +59,11 @@ export async function fetchSong(songId: string): Promise<SongDetail | null> {
   };
 }
 
-export function useSongSearch(query: string, category: string | null) {
+export function useSongSearch(query: string, category: string | null, enabled = true) {
   return useQuery({
     queryKey: ['songs', 'search', query.trim(), category],
     queryFn: () => searchSongs(query, category),
+    enabled,
     // Mantém a lista anterior enquanto a nova busca chega (sem "piscar" ao digitar).
     placeholderData: keepPreviousData,
   });

@@ -24,6 +24,7 @@ import { chordSheetWarnings } from '../editor-checks';
 import { isMediaUrl, newSongSchema, useCreateSong } from '../song-data';
 import { ChordSheet } from './chord-sheet';
 import { KeyOptions, selectClass } from './song-data-fields';
+import { SongLookupBox } from './song-lookup-box';
 
 /** O que o app entendeu do texto colado, em linguagem simples. */
 const FORMAT_LABEL = {
@@ -43,9 +44,10 @@ type FormValues = {
 };
 
 /**
- * Nova música (songs.manage), numa tela só e com a cifra primeiro:
- * Título → "Cole a cifra ou a letra" (conversão automática e prévia) → Tom (sugerido pelo
- * primeiro acorde) → "Mais detalhes" (recolhido). Só o título é obrigatório.
+ * Nova música (songs.manage), numa tela só:
+ * busca por nome ou link (opcional: preenche título, artista e letra) → Título → "Cole a cifra ou
+ * a letra" (conversão automática e prévia) → Tom (sugerido pelo primeiro acorde) → "Mais
+ * detalhes" (recolhido). Só o título é obrigatório.
  */
 export function NewSongPage() {
   const permissions = useMyPermissions();
@@ -79,10 +81,15 @@ function NewSongForm({ canSetKey }: { canSetKey: boolean }) {
   const [officialKey, setOfficialKey] = useState('');
   const [keyTouched, setKeyTouched] = useState(false);
 
+  // Link que veio da caixa de busca (para não apagar um que a pessoa tenha escrito no campo).
+  const [searchLink, setSearchLink] = useState('');
+
   const {
     register,
     handleSubmit,
     setValue,
+    getValues,
+    setFocus,
     control,
     formState: { errors },
   } = useForm<FormValues>({
@@ -116,10 +123,25 @@ function NewSongForm({ canSetKey }: { canSetKey: boolean }) {
   const lyricsFromSheet = chordpro ? lyricsFromChordPro(chordpro) : '';
   const linkIgnored = Boolean(fields.mediaUrl?.trim()) && !isMediaUrl(fields.mediaUrl ?? '');
 
-  // Algo digitado/colado? Voltar do navegador ou sair pelo menu pede confirmação.
+  const fillFromLink = (link: string | null) => {
+    const current = getValues('mediaUrl');
+    if (current !== '' && current !== searchLink) return;
+    const next = link && isMediaUrl(link) ? link : '';
+    setValue('mediaUrl', next);
+    setSearchLink(next);
+  };
+  const fillFromSearch = (song: { title: string; artist: string }) => {
+    setValue('title', song.title, { shouldValidate: Boolean(errors.title) });
+    setValue('artist', song.artist);
+  };
+
+  // Algo digitado/colado? Voltar do navegador ou sair pelo menu pede confirmação. Só o link
+  // colado na busca não conta: dá para abrir a música que já existe sem aviso.
   const typed =
-    Object.values(fields).some((v) => typeof v === 'string' && v.trim() !== '') ||
-    Boolean(pasted.trim() || lyrics.trim() || officialKey);
+    Object.entries(fields).some(
+      ([name, v]) =>
+        typeof v === 'string' && v.trim() !== '' && !(name === 'mediaUrl' && v === searchLink),
+    ) || Boolean(pasted.trim() || lyrics.trim() || officialKey);
   // Salvou: guarda o id e só navega depois (no efeito abaixo), quando o guarda já liberou.
   const [savedId, setSavedId] = useState<string | null>(null);
   const guard = useUnsavedGuard(typed && !savedId);
@@ -163,6 +185,17 @@ function NewSongForm({ canSetKey }: { canSetKey: boolean }) {
 
   return (
     <form noValidate onSubmit={onSubmit} className="mx-auto flex max-w-[45rem] flex-col gap-5">
+      <SongLookupBox
+        sheet={pasted}
+        onLink={fillFromLink}
+        onChoose={fillFromSearch}
+        onUseLyrics={setPasted}
+        onManual={(title) => {
+          if (title) setValue('title', title, { shouldValidate: Boolean(errors.title) });
+          setFocus('title');
+        }}
+      />
+
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={`${id}-title`}>Título</Label>
         <Input
