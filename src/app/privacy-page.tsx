@@ -27,6 +27,13 @@ export function PrivacyPage() {
           guardadas até o ministério apagar; para pedir a exclusão, fale com o administrador. O
           botão do WhatsApp, quando aparece, abre uma conversa fora do app.
         </Block>
+        <Block title="Busca de músicas">
+          Na tela “Nova música”, o nome ou o link que você digita na busca passa pelo nosso servidor
+          e vai para serviços de fora, sem o seu nome nem o seu e-mail: o Deezer (para sugerir
+          músicas), o LRCLIB (título e artista, para procurar a letra) e, se você colar um link, o
+          YouTube, o Spotify ou o Deezer. As capas dos álbuns são carregadas direto do Deezer, que
+          por isso recebe o endereço de internet do seu aparelho.
+        </Block>
         <Block title="Para quê">
           Os dados servem só para organizar o ministério: montar as escalas, avisar você das
           mudanças, cuidar do repertório e dos ensaios. Nada é vendido nem usado para propaganda.

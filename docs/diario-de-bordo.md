@@ -1566,3 +1566,39 @@ sem `db push`; o dono publica pelos passos da pendência 91.
 Não testado com a nuvem: a doc oficial não descreve cabeçalho inválido nem vários IPs, e a chave
 `sb_secret_` como `apikey` no `createClient` só foi exercida nos testes com cliente de mentira.
 Conferir nos logs depois de publicar (pendência 91).
+
+## Fase O: busca de músicas por nome e letra sugerida (11/12/2026)
+
+PR "feat: busca de músicas por nome e letra sugerida" (branch `feat/busca-de-musicas`). Sem
+migration, sem segredo e sem custo. **Publicar a função antes do merge** (pendência 92).
+
+### Arquivos
+
+| Arquivo                                                  | Para que serve                                              |
+| -------------------------------------------------------- | ----------------------------------------------------------- |
+| `supabase/functions/song-lookup`                         | JWT, `songs.manage` no banco e chamada dos serviços         |
+| `supabase/functions/_shared/song-lookup.ts`              | validação, hosts, limpeza de títulos e respostas (sem Deno) |
+| `src/features/repertorio/song-lookup.ts`                 | consultas (TanStack Query), link colado e mensagens         |
+| `src/features/repertorio/components/song-lookup-box.tsx` | caixa de busca, resultados e painel da letra                |
+| `new-song-page.tsx`                                      | usa a caixa; o formulário continua igual                    |
+| `src/lib/song-lookup.test.ts`, `song-lookup.test.tsx`    | testes da lógica e da tela (só texto inventado)             |
+
+Também: `config.toml`, CI (`deno check`), `e2e/api-checks.mjs`, política de privacidade (versão
+`2026-12.4`, todos aceitam de novo) e `offline-cache.ts` (a busca não é salva no aparelho).
+
+### Decisões
+
+- **Busca por nome é o caminho principal;** o link é um atalho para descobrir o nome.
+- **Deezer (nomes e capas) e LRCLIB (letras):** gratuitos e sem chave. oEmbed do YouTube e do
+  Spotify para ler o título de um link.
+- **Por que uma Edge Function:** o Deezer bloqueia o navegador (CORS), e assim os endereços ficam
+  fixos no servidor (a URL colada nunca é buscada, sem seguir redirecionamento).
+- **Letra só com confirmação,** e nada é salvo antes de "Salvar música". Só a letra simples, nunca
+  a sincronizada.
+- **Isto não é raspar o Cifra Club** nem outro site: são APIs públicas. A letra de terceiros pode
+  ter direitos autorais; a constante `LYRICS_LOOKUP_ENABLED` desliga a busca de letra.
+- **Link colado fica em "Link de áudio ou vídeo"** enquanto a caixa não for esvaziada, mesmo que a
+  pessoa corrija o nome na caixa. Um link escrito à mão no campo nunca é trocado.
+- **"Já está no repertório" também depois de escolher** uma sugestão (pelo título), para não
+  duplicar quando o texto digitado tinha música e artista juntos.
+- **Além do pedido:** se título + artista de um link não acham nada, busca só o título.

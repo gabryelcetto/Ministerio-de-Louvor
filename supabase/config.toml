@@ -74,6 +74,12 @@ verify_jwt = true
 enabled = true
 verify_jwt = false
 
+# Busca de músicas por nome ou link e letra sugerida (Nova música). Exige JWT válido; a função
+# confere songs.manage no banco, como o próprio usuário.
+[functions.song-lookup]
+enabled = true
+verify_jwt = true
+
 # Segredos das Edge Functions no ambiente LOCAL (na nuvem: supabase secrets set CRON_SECRET=...).
 [edge_runtime.secrets]
 CRON_SECRET = "env(CRON_SECRET)"

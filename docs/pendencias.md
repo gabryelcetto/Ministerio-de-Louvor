@@ -498,6 +498,45 @@ tentativas e IP real_ de [`docs/seguranca.md`](seguranca.md#limite-de-tentativas
 (chave secreta → `supabase secrets set AUTH_SECRET_KEY` → ligar _IP address forwarding_ → deploy de
 `login` e `change-password` → conferir os logs). Sem isso nada muda: a função segue no fallback.
 
+### 92. Publicar a busca de músicas (`song-lookup`) antes do merge — dono
+
+`npx.cmd supabase functions deploy song-lookup --use-api` **antes** do merge, porque o site publica
+sozinho. Sem migration, sem `db push` e sem segredo. Depois, testar no celular: buscar por nome,
+colar um link do YouTube, usar uma letra e cadastrar uma música sem a busca.
+
+- **Sem teste com a função publicada:** a lógica foi exercida contra os serviços reais a partir do
+  computador de desenvolvimento, não a partir dos servidores do Supabase. Se algum serviço recusar
+  esses IPs, a tela mostra "Busca indisponível agora"; o motivo aparece nos logs da função.
+- **Portão da função** (401, 400, 403): checado só no workflow E2E do CI (`e2e/api-checks.mjs`).
+
+### 93. Busca de músicas: limites conhecidos — baixo
+
+- **Deezer:** cerca de 50 chamadas a cada 5 s por IP, e os IPs das Edge Functions são
+  compartilhados com outros projetos. Estouro vira "Busca indisponível agora".
+- **Sem limite por pessoa na função:** quem tem `songs.manage` pode chamá-la à vontade (conta na
+  cota gratuita de chamadas do Supabase).
+- **Letras gospel:** o LRCLIB é colaborativo. No teste de 11/12/2026, 9 de 10 tinham letra; o texto
+  pode ter erros, por isso a conferência antes de usar. Não há segunda busca só pelo título.
+- **Links:** o Spotify não informa o artista. Links curtos (`link.deezer.com`, `spotify.link`) não
+  são aceitos. Título de vídeo fora do padrão pode ser adivinhado errado (dá para corrigir na
+  caixa).
+- **Duplicada:** a busca do repertório compara o texto inteiro com o título ou com o artista.
+  Digitar "música artista" só mostra a já salva depois de escolher uma sugestão.
+- **Direitos autorais:** letras de terceiros podem ser protegidas. `LYRICS_LOOKUP_ENABLED` desliga a
+  busca de letra.
+
+### 94. Para a Fase P: CSP, player e cadastro em lote
+
+- Antes de a CSP passar a **bloquear**, incluir `https://cdn-images.dzcdn.net` em `img-src`
+  (`public/_headers`): são as capas da busca. Hoje (só aviso) elas aparecem, com aviso no console.
+- Player dentro do app (YouTube/Spotify) pede `frame-src` na CSP.
+- Cadastro de várias músicas de uma vez.
+
+### 95. Contraste do vermelho de erro sobre o fundo da página (tema claro) — baixo
+
+O axe reprova `text-destructive` direto sobre o fundo (fora de cartão). Já era assim nas mensagens
+de campo dos formulários; os avisos da busca usam a cor normal do texto.
+
 ## Resolvidas recentemente
 
 - **63 (tutorial na lista de dados da privacidade):** incluído no texto, na versão `2026-12.3`

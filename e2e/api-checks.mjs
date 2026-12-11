@@ -265,6 +265,42 @@ async function callInvite(client, body) {
   check(r.status === 403, 'líder sem members.manage: invite-member recusa', `${r.status}`);
 }
 const admin = await login('admin@demo.local');
+
+// ---------------------------------------------------------------- Edge Function song-lookup
+// Só o portão (login, permissão e validação): nada aqui consulta serviços de fora.
+{
+  const call = async (client, body) => {
+    const { data: s } = client ? await client.auth.getSession() : { data: { session: null } };
+    const res = await fetch(`${API_URL}/functions/v1/song-lookup`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: ANON_KEY,
+        ...(s.session ? { Authorization: `Bearer ${s.session.access_token}` } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+    return res.status;
+  };
+  const outside = { action: 'link', url: 'https://youtube.com.exemplo.test/x' };
+
+  const anonymous = await call(null, outside);
+  check(anonymous === 401, 'sem login: song-lookup responde 401', `${anonymous}`);
+  const refused = await call(member, outside);
+  check(refused === 400, 'integrante: song-lookup recusa link de outro site', `${refused}`);
+
+  const userId = (await member.auth.getUser()).data.user.id;
+  const deny = { user_id: userId, permission_key: 'songs.manage', effect: 'deny' };
+  const { error } = await admin.from('user_permissions').insert(deny);
+  const denied = await call(member, outside);
+  check(
+    !error && denied === 403,
+    'sem songs.manage: song-lookup responde 403',
+    error?.message ?? `${denied}`,
+  );
+  await admin.from('user_permissions').delete().match(deny);
+}
+
 {
   const { data, error } = await admin.rpc('get_recent_activity', { p_limit: 20 });
   check(
