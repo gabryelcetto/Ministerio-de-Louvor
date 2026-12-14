@@ -609,17 +609,6 @@ alterna a velocidade ao lado do "Rolar" (custa largura da barra do áudio em 360
 "Salvar e adicionar outra" cobre o cadastro **em sequência** (uma por vez, mantendo a categoria).
 Importar uma lista de títulos de uma vez continua fora.
 
-### 108. Fase Q2 (modo Acompanhar) aguarda o merge da Fase S
-
-O `CLAUDE.md` (fluxo de 19/11/2026) manda **não empilhar** branches: cada fase sai da `main`
-atualizada. A Q1 (PR 39) foi mesclada e a Fase S está em PR; a Q2 sai da `main` **depois do merge da
-S** (as duas mexem na seção "Onde ouvir").
-
-- **Fase Q2 — modo Acompanhar** (`feat/modo-acompanhar`): migration `song_timings`, relógio
-  `MediaClock` (YouTube IFrame API e áudio de referência), `locate`/reconciliação por `fp` em
-  `src/lib/`, tela cheia com a linha atual iluminada, "Marcar tempos", CSP
-  `script-src https://www.youtube.com`. Letra sincronizada (LRCLIB) fica na Q3.
-
 ### 109. Fase S: o dono precisa criar a chave do YouTube — dono / baixo
 
 Sem a chave, o app funciona: o bloco "Sugestões" avisa que não está ativado e os botões "Procurar no
@@ -645,6 +634,34 @@ A pontuação por duração (±8%) usa a duração que o Deezer informa ao escol
 música (e só enquanto título e artista continuam os escolhidos). Música digitada à mão e a página da
 música (que não guarda a duração) buscam sem ela: a pontuação cai para título, artista, canal e as
 palavras penalizadas. Guardar a duração na música exigiria uma coluna nova (fora desta fase).
+
+### 112. Fase Q2: só o CI confere o banco; tipos feitos à mão — baixo
+
+Sem Docker, o pgTAP (`song-timings.test.sql`, `privileges.test.sql`) e o E2E com dados reais só
+rodam no CI do PR: confira o resultado lá. `database.types.ts` ganhou a tabela `song_timings` **à
+mão**: compare com o artefato `e2e-output` (`database.types.generated.ts`) e, se houver diferença,
+troque pelo gerado. O E2E (`api-checks.mjs`) ainda não tem um caso de visitante/sem permissão
+barrado em `song_timings` (o pgTAP já cobre).
+
+### 113. Fase Q2: falta testar em celular de verdade — dono / médio
+
+Os testes simulam o relógio. Falta conferir, num Android e num iPhone: o vídeo do YouTube dentro da
+tela cheia (tamanho, toque, rotação), o Wake Lock, a rolagem manual com o dedo, o toque numa linha, o
+Espaço no computador e o erro 101/150 com um vídeo que bloqueia embutir. Também: o player da aba
+**Ouvir** (`SongPlayer`, iframe) continua montado atrás da tela cheia e o modo **não** consegue
+pausá-lo; se alguém deixar um vídeo tocando lá, o som se soma. Se acontecer, o caminho é desmontar o
+`SongPlayer` enquanto `?acompanhar=1` estiver na URL.
+
+### 114. Fase Q2: o modo usa uma só fonte de texto — baixo
+
+Com cifra cadastrada, o modo mostra a letra **da cifra** (nas duas visões); a "Letra" da outra aba
+só entra se não houver cifra. Se as duas forem diferentes, a diferença não aparece aqui. Os tempos
+são por fonte (cada vídeo/áudio tem os seus).
+
+### 115. Fase Q3 (futura): letra sincronizada da LRCLIB e outras fontes — baixo
+
+Ficou **de fora** de propósito: letra sincronizada (LRCLIB; `origin = 'lrclib'` já é aceito pela
+tabela), Spotify e Deezer (não informam o tempo). Os tempos ainda não vêm de nenhuma fonte externa.
 
 ## Resolvidas recentemente
 

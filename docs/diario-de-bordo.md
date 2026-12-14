@@ -1849,3 +1849,88 @@ Criados: `supabase/functions/_shared/youtube-links.ts`, `supabase/migrations/202
 passam no Prettier. **Não rodaram aqui:** pgTAP (`lookup-cache.test.sql`, `privileges.test.sql`), o
 E2E com dados reais, o `deno check` da função e qualquer chamada à API real do YouTube (sem Docker,
 sem Deno e sem chave) — ver pendências 109 a 111.
+
+## Fase Q2 — Modo Acompanhar (15/12/2026)
+
+Branch `feat/modo-acompanhar`, a partir da `main` com a Q1 (PR 39) e a Fase S (PR 40) já mescladas.
+
+### O que foi feito
+
+- **Migration `20261215090000_song_timings.sql`:** `song_timings(song_id, source_kind 'link'|'audio',
+  source_id, marks jsonb, offset_ms ±30000, chords_fp, origin 'manual'|'lrclib', created_by default
+  auth.uid(), updated_at)`, única por música + fonte. `marks` é uma lista de no máximo 400
+  `{line, t, fp}` validada por CHECK (`song_timings_marks_valid`): `fp` é uma impressão digital de
+  8 hex da linha — **nunca o texto**. RLS: leitura por integrante ativo; escrita com `songs.manage`
+  (a mesma que edita os links). GRANT de coluna: o cliente só atualiza `marks`, `offset_ms`,
+  `chords_fp` e `origin`; `created_by`/`updated_at` vêm do banco. O gatilho de INSERT confere que o
+  link é `song_links` **daquela música** e que o áudio é `media_files` de referência dela; apagar o
+  link ou o áudio apaga os tempos (gatilhos). pgTAP com visitante, integrante, sem `songs.manage`,
+  inativo e admin (51 asserções) e coluna a coluna no `privileges.test.sql`.
+- **`src/lib/follow-timing.ts` (puro, 54 testes):** impressão digital (FNV-1a da linha sem acento
+  nem pontuação), `locate` (busca binária), `lineProgress`, `reconcileMarks`, `captureTime`
+  (toque − 0,3 s, nunca antes da linha anterior), `shiftTime`, `clampOffsetMs`, `parseMarks` (nunca
+  lança). **Reconciliação:** alinhamento por programação dinâmica (como um diff): liga marcas e linhas
+  de mesma impressão digital, sempre para frente; num refrão repetido vence o alinhamento que liga
+  mais marcas e move menos. Marca sem linha igual vira **órfã**: aparece sinalizada e **nunca é
+  apagada sozinha** (só por "Remover estas marcas").
+- **`MediaClock`** (`follow/clock.ts`): `play, pause, seek, currentTime, duration, setRate?, onState,
+  destroy`. Adaptadores: **YouTube** (`youtube-clock.ts`, IFrame API: o script
+  `https://www.youtube.com/iframe_api` só é injetado quando o modo abre; player em
+  `youtube-nocookie.com`; erros 101/150 → "o dono não permite", 100 → apagado/privado, 2/5 →
+  indisponível; falha de rede → mensagem própria) e **áudio de referência** (`createAudioClock` sobre o
+  `<audio>` do `useAudioEngine`, mantendo tom e velocidade). Spotify/Deezer não entram (não
+  informam o tempo).
+- **Tela cheia** (`follow-mode.tsx`, `follow-body.tsx`, `follow-sheet-view.tsx`,
+  `use-follow-tracking.ts`): portal em `document.body` com `role="dialog" aria-modal`, a página de
+  trás fica `inert`, Esc fecha, foco volta ao botão de origem; vídeo **sempre visível** (≥ 200×200).
+  Um laço `requestAnimationFrame` lê o relógio, usa `locate` e só faz `setState` quando a linha
+  muda; o avanço dentro da linha vai para a variável CSS `--follow-p` direto no elemento (sem
+  re-render por quadro) e o destaque varre a linha com `--color-brand-soft`. A linha ativa fica em
+  ~35% da altura (rolagem suave); roda/dedo/teclas de rolagem pausam o acompanhamento por 4 s e
+  depois recentralizam; tocar numa linha pula o vídeo para o tempo dela. `prefers-reduced-motion`:
+  rolagem instantânea e linha inteira destacada. Wake Lock enquanto aberto. Alternador Cifra/Letra
+  (a cifra é transposta só para exibir). Sem tempos: aviso "Esta fonte ainda não tem tempos; marque
+  para acompanhar" e botão **Rolar** (a rolagem automática de antes, no ritmo de `readScrollSpeed`).
+- **Marcar tempos** (`follow-marking.tsx`, só com `songs.manage`): botão grande **Próxima linha** e
+  tecla **Espaço** (ignorada sobre botões/campos), "Linha n de N", Desfazer, vídeo a 0,75×.
+  **Revisão** (`follow-review.tsx`): ±0,1/±0,5 s por linha, ▶ para ouvir a partir dela, "Definir
+  agora" para linha sem tempo, ajuste geral (±0,1/±0,5 s → `offset_ms`), órfãs, Salvar/Descartar.
+  Fechar com tempos sem salvar pede confirmação na própria tela.
+- **Dados** (`follow/timings.ts`): `useSongTimings` (chave `song-timings`, **fora** do cache
+  offline), gravação por "procura a linha e faz `update` ou `insert`" (sem upsert: o cliente não
+  tem UPDATE em `song_id`/`source_*`), tudo com `.select()` + `requireAffected()`.
+- **Entrada:** botão "Acompanhar com a letra" na aba Ouvir; a tela vive em `?acompanhar=1` (abrir
+  empilha no histórico, então o Voltar fecha; Fechar desfaz a entrada, ou só limpa o parâmetro se a
+  tela foi aberta pelo endereço).
+- **CSP:** `script-src 'self' https://www.youtube.com` + hashes (teste novo garante que nenhum outro
+  diretório libera esse endereço e que não há `unsafe-*` nem curinga).
+
+### Decisões
+
+- **Uma só fonte de texto:** o modo usa a cifra quando existe (senão a letra), nas duas visões, para
+  as marcas valerem em Cifra e em Letra. A impressão digital não depende do tom.
+- **Marcas por `line` + `fp`:** o índice acha a linha na maioria dos casos; o `fp` reencontra a
+  linha se a letra for reorganizada e deixa órfã a que sumiu. `chords_fp` (conjunto de todas)
+  avisa "a letra mudou depois de marcar" sem comparar texto.
+- **Sem upsert:** o GRANT de coluna impede mudar a fonte depois de criada; é o que o gatilho valida.
+- **Voltar fecha / Fechar desfaz:** ver "Entrada".
+- **Iframe da aba Ouvir:** o player antigo (`SongPlayer`) continua montado atrás da tela cheia; o
+  modo pausa os `<audio>`, mas não consegue pausar o iframe (pendência 113).
+
+### Arquivos
+
+Criados: `supabase/migrations/20261215090000_song_timings.sql`, `supabase/tests/song-timings.test.sql`,
+`src/lib/follow-timing.ts` (+ teste) e, em `src/features/repertorio/follow/`: `clock.ts`,
+`youtube-clock.ts`, `follow-lines.ts`, `sources.ts`, `timings.ts`, `use-follow-tracking.ts`,
+`follow-sheet-view.tsx`, `follow-marking.tsx`, `follow-review.tsx`, `follow-body.tsx`,
+`follow-mode.tsx` e os testes `clock`, `youtube-clock`, `follow-lines`, `follow-mode`,
+`follow-entry` e `follow-audio`. Alterados: `song-page.tsx`, `song-listen-panel.tsx`,
+`features/audio/index.ts` (exporta `useAudioEngine`, `mediaTitle`, `MediaItem`), `index.css`
+(destaque), `offline-cache.ts`, `public/_headers` e `security-headers.test.mjs`,
+`privileges.test.sql`, `database.types.ts`, README, `docs/seguranca.md`.
+
+### Validação
+
+`lint`, `check:grants`, `typecheck`, `test` e `build` — ver o PR. **Não rodaram aqui:** pgTAP
+(`song-timings.test.sql`, `privileges.test.sql`) e o E2E com dados reais (sem Docker) e qualquer
+teste com o YouTube de verdade — ver pendências 112 e 113.

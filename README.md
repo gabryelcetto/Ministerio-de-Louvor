@@ -346,6 +346,34 @@ aberto. No Spotify e no Deezer, sem login toca só um trecho. O app não baixa n
 
 **Rolar** (no rodapé da música) desce a letra/cifra em três velocidades e para ao tocar na tela.
 
+## Modo Acompanhar (letra que segue o vídeo ou o áudio)
+
+Na aba **Ouvir** da música, **Acompanhar com a letra** abre uma tela cheia: o vídeo do YouTube (ou o
+áudio de referência) toca em cima e a letra/cifra embaixo acende a linha que está sendo cantada,
+rolando sozinha (a linha atual fica um pouco acima do meio). Rolar com o dedo pausa o acompanhamento
+por 4 segundos; tocar numa linha pula para ela. Cifra e Letra se alternam; o tom da tela vale para os
+acordes. A tela fica ligada enquanto o modo está aberto. Spotify e Deezer não entram (não informam o
+tempo). O endereço `?acompanhar=1` abre o modo direto; o botão Voltar do celular fecha.
+
+**Tempos:** cada fonte (vídeo ou áudio) tem os seus, na tabela `song_timings` — só números e uma
+impressão digital curta de cada linha, **nunca a letra**. Quem pode editar músicas (`songs.manage`)
+toca em **Marcar tempos**, ouve (a 0,75×) e toca em **Próxima linha** (ou Espaço) quando cada linha
+começa; no fim, revisa linha a linha (±0,1 / ±0,5 s), ajusta tudo de uma vez e salva. Sem tempos, o
+modo avisa "ainda sem tempos; marque para acompanhar" e oferece a rolagem automática. Se a letra
+mudar depois, as marcas são reencontradas pela impressão digital; as que não acharem linha ficam
+sinalizadas (nunca somem sozinhas).
+
+**Passo a passo do dono** (não há função nem segredo novos):
+
+1. Antes do merge, confira o PR: o CI (pgTAP e E2E) precisa estar verde.
+2. `npx supabase db push --remote --dry-run` (deve listar só `20261215090000_song_timings.sql`) e
+   depois `npx supabase db push --remote`.
+3. Depois do deploy do app, abra uma música com link do YouTube → Ouvir → Acompanhar com a letra →
+   Marcar tempos.
+
+A política de segurança (CSP) passou a liberar `script-src https://www.youtube.com`, só para a API
+do player (`docs/seguranca.md`).
+
 ## Fale com a gente e Ajuda
 
 - **Mais → Fale com a gente:** problema, ideia ou dúvida (até 10 por pessoa por dia), com as
