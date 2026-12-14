@@ -565,6 +565,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"song_timings": {
+                  Row: {
+                    "chords_fp": string | null,"created_by": string | null,"id": string,"marks": Json,"offset_ms": number,"origin": string,"song_id": string,"source_id": string,"source_kind": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "chords_fp"?: string | null,"created_by"?: string | null,"id"?: string,"marks"?: Json,"offset_ms"?: number,"origin"?: string,"song_id": string,"source_id": string,"source_kind": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "chords_fp"?: string | null,"created_by"?: string | null,"id"?: string,"marks"?: Json,"offset_ms"?: number,"origin"?: string,"song_id"?: string,"source_id"?: string,"source_kind"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "song_timings_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "song_timings_song_id_fkey"
+      columns: ["song_id"]
+isOneToOne: false
+      referencedRelation: "songs"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"song_versions": {
                   Row: {
                     "change_type": string,"changed_at": string,"changed_by": string | null,"field": string,"id": string,"new_value": string | null,"old_value": string | null,"song_id": string

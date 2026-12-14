@@ -19,6 +19,7 @@ select plan(
   + 4 -- colunas de audit_logs
   + 3 -- colunas de tour_progress
   + 5 -- colunas de song_links
+  + 10 -- colunas de song_timings
   + 5 -- RLS, schema e privilégios padrão
 );
 
@@ -49,6 +50,7 @@ select table_privs_are(
     when 'events' then array['INSERT', 'SELECT', 'UPDATE'] -- excluir só pela RPC
     when 'tour_progress' then array['SELECT'] -- escrita por coluna (abaixo)
     when 'song_links' then array['DELETE', 'SELECT'] -- escrita por coluna (abaixo)
+    when 'song_timings' then array['DELETE', 'SELECT'] -- escrita por coluna (abaixo)
     when 'login_attempts' then array[]::text[] -- só a service_role (limite de login)
     when 'lookup_cache' then array[]::text[] -- só a service_role (sugestões de links)
     when 'lookup_usage' then array[]::text[] -- só a service_role (limite diário de buscas)
@@ -184,6 +186,25 @@ from (
     ('position', array['INSERT', 'SELECT', 'UPDATE']),
     ('platform', array['SELECT']),
     ('created_by', array['SELECT'])
+) as c(col, privs);
+
+-- song_timings: música, fonte, quem criou e a data nunca mudam pelo cliente.
+select column_privs_are(
+  'public', 'song_timings', c.col::name, 'authenticated', c.privs::name[],
+  format('song_timings.%s: %s', c.col, array_to_string(c.privs, ', '))
+)
+from (
+  values
+    ('id', array['SELECT']),
+    ('song_id', array['INSERT', 'SELECT']),
+    ('source_kind', array['INSERT', 'SELECT']),
+    ('source_id', array['INSERT', 'SELECT']),
+    ('marks', array['INSERT', 'SELECT', 'UPDATE']),
+    ('offset_ms', array['INSERT', 'SELECT', 'UPDATE']),
+    ('chords_fp', array['INSERT', 'SELECT', 'UPDATE']),
+    ('origin', array['INSERT', 'SELECT', 'UPDATE']),
+    ('created_by', array['SELECT']),
+    ('updated_at', array['SELECT'])
 ) as c(col, privs);
 
 -- ---------------------------------------------------------------------------
