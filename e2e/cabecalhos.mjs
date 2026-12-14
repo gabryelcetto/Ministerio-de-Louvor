@@ -170,7 +170,7 @@ await check('Telas principais', async () => {
 });
 
 await check('Áudio de referência: enviar, tocar com SoundTouch e compartilhar', async () => {
-  await open(`/repertorio/${SONG}`);
+  await open(`/repertorio/${SONG}?aba=ouvir`);
   await page.getByLabel('Arquivo de áudio de referência').setInputFiles({
     name: 'referencia-ficticia.wav',
     mimeType: 'audio/wav',
