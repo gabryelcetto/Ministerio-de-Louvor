@@ -609,6 +609,23 @@ alterna a velocidade ao lado do "Rolar" (custa largura da barra do áudio em 360
 "Salvar e adicionar outra" cobre o cadastro **em sequência** (uma por vez, mantendo a categoria).
 Importar uma lista de títulos de uma vez continua fora.
 
+### 108. Fases S e Q2 ainda não começaram — aguardam o merge do PR da Q1
+
+O pedido original trazia três fases em ordem, com branches empilhadas. O `CLAUDE.md` (fluxo de
+19/11/2026) manda **não empilhar** e abrir cada PR direto para a `main`; na dúvida, a decisão foi
+seguir o `CLAUDE.md`. Como as duas fases seguintes mexem nas telas que a Q1 reorganizou, elas saem
+da `main` **depois do merge** do PR "organizar as telas de música":
+
+- **Fase S — sugestões de links** (`feat/sugestoes-de-links`): action `links` na `song-lookup`
+  (YouTube Data API com o segredo `YOUTUBE_API_KEY` só no Supabase; sem chave, só os botões de
+  busca), pontuação pura e testada, migration `lookup_cache` + `lookup_usage` (RLS sem policies, só
+  `service_role`), botão "Procurar no Spotify", cartões "Sugestões" em "Onde ouvir", CSP
+  `img-src https://i.ytimg.com`, pgTAP e docs. **O dono cria a chave do Google.**
+- **Fase Q2 — modo Acompanhar** (`feat/modo-acompanhar`): migration `song_timings`, relógio
+  `MediaClock` (YouTube IFrame API e áudio de referência), `locate`/reconciliação por `fp` em
+  `src/lib/`, tela cheia com a linha atual iluminada, "Marcar tempos", CSP
+  `script-src https://www.youtube.com`. Letra sincronizada (LRCLIB) fica na Q3.
+
 ## Resolvidas recentemente
 
 - **100 (privacidade citar o player):** incluído no texto, na versão `2026-12.5`, junto com
