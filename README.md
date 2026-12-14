@@ -213,7 +213,7 @@ rodada comentada fica em `docs/qa/`.
 | `change-password`       | troca da própria senha               | `AUTH_SECRET_KEY` (opcional)         |
 | `invite-member`         | cadastra integrante                  | —                                    |
 | `reset-member-password` | admin redefine a senha de alguém     | —                                    |
-| `song-lookup`           | busca de músicas e letra             | —                                    |
+| `song-lookup`           | busca de músicas, letra e sugestões  | `YOUTUBE_API_KEY` (opcional)         |
 | `purge-old-recordings`  | apaga gravações de ensaio antigas    | `CRON_SECRET`                        |
 | `send-push`             | avisos no celular (Web Push)         | chaves VAPID e `PUSH_WEBHOOK_SECRET` |
 
@@ -286,6 +286,54 @@ Para desligar só a busca de letra, mude `LYRICS_LOOKUP_ENABLED` para `false` em
 Os atalhos "Procurar no YouTube" e "Procurar a cifra na internet" só abrem uma pesquisa em outra
 aba. **Letra** e **Cifra (acordes)** são campos separados: colar a cifra preenche a letra vazia, e a
 letra preenchida nunca é trocada sozinha.
+
+### Sugestões de links do YouTube (opcional)
+
+Em "Onde ouvir" (Nova música e, para quem tem `songs.manage`, a seção "Links de onde ouvir" da
+música), o botão **Sugerir links do YouTube** mostra até 3 vídeos parecidos: miniatura, título,
+canal, duração e o selo "Mais parecida". **Adicionar** segue o mesmo caminho do campo de link; nada
+é adicionado sozinho, e vídeo que já está na lista vem marcado.
+
+**Por que o YouTube é por API e o Spotify é só um atalho.** O YouTube tem uma API de busca com chave
+gratuita, e a resposta traz a duração, que ajuda a separar a gravação original de cover, karaokê e
+playback. O Spotify não tem busca pública sem login de usuário (e o app não tem login do Spotify),
+então "Procurar no Spotify" só abre `https://open.spotify.com/search/<título artista>` em outra aba.
+O app **não** usa Odesli/song.link.
+
+**Como funciona (ação `links` da `song-lookup`).** A chave fica só no segredo `YOUTUBE_API_KEY` da
+função: nunca no app, no repositório ou em log. Sem a chave, o bloco avisa que as sugestões não
+estão ativadas e os botões de busca continuam. A função pede ao YouTube `search.list` e
+`videos.list`, pontua cada vídeo (duração ±8%, penaliza cover, karaokê, playback, instrumental e ao
+vivo, prefere canal oficial ou "- Topic") e devolve os 3 melhores.
+
+**Cota.** `search.list` custa **100 unidades** e `videos.list` 1; a cota gratuita padrão é de 10.000
+unidades por dia para o projeto do Google (≈ 99 buscas novas por dia, somando todo mundo). Para não
+estourar:
+
+- **Cache de 7 dias** no banco (`lookup_cache`). A política de dados do YouTube permite guardar as
+  respostas por até 30 dias; usamos o menor prazo. Acerto de cache não gasta cota nem conta no limite
+  da pessoa. A chave do cache é um hash da busca: nada do que foi digitado fica guardado.
+- **40 buscas novas por pessoa por dia** (`lookup_usage`, dia de São Paulo). O servidor decide: o
+  `user_id` vem do JWT, nunca do pedido. Passou disso, ou o YouTube respondeu 403 `quotaExceeded`,
+  o bloco avisa "o limite de hoje acabou" e os botões de busca continuam.
+- A busca só roda quando a pessoa toca no botão (nunca ao digitar nem ao abrir a tela).
+
+As duas tabelas têm RLS ligado, **nenhuma policy** e nenhum privilégio para `anon`/`authenticated`:
+só a `service_role` (a função) chega nelas, por RPCs (`lookup_cache_get`, `lookup_cache_put`,
+`lookup_usage_take`). A limpeza roda de hora em hora pelo pg_cron.
+
+**Passo a passo do dono** (o app funciona sem isto; só as sugestões ficam desligadas):
+
+1. No [Google Cloud Console](https://console.cloud.google.com/), crie um projeto (grátis) e ative a
+   **YouTube Data API v3**.
+2. _APIs e serviços → Credenciais → Criar credenciais → Chave de API_. Em "Restrições de API",
+   escolha **só** a YouTube Data API v3. (Restrição por site não serve: a chamada sai do servidor.)
+3. Guarde a chave **no Supabase, nunca no repositório**:
+   `npx supabase secrets set YOUTUBE_API_KEY=cole-a-chave-aqui` (com `--project-ref` se precisar).
+4. Aplique a migration e publique a função (nessa ordem, **antes** do merge que depende delas):
+   `npx supabase db push --remote` e `npx supabase functions deploy song-lookup --use-api`.
+
+Para desligar de novo, apague o segredo (`npx supabase secrets unset YOUTUBE_API_KEY`).
 
 ### Onde ouvir
 

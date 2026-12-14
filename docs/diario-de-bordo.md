@@ -1772,3 +1772,80 @@ no Edge (Chromium) 360×800 com o app real e o banco de mentira dos testes. **N�
 E2E com dados reais (sem Docker; os roteiros em `e2e/` foram ajustados e dependem do CI) e o
 `format:check` inteiro (fim de linha do Windows, pendência 24; os arquivos alterados passam no
 Prettier).
+
+## Fase S — Sugestões de links do YouTube e atalho do Spotify (14/12/2026)
+
+Branch `feat/sugestoes-de-links`, a partir da `main` com a Q1 já mesclada (PR 39).
+
+### O que foi feito
+
+- **Ação `links` na `song-lookup`** (`{ title, artist, durationSec? }`): consulta a YouTube Data API
+  (`search.list` + `videos.list`) com o segredo `YOUTUBE_API_KEY` (`Deno.env`). Sem a chave →
+  `{ youtube: null, reason: 'not_configured' }`. Devolve até 3 `{ videoId, title, channel,
+  durationSec, thumbUrl, bestMatch }`.
+- **Código puro e testável** em `supabase/functions/_shared/youtube-links.ts` (sem Deno nem React):
+  leitura das respostas, pontuação (`scoreCandidate`/`rankSuggestions`), chave do cache e
+  `runLinks`, que recebe `fetch`, chave, cache e o limite diário por parâmetro. A função só liga isso
+  às RPCs.
+- **Pontuação:** palavras do título no vídeo (+4), artista no título ou canal (+2), duração dentro de
+  ±8% (+3; além de ±16% −3), canal "- Topic" (+2) ou oficial/Vevo/igual ao artista (+1,5); descem
+  cover, karaokê, playback, instrumental (−5 a −6) e ao vivo (−2,5), a menos que a pessoa tenha
+  procurado isso. "Mais parecida" só no 1º e só com nota ≥ 4.
+- **Migration `20261214120000_lookup_cache.sql`:** `lookup_cache(key pk, payload jsonb, expires_at)`
+  e `lookup_usage(user_id, day, count)`, RLS ligado, **nenhuma policy**, nenhum privilégio para
+  `anon`/`authenticated` (só `service_role`, com o comentário `sem-grant`); RPCs `lookup_cache_get`,
+  `lookup_cache_put` (7 dias) e `lookup_usage_take` (atômica, dia de São Paulo, teto 40); pg_cron de
+  hora em hora limpa as duas tabelas.
+- **Cache 7 dias:** a política do YouTube permite guardar respostas por até 30 dias; usamos o menor.
+  A chave é `yt1:` + sha-256 de (título limpo, artista, duração em blocos de 5 s): nada digitado fica
+  guardado. Acerto de cache não gasta cota nem conta no limite.
+- **Limite de 40 buscas novas/pessoa/dia**, decidido no servidor com o `user_id` do JWT. Passou do
+  teto, ou 403 `quotaExceeded`/429 do YouTube → `{ youtube: null, reason: 'quota' }`. Falha do
+  YouTube (chave inválida, API desligada, resposta fora do formato, tempo esgotado) → 502 genérico;
+  as mensagens de erro nunca levam a URL (tem a chave) nem o texto procurado. `verify_jwt`,
+  `songs.manage` e os tempos limite continuam.
+- **App:** bloco "Sugestões" em "Onde ouvir" (`link-suggestions.tsx`): só busca ao tocar em "Sugerir
+  links do YouTube" (cada busca nova gasta cota), cartões com miniatura, título, canal, duração e o
+  selo, "Adicionar" pelo mesmo caminho do campo de link (valida com `checkNewLink`), vídeo já
+  adicionado (em qualquer formato de link) marcado e desativado, no máximo 5 links, estados de
+  carregando, vazio, erro (com "Tentar de novo"), não ativado e limite do dia. Nunca adiciona sozinho.
+  Aparece na Nova música (passo 3) e, para quem tem `songs.manage`, em "Links de onde ouvir" da
+  música (que agora abre sozinha quando a música não tem nenhum link).
+- **Spotify:** "Procurar no Spotify" ao lado de "Procurar no YouTube" (`listen-search-buttons.tsx`):
+  `https://open.spotify.com/search/<título artista>` com `encodeURIComponent`, `target="_blank"` e
+  `rel="noopener noreferrer"`. Sem Odesli/song.link.
+- **CSP:** `img-src` ganhou `https://i.ytimg.com` e `https://*.dzcdn.net` (as capas da busca do
+  Deezer já eram bloqueadas no Report-Only; era a pendência da seção da CSP).
+- **Duração:** na Nova música, a duração da música escolhida na busca (Deezer) vai para a ação
+  `links`, enquanto título e artista continuam os escolhidos.
+
+### Decisões
+
+- **Busca só por toque:** o pedido não dizia quando buscar; buscar ao abrir gastaria 100 unidades de
+  cota por tela aberta. O cache e o teto de 40 protegem o resto.
+- **RPCs em vez de SQL pela função:** regras de negócio ficam no banco (CLAUDE.md), e a função não
+  precisa de privilégio direto nas tabelas.
+- **`lookup_usage` sem FK:** a linha vive 2 dias e some pela limpeza; o ID vem do JWT validado. Evita
+  amarrar a exclusão de integrante a uma tabela técnica.
+- **Cota não é erro:** `reason: 'quota'` volta com 200 para o app mostrar o aviso certo e manter os
+  botões de busca; só falha real do YouTube vira 502.
+- **`src/types/database.types.ts` à mão:** sem Docker não dá para rodar `supabase gen types`. O
+  artefato `e2e-output` do CI traz o gerado para conferir (pendência 110).
+
+### Arquivos
+
+Criados: `supabase/functions/_shared/youtube-links.ts`, `supabase/migrations/20261214120000_lookup_cache.sql`,
+`supabase/tests/lookup-cache.test.sql`, `src/lib/youtube-links.test.ts`,
+`src/features/repertorio/components/{link-suggestions,listen-search-buttons}.tsx` e
+`link-suggestions.test.tsx`. Alterados: `song-lookup/index.ts`, `_shared/song-lookup.ts` (ação
+`links`, `readLimited` exportado), `song-lookup.ts` (app: `useLinkSuggestions`, `spotifySearchUrl`),
+`song-lookup-box.tsx` (duração em `onChoose`), `new-song-page.tsx`, `song-links-section.tsx`,
+`song-listen-panel.tsx`, `public/_headers` e seu teste, `privileges.test.sql`, `api-checks.mjs`,
+`database.types.ts`, README, `docs/seguranca.md`, `docs/go-live.md`.
+
+### Validação
+
+`lint`, `check:grants`, `typecheck`, `test` (1322 testes) e `build` passam; os arquivos alterados
+passam no Prettier. **Não rodaram aqui:** pgTAP (`lookup-cache.test.sql`, `privileges.test.sql`), o
+E2E com dados reais, o `deno check` da função e qualquer chamada à API real do YouTube (sem Docker,
+sem Deno e sem chave) — ver pendências 109 a 111.
