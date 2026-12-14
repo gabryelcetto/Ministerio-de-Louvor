@@ -151,7 +151,12 @@ function open(
   return { ...utils, onClose };
 }
 
-const dialog = () => screen.findByRole('dialog', { name: /Acompanhar Grande é o Senhor/ });
+/** Espera a tela abrir e o relógio existir (ele nasce depois do contêiner do vídeo). */
+const dialog = async () => {
+  const found = await screen.findByRole('dialog', { name: /Acompanhar Grande é o Senhor/ });
+  await waitFor(() => expect(h.clock).not.toBeNull());
+  return found;
+};
 const clock = () => h.clock!;
 
 beforeEach(() => {
