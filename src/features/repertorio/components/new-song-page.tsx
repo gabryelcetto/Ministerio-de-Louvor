@@ -1,8 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ChevronDown, Music, Wand2 } from 'lucide-react';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { ChevronDown, Wand2 } from 'lucide-react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { FormError } from '@/components/common/form-error';
 import { LoadingState } from '@/components/common/states';
 import { useUnsavedGuard } from '@/components/common/use-unsaved-guard';
@@ -23,8 +23,9 @@ import {
 import { useSongCategories } from '../api';
 import { chordSheetWarnings } from '../editor-checks';
 import { newSongSchema, useCreateSong } from '../song-data';
-import { chordSearchUrl } from '../song-lookup';
+import { chordSearchUrl, youtubeSearchUrl } from '../song-lookup';
 import { ChordSheet } from './chord-sheet';
+import { NewSongActionBar, SheetTabs, Step, type SheetTab } from './new-song-parts';
 import { SearchShortcut } from './search-shortcut';
 import { KeyOptions, selectClass } from './song-data-fields';
 import { SongLinksField } from './song-links-field';
@@ -46,11 +47,24 @@ type FormValues = {
   notes: string;
 };
 
+const EMPTY_VALUES: FormValues = {
+  title: '',
+  artist: '',
+  category: '',
+  originalKey: '',
+  notes: '',
+};
+
+/** "save" abre a música salva; "another" limpa o formulário (menos a categoria) para a próxima. */
+type Intent = 'save' | 'another';
+
 /**
- * Nova música (songs.manage), numa tela só:
- * busca por nome ou link (opcional: preenche título, artista, link e letra) → Título → Letra →
- * Cifra (conversão automática e prévia) → Tom (sugerido pelo primeiro acorde) → Onde ouvir → "Mais
- * detalhes" (recolhido). Só o título é obrigatório; letra e cifra são independentes.
+ * Nova música (songs.manage), em 3 blocos numerados numa tela só:
+ * 1 Qual música? (busca por nome ou link, opcional: preenche título, artista, link e letra, e o
+ * título) → 2 Letra e cifra (abas; conversão automática, prévia e tom sugerido pelo primeiro
+ * acorde) → 3 Onde ouvir; "Mais detalhes" recolhido. Só o título é obrigatório; letra e cifra são
+ * independentes. A barra fixa de baixo salva e abre a música, ou salva e deixa tudo pronto para a
+ * próxima.
  */
 export function NewSongPage() {
   const permissions = useMyPermissions();
@@ -78,9 +92,12 @@ function NewSongForm({ canSetKey }: { canSetKey: boolean }) {
   const navigate = useNavigate();
   const categories = useSongCategories();
   const create = useCreateSong();
-  const once = useSingleFlight({ keepLockedOnSuccess: true });
+  const once = useSingleFlight();
+  // Salvou e vai abrir a música: nenhum outro toque grava de novo (vale já no mesmo instante).
+  const leaving = useRef(false);
   const [chords, setChords] = useState('');
   const [lyrics, setLyrics] = useState('');
+  const [sheetTab, setSheetTab] = useState<SheetTab>('letra');
   // O que acabou de ser colado na cifra (para preencher a letra vazia).
   const justPasted = useRef(false);
   const [officialKey, setOfficialKey] = useState('');
@@ -91,23 +108,26 @@ function NewSongForm({ canSetKey }: { canSetKey: boolean }) {
   // Link que a busca pôs na lista (null = nenhum); os que a pessoa adicionou nunca são trocados.
   // `deezer`: veio da sugestão escolhida, e não de um link colado.
   const [autoLink, setAutoLink] = useState<{ url: string; deezer: boolean } | null>(null);
+  const [videoQuery, setVideoQuery] = useState('');
+
+  // "Salvar e adicionar outra": a música salva (aviso com link), a categoria que continua e o
+  // recomeço da caixa de busca (nova `key`) com o foco de volta nela.
+  const [justSaved, setJustSaved] = useState<{ id: string; title: string } | null>(null);
+  const [carriedCategory, setCarriedCategory] = useState('');
+  const [searchKey, setSearchKey] = useState(0);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   const {
     register,
     handleSubmit,
     setValue,
     setFocus,
+    reset,
     control,
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(newSongSchema),
-    defaultValues: {
-      title: '',
-      artist: '',
-      category: '',
-      originalKey: '',
-      notes: '',
-    },
+    defaultValues: EMPTY_VALUES,
   });
   const fields = useWatch({ control });
 
@@ -162,11 +182,18 @@ function NewSongForm({ canSetKey }: { canSetKey: boolean }) {
     .map((value) => value?.trim())
     .filter(Boolean)
     .join(' ');
+  const onVideoQuery = useCallback((query: string) => setVideoQuery(query), []);
 
   // Algo digitado/colado? Voltar do navegador ou sair pelo menu pede confirmação. Só o link
-  // colado na busca não conta: dá para abrir a música que já existe sem aviso.
+  // colado na busca não conta (dá para abrir a música que já existe sem aviso), nem a categoria
+  // que ficou de uma música salva (senão abrir a música recém-salva pediria confirmação).
   const typed =
-    Object.values(fields).some((v) => typeof v === 'string' && v.trim() !== '') ||
+    Object.entries(fields).some(
+      ([name, value]) =>
+        typeof value === 'string' &&
+        value.trim() !== '' &&
+        !(name === 'category' && value.trim() === carriedCategory),
+    ) ||
     links.some((link) => link !== autoLink?.url) ||
     Boolean(chords.trim() || lyrics.trim() || linkDraft.trim() || officialKey);
   // Salvou: guarda o id e só navega depois (no efeito abaixo), quando o guarda já liberou.
@@ -176,24 +203,60 @@ function NewSongForm({ canSetKey }: { canSetKey: boolean }) {
     if (savedId) void navigate(`/repertorio/${savedId}`);
   }, [savedId, navigate]);
 
-  const onSubmit = handleSubmit((values) => {
-    // Link digitado e não adicionado também vale, se der.
-    const pending = checkNewLink(linkDraft, links);
-    // Duplo toque em "Salvar": o segundo não grava de novo — nem no instante entre salvar e navegar.
-    void once(() =>
-      create.mutateAsync({
-        ...values,
-        originalKey: chosenKey,
-        officialKey: canSetKey ? officialKey : '',
-        // Texto sem acordes no campo da cifra, com a letra vazia, é a letra.
-        lyrics: lyrics.trim() || (converted.format === 'lyrics-only' ? chords.trim() : ''),
-        chords: chordpro,
-        links: 'url' in pending ? [...links, pending.url] : links,
-      }),
-    )
-      .then((songId) => songId && setSavedId(songId))
-      .catch(() => undefined); // o erro aparece pelo create.error
-  });
+  // Depois de "Salvar e adicionar outra": rola ao topo e põe o foco na caixa de busca nova.
+  useEffect(() => {
+    if (searchKey === 0) return;
+    window.scrollTo?.({ top: 0, behavior: 'instant' });
+    searchRef.current?.focus();
+  }, [searchKey]);
+
+  const resetForNext = (category: string) => {
+    reset({ ...EMPTY_VALUES, category });
+    setCarriedCategory(category.trim());
+    setChords('');
+    setLyrics('');
+    setSheetTab('letra');
+    setOfficialKey('');
+    setKeyTouched(false);
+    setLinks([]);
+    setLinkDraft('');
+    setAutoLink(null);
+    setVideoQuery('');
+    create.reset();
+    setSearchKey((key) => key + 1);
+  };
+
+  const submit = (intent: Intent) =>
+    handleSubmit((values) => {
+      if (leaving.current) return;
+      // Link digitado e não adicionado também vale, se der.
+      const pending = checkNewLink(linkDraft, links);
+      // Duplo toque: o segundo não grava de novo (a trava vale já no instante do clique).
+      void once(async () => {
+        const songId = await create.mutateAsync({
+          ...values,
+          originalKey: chosenKey,
+          officialKey: canSetKey ? officialKey : '',
+          // Texto sem acordes no campo da cifra, com a letra vazia, é a letra.
+          lyrics: lyrics.trim() || (converted.format === 'lyrics-only' ? chords.trim() : ''),
+          chords: chordpro,
+          links: 'url' in pending ? [...links, pending.url] : links,
+        });
+        // Travado antes de a trava do duplo toque soltar: nada grava de novo até abrir a música.
+        if (intent === 'save') leaving.current = true;
+        return songId;
+      })
+        .then((songId) => {
+          if (!songId) return;
+          if (intent === 'save') {
+            setSavedId(songId);
+          } else {
+            setJustSaved({ id: songId, title: values.title.trim() });
+            resetForNext(values.category);
+          }
+        })
+        .catch(() => undefined); // o erro aparece pelo create.error e nada é limpo
+    });
 
   const textField = (name: 'artist' | 'category' | 'notes', label: string) => (
     <div className="flex flex-col gap-1.5">
@@ -212,86 +275,185 @@ function NewSongForm({ canSetKey }: { canSetKey: boolean }) {
     </div>
   );
 
+  const busy = create.isPending;
+  const lockedForSave = busy || savedId !== null;
+
   return (
-    <form noValidate onSubmit={onSubmit} className="mx-auto flex max-w-[45rem] flex-col gap-5">
-      <SongLookupBox
-        lyrics={lyrics}
-        formQuery={formQuery}
-        linkNote={autoLink?.deezer ? 'O link do Deezer foi guardado em “Onde ouvir”.' : ''}
-        onSearchEdit={onSearchEdit}
-        onChoose={fillFromSearch}
-        onUseLyrics={setLyrics}
-        onManual={(title) => {
-          // "Não achei": o link da sugestão era de outra música.
-          if (autoLink?.deezer) putAutoLink('');
-          if (title) setValue('title', title, { shouldValidate: Boolean(errors.title) });
-          setFocus('title');
-        }}
-      />
-
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`${id}-title`}>Título</Label>
-        <Input
-          id={`${id}-title`}
-          className="text-base"
-          autoComplete="off"
-          aria-invalid={Boolean(errors.title)}
-          aria-describedby={errors.title ? `${id}-title-erro` : undefined}
-          {...register('title')}
-        />
-        {errors.title && (
-          <p id={`${id}-title-erro`} className="text-sm text-destructive">
-            {errors.title.message}
-          </p>
+    <form
+      noValidate
+      onSubmit={(event) => void submit('save')(event)}
+      className="mx-auto flex max-w-[45rem] flex-col gap-6"
+    >
+      {/* Sempre na tela (vazio até salvar): o leitor de tela anuncia quando o texto aparece. */}
+      <p
+        role="status"
+        aria-live="polite"
+        className="rounded-lg bg-brand-soft p-3 text-sm font-semibold text-brand-text empty:hidden"
+      >
+        {justSaved && (
+          <>
+            Música salva:{' '}
+            <Link
+              to={`/repertorio/${justSaved.id}`}
+              className="underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              {justSaved.title}
+            </Link>
+            . Pode cadastrar a próxima.
+          </>
         )}
-      </div>
+      </p>
 
-      <div className="flex flex-col gap-2">
-        <Label htmlFor={`${id}-letra`}>Letra</Label>
-        <Textarea
-          id={`${id}-letra`}
-          value={lyrics}
-          onChange={(e) => setLyrics(e.target.value)}
-          rows={8}
-          className="text-base"
+      <Step number={1} title="Qual música?" headingId={`${id}-passo-1`}>
+        <SongLookupBox
+          key={searchKey}
+          inputRef={searchRef}
+          lyrics={lyrics}
+          formQuery={formQuery}
+          linkNote={autoLink?.deezer ? 'O link do Deezer foi guardado em “Onde ouvir”.' : ''}
+          onSearchEdit={onSearchEdit}
+          onChoose={fillFromSearch}
+          onUseLyrics={setLyrics}
+          onVideoQuery={onVideoQuery}
+          onManual={(title) => {
+            // "Não achei": o link da sugestão era de outra música.
+            if (autoLink?.deezer) putAutoLink('');
+            if (title) setValue('title', title, { shouldValidate: Boolean(errors.title) });
+            setFocus('title');
+          }}
         />
-        {lyrics.trim() && !chords.trim() && (
-          <Button
-            type="button"
-            variant="outline"
-            className="h-11 self-start"
-            onClick={() => setChords(lyrics)}
-          >
-            <Wand2 aria-hidden="true" />
-            Usar a letra como base da cifra
-          </Button>
-        )}
-      </div>
 
-      <div className="flex flex-col gap-2">
-        <Label htmlFor={`${id}-cifra`}>Cifra (acordes)</Label>
-        <Textarea
-          id={`${id}-cifra`}
-          aria-describedby={`${id}-cifra-dica`}
-          value={chords}
-          onPaste={() => {
-            justPasted.current = true;
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`${id}-title`}>Título</Label>
+          <Input
+            id={`${id}-title`}
+            className="text-base"
+            autoComplete="off"
+            aria-invalid={Boolean(errors.title)}
+            aria-describedby={errors.title ? `${id}-title-erro` : undefined}
+            {...register('title')}
+          />
+          {errors.title && (
+            <p id={`${id}-title-erro`} className="text-sm text-destructive">
+              {errors.title.message}
+            </p>
+          )}
+        </div>
+      </Step>
+
+      <Step number={2} title="Letra e cifra" headingId={`${id}-passo-2`}>
+        <SheetTabs
+          tab={sheetTab}
+          onChange={setSheetTab}
+          filled={{ letra: lyrics.trim() !== '', cifra: chords.trim() !== '' }}
+          panels={{
+            letra: (
+              <>
+                <Label htmlFor={`${id}-letra`} className="sr-only">
+                  Letra
+                </Label>
+                <Textarea
+                  id={`${id}-letra`}
+                  value={lyrics}
+                  onChange={(e) => setLyrics(e.target.value)}
+                  rows={8}
+                  className="text-base"
+                />
+                {lyrics.trim() && !chords.trim() && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-11 self-start"
+                    onClick={() => {
+                      setChords(lyrics);
+                      setSheetTab('cifra');
+                    }}
+                  >
+                    <Wand2 aria-hidden="true" />
+                    Usar a letra como base da cifra
+                  </Button>
+                )}
+              </>
+            ),
+            cifra: (
+              <>
+                <Label htmlFor={`${id}-cifra`} className="sr-only">
+                  Cifra (acordes)
+                </Label>
+                <Textarea
+                  id={`${id}-cifra`}
+                  aria-describedby={`${id}-cifra-dica`}
+                  value={chords}
+                  onPaste={() => {
+                    justPasted.current = true;
+                  }}
+                  onChange={(e) => {
+                    setChords(e.target.value);
+                    if (justPasted.current) fillLyricsFrom(e.target.value);
+                    justPasted.current = false;
+                  }}
+                  onBlur={() => fillLyricsFrom(chords)}
+                  rows={12}
+                  spellCheck={false}
+                  className="font-mono text-sm"
+                  placeholder={'G          D\nQuão grande és Tu…'}
+                />
+                <p id={`${id}-cifra-dica`} className="text-caption text-muted-foreground">
+                  Do jeito que vem do site ou do caderno: acordes em cima da letra. Partes como
+                  [Refrão] e [Intro] G D são reconhecidas. Se a Letra estiver vazia, ela é
+                  preenchida daqui.
+                </p>
+                {converted.format !== 'empty' && (
+                  <p className="text-sm" aria-live="polite">
+                    O app entendeu: <strong>{FORMAT_LABEL[converted.format]}</strong>
+                  </p>
+                )}
+                {converted.format === 'lyrics-only' && (
+                  <p className="text-caption text-muted-foreground">
+                    Sem acordes, nada é salvo como cifra: o texto só vale como letra.
+                  </p>
+                )}
+                {warnings.length > 0 && (
+                  <ul
+                    aria-label="Avisos da cifra"
+                    className="list-disc pl-5 text-sm text-destructive"
+                  >
+                    {warnings.map((w) => (
+                      <li key={w}>{w}</li>
+                    ))}
+                  </ul>
+                )}
+                <div className="flex flex-col gap-1.5 sm:max-w-xs">
+                  <Label htmlFor={`${id}-tom`}>Tom</Label>
+                  <select
+                    id={`${id}-tom`}
+                    value={chosenKey}
+                    aria-describedby={`${id}-tom-dica`}
+                    onChange={(e) => {
+                      setKeyTouched(true);
+                      setValue('originalKey', e.target.value, { shouldDirty: true });
+                    }}
+                    className={selectClass}
+                  >
+                    <option value="">Não sei</option>
+                    <KeyOptions />
+                  </select>
+                  <p id={`${id}-tom-dica`} className="text-caption text-muted-foreground">
+                    {!keyTouched && suggestedKey
+                      ? `Sugerido pelo primeiro acorde (${suggestedKey}). Pode trocar.`
+                      : 'O tom em que a cifra foi escrita.'}
+                  </p>
+                </div>
+                {chordpro && (
+                  <section aria-label="Pré-visualização" className="rounded-xl border bg-card p-4">
+                    <h3 className="section-label mb-2">Como vai ficar</h3>
+                    <ChordSheet content={chordpro} style={{ fontSize: '17px' }} />
+                  </section>
+                )}
+              </>
+            ),
           }}
-          onChange={(e) => {
-            setChords(e.target.value);
-            if (justPasted.current) fillLyricsFrom(e.target.value);
-            justPasted.current = false;
-          }}
-          onBlur={() => fillLyricsFrom(chords)}
-          rows={12}
-          spellCheck={false}
-          className="font-mono text-sm"
-          placeholder={'G          D\nQuão grande és Tu…'}
         />
-        <p id={`${id}-cifra-dica`} className="text-caption text-muted-foreground">
-          Do jeito que vem do site ou do caderno: acordes em cima da letra. Partes como [Refrão] e
-          [Intro] G D são reconhecidas. Se a Letra estiver vazia, ela é preenchida daqui.
-        </p>
         {formQuery && (
           <SearchShortcut
             href={chordSearchUrl(formQuery)}
@@ -299,57 +461,9 @@ function NewSongForm({ canSetKey }: { canSetKey: boolean }) {
             help="Copie a cifra e cole no campo “Cifra (acordes)”."
           />
         )}
-        {converted.format !== 'empty' && (
-          <p className="text-sm" aria-live="polite">
-            O app entendeu: <strong>{FORMAT_LABEL[converted.format]}</strong>
-          </p>
-        )}
-        {converted.format === 'lyrics-only' && (
-          <p className="text-caption text-muted-foreground">
-            Sem acordes, nada é salvo como cifra: o texto só vale como letra.
-          </p>
-        )}
-        {warnings.length > 0 && (
-          <ul aria-label="Avisos da cifra" className="list-disc pl-5 text-sm text-destructive">
-            {warnings.map((w) => (
-              <li key={w}>{w}</li>
-            ))}
-          </ul>
-        )}
-        {chordpro && (
-          <section aria-label="Pré-visualização" className="rounded-xl border bg-card p-4">
-            <h2 className="section-label mb-2">Como vai ficar</h2>
-            <ChordSheet content={chordpro} style={{ fontSize: '17px' }} />
-          </section>
-        )}
-      </div>
+      </Step>
 
-      <div className="flex flex-col gap-1.5 sm:max-w-xs">
-        <Label htmlFor={`${id}-tom`}>Tom</Label>
-        <select
-          id={`${id}-tom`}
-          value={chosenKey}
-          aria-describedby={`${id}-tom-dica`}
-          onChange={(e) => {
-            setKeyTouched(true);
-            setValue('originalKey', e.target.value, { shouldDirty: true });
-          }}
-          className={selectClass}
-        >
-          <option value="">Não sei</option>
-          <KeyOptions />
-        </select>
-        <p id={`${id}-tom-dica`} className="text-caption text-muted-foreground">
-          {!keyTouched && suggestedKey
-            ? `Sugerido pelo primeiro acorde (${suggestedKey}). Pode trocar.`
-            : 'O tom em que a cifra foi escrita.'}
-        </p>
-      </div>
-
-      <section aria-labelledby={`${id}-ouvir`} className="flex flex-col gap-2">
-        <h2 id={`${id}-ouvir`} className="font-semibold">
-          Onde ouvir
-        </h2>
+      <Step number={3} title="Onde ouvir" headingId={`${id}-passo-3`}>
         <p className="text-caption text-muted-foreground">
           Links do YouTube, Spotify, Deezer ou outro (até {MAX_SONG_LINKS}).
         </p>
@@ -366,7 +480,14 @@ function NewSongForm({ canSetKey }: { canSetKey: boolean }) {
             if (url === autoLink?.url) setAutoLink(null);
           }}
         />
-      </section>
+        {videoQuery && (
+          <SearchShortcut
+            href={youtubeSearchUrl(videoQuery)}
+            label="Procurar no YouTube"
+            help="Copie o link do vídeo e cole no campo de link, aqui em “Onde ouvir”."
+          />
+        )}
+      </Step>
 
       <details className="group rounded-xl border bg-card">
         <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between rounded-xl px-4 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
@@ -404,20 +525,12 @@ function NewSongForm({ canSetKey }: { canSetKey: boolean }) {
 
       <FormError error={create.error} fallback="Não foi possível cadastrar a música." />
       {/* Espaço para a barra fixa não cobrir o fim do formulário. */}
-      <div aria-hidden="true" className="h-20" />
-      <div className="fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 border-t bg-card px-4 py-3 md:bottom-0 md:left-60 md:pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-        <div className="mx-auto max-w-[45rem]">
-          <Button
-            type="submit"
-            size="lg"
-            className="w-full"
-            disabled={create.isPending || savedId !== null}
-          >
-            <Music aria-hidden="true" />
-            {create.isPending ? 'Salvando…' : 'Salvar música'}
-          </Button>
-        </div>
-      </div>
+      <div aria-hidden="true" className="h-24" />
+      <NewSongActionBar
+        busy={busy}
+        disabled={lockedForSave}
+        onSaveAndAddAnother={() => void submit('another')()}
+      />
       {guard}
     </form>
   );
