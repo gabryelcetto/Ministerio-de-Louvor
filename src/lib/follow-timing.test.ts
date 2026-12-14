@@ -338,3 +338,20 @@ describe('marcar tempos', () => {
     expect(timingsOutdated('', fps)).toBe(false);
   });
 });
+
+describe('desempenho no pior caso', () => {
+  it('400 marcas contra 500 linhas reconciliam e localizam rápido', () => {
+    const fps = Array.from({ length: 500 }, (_, i) => `${(i % 120).toString(16).padStart(8, '0')}`);
+    const marks = Array.from({ length: 400 }, (_, i) => ({
+      line: i,
+      t: i * 2,
+      fp: fps[i] ?? '',
+    }));
+    const started = performance.now();
+    const result = reconcileMarks(marks, fps);
+    const index = timedIndex(result.times);
+    for (let t = 0; t < 900; t += 0.05) locate(index, t);
+    expect(performance.now() - started).toBeLessThan(1500);
+    expect(index.lines.length).toBeGreaterThan(0);
+  });
+});

@@ -210,3 +210,26 @@
     line-height: 1.5;
   }
 }
+
+/* Modo Acompanhar: a linha cantada agora é preenchida da esquerda para a direita. O avanço
+   (--follow-p, 0 a 1) é gravado direto no elemento pelo rAF, sem re-render por quadro. */
+.follow-line[data-active='true'] {
+  background-image: linear-gradient(
+    90deg,
+    var(--color-brand-soft) calc(var(--follow-p, 0) * 100%),
+    transparent calc(var(--follow-p, 0) * 100%)
+  );
+  box-shadow: inset 3px 0 0 var(--color-brand);
+  font-weight: 700;
+}
+.follow-line.follow-cursor {
+  background-color: var(--color-brand-soft);
+  box-shadow: inset 3px 0 0 var(--color-brand);
+  font-weight: 700;
+}
+@media (prefers-reduced-motion: reduce) {
+  .follow-line[data-active='true'] {
+    background-image: none;
+    background-color: var(--color-brand-soft);
+  }
+}

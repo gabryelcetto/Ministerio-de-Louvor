@@ -38,6 +38,19 @@ describe('public/_headers depois do build', () => {
     );
   });
 
+  it('script de fora: só a API do YouTube (modo Acompanhar), sem unsafe-inline/eval nem curinga', () => {
+    const script = policyOf(rendered)
+      .split(';')
+      .map((d) => d.trim())
+      .find((d) => d.startsWith('script-src'));
+    expect(script).toMatch(/^script-src 'self' https:\/\/www\.youtube\.com( 'sha256-[^']+')*$/);
+    // O endereço do script só vale para script: nenhum outro diretório o libera.
+    const others = policyOf(rendered)
+      .split(';')
+      .filter((d) => !d.trim().startsWith('script-src'));
+    expect(others.join(';')).not.toContain('https://www.youtube.com');
+  });
+
   it('imagens de fora: só as capas do YouTube e do Deezer', () => {
     const policy = policyOf(rendered);
     expect(policy).toContain('https://i.ytimg.com');
@@ -56,7 +69,7 @@ describe('public/_headers depois do build', () => {
     const headers = [...headersForAllPaths(template).values()]
       .join('\n')
       .replace(
-        /https:\/\/(www\.youtube-nocookie\.com|open\.spotify\.com|widget\.deezer\.com|i\.ytimg\.com|\*\.dzcdn\.net)/g,
+        /https:\/\/(www\.youtube-nocookie\.com|www\.youtube\.com|open\.spotify\.com|widget\.deezer\.com|i\.ytimg\.com|\*\.dzcdn\.net)/g,
         '',
       );
     expect(headers).not.toMatch(/supabase\.co|https?:\/\//);
