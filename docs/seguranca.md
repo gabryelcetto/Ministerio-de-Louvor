@@ -323,10 +323,38 @@ no console e **não bloqueia nada**.
 - `frame-src` libera só os três players da página da música (`youtube-nocookie.com`,
   `open.spotify.com` e `widget.deezer.com`). O iframe só existe depois do toque em "Ouvir", leva
   `sandbox` e o endereço é montado com o ID do link, nunca com a URL digitada.
+- `img-src` libera `https://i.ytimg.com` (miniaturas das sugestões do YouTube) e
+  `https://*.dzcdn.net` (capas da busca do Deezer; sem isso o navegador avisava a violação). Só
+  imagens: nenhum script nem conexão desses endereços. A URL da miniatura é sempre montada a partir
+  do ID do vídeo.
 - `Permissions-Policy`: `encrypted-media` é liberado só para o próprio app, `open.spotify.com` e
   `widget.deezer.com`. Sem isso o player não consegue tocar a música inteira nem para quem está
   logado. Os demais recursos continuam desligados.
 - O app instalado recebe os cabeçalhos novos quando a pessoa aceita a atualização.
+
+## Sugestões de links do YouTube
+
+Ação `links` da Edge Function `song-lookup` (migration `20261214120000_lookup_cache.sql`).
+
+- **Chave:** só o segredo `YOUTUBE_API_KEY` da função (Deno.env). Nunca no app, no repositório nem
+  em log: a URL do YouTube leva a chave, por isso os erros registram só o nome do serviço e o motivo
+  (`youtube: search respondeu 403`), nunca a URL nem o texto procurado. Restrinja a chave à
+  YouTube Data API v3 no Google Cloud.
+- **Quem chama:** `verify_jwt` continua ligado, `has_permission('songs.manage')` é conferido como o
+  próprio usuário, e só depois a função usa a service role, apenas para as RPCs abaixo.
+- **Cache e limite:** `lookup_cache` e `lookup_usage` têm RLS ligado, **nenhuma policy** e nenhum
+  privilégio para `anon`/`authenticated` (só `service_role`). As RPCs `lookup_cache_get`,
+  `lookup_cache_put` e `lookup_usage_take` são `security definer` com `search_path` vazio e execução
+  só para `service_role`. O `user_id` do limite vem do JWT validado, nunca do corpo. O pgTAP
+  `supabase/tests/lookup-cache.test.sql` e a verificação de API do E2E conferem que visitante,
+  integrante e admin não leem as tabelas nem executam as RPCs.
+- **Privacidade:** a chave do cache é um hash sha-256 do título, artista e duração (nada digitado
+  fica guardado); o cache dura 7 dias (o YouTube permite até 30); `lookup_usage` guarda só ID da
+  pessoa, dia e contagem, e some em 2 dias. Cache e uso são limpos de hora em hora (pg_cron).
+- **Erros:** falha do YouTube (chave inválida, API desligada, resposta fora do formato, tempo
+  esgotado) vira 502 genérico ("A busca está indisponível agora."). Cota (403 `quotaExceeded`, 429
+  ou o limite diário) **não** é erro: a resposta é `{ youtube: null, reason: 'quota' }`.
+- **Imagens:** as miniaturas vêm de `i.ytimg.com` (CSP `img-src`), com `referrerpolicy="no-referrer"`.
 
 ## Avisos do Security Advisor que são esperados
 

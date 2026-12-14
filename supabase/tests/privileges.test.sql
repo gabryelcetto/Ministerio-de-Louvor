@@ -50,6 +50,8 @@ select table_privs_are(
     when 'tour_progress' then array['SELECT'] -- escrita por coluna (abaixo)
     when 'song_links' then array['DELETE', 'SELECT'] -- escrita por coluna (abaixo)
     when 'login_attempts' then array[]::text[] -- só a service_role (limite de login)
+    when 'lookup_cache' then array[]::text[] -- só a service_role (sugestões de links)
+    when 'lookup_usage' then array[]::text[] -- só a service_role (limite diário de buscas)
     else array['DELETE', 'INSERT', 'SELECT', 'UPDATE']
   end::name[],
   format('authenticated: privilégios de tabela em %s', t.tablename)

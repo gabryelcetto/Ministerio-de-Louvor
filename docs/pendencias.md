@@ -609,22 +609,42 @@ alterna a velocidade ao lado do "Rolar" (custa largura da barra do áudio em 360
 "Salvar e adicionar outra" cobre o cadastro **em sequência** (uma por vez, mantendo a categoria).
 Importar uma lista de títulos de uma vez continua fora.
 
-### 108. Fases S e Q2 ainda não começaram — aguardam o merge do PR da Q1
+### 108. Fase Q2 (modo Acompanhar) aguarda o merge da Fase S
 
-O pedido original trazia três fases em ordem, com branches empilhadas. O `CLAUDE.md` (fluxo de
-19/11/2026) manda **não empilhar** e abrir cada PR direto para a `main`; na dúvida, a decisão foi
-seguir o `CLAUDE.md`. Como as duas fases seguintes mexem nas telas que a Q1 reorganizou, elas saem
-da `main` **depois do merge** do PR "organizar as telas de música":
+O `CLAUDE.md` (fluxo de 19/11/2026) manda **não empilhar** branches: cada fase sai da `main`
+atualizada. A Q1 (PR 39) foi mesclada e a Fase S está em PR; a Q2 sai da `main` **depois do merge da
+S** (as duas mexem na seção "Onde ouvir").
 
-- **Fase S — sugestões de links** (`feat/sugestoes-de-links`): action `links` na `song-lookup`
-  (YouTube Data API com o segredo `YOUTUBE_API_KEY` só no Supabase; sem chave, só os botões de
-  busca), pontuação pura e testada, migration `lookup_cache` + `lookup_usage` (RLS sem policies, só
-  `service_role`), botão "Procurar no Spotify", cartões "Sugestões" em "Onde ouvir", CSP
-  `img-src https://i.ytimg.com`, pgTAP e docs. **O dono cria a chave do Google.**
 - **Fase Q2 — modo Acompanhar** (`feat/modo-acompanhar`): migration `song_timings`, relógio
   `MediaClock` (YouTube IFrame API e áudio de referência), `locate`/reconciliação por `fp` em
   `src/lib/`, tela cheia com a linha atual iluminada, "Marcar tempos", CSP
   `script-src https://www.youtube.com`. Letra sincronizada (LRCLIB) fica na Q3.
+
+### 109. Fase S: o dono precisa criar a chave do YouTube — dono / baixo
+
+Sem a chave, o app funciona: o bloco "Sugestões" avisa que não está ativado e os botões "Procurar no
+YouTube" e "Procurar no Spotify" continuam. Para ativar, siga o passo a passo do README ("Sugestões
+de links do YouTube"): chave da YouTube Data API v3 no Google Cloud → `supabase secrets set
+YOUTUBE_API_KEY=...`. A cota gratuita (10.000 unidades/dia ≈ 99 buscas novas/dia para todo o
+ministério) é o limite real; cache de 7 dias e teto de 40 buscas por pessoa por dia a protegem.
+
+### 110. Fase S: falta só a conferência com a API real do YouTube — baixo
+
+No PR 40 o CI confirmou o que não dava para rodar localmente: pgTAP (`lookup-cache.test.sql`,
+`privileges.test.sql`), E2E com dados reais (`api-checks.mjs`: `links` sem chave responde
+`not_configured`; visitante e admin não leem `lookup_cache`/`lookup_usage` nem chamam as RPCs) e
+`deno check` (que pegou um erro de tipo, já corrigido). Ficam abertos: (a) uma busca **real** no
+YouTube depois que o dono criar a chave (item 109): a leitura das respostas segue o formato
+documentado de `search.list`/`videos.list` e os testes usam JSON inventado; (b) `database.types.ts`
+foi atualizado **à mão** para as duas tabelas e as três RPCs: compare com o artefato `e2e-output`
+(`database.types.generated.ts`) e, se houver diferença, troque pelo gerado.
+
+### 111. Fase S: a duração só entra quando a música veio da busca — baixo
+
+A pontuação por duração (±8%) usa a duração que o Deezer informa ao escolher uma sugestão na Nova
+música (e só enquanto título e artista continuam os escolhidos). Música digitada à mão e a página da
+música (que não guarda a duração) buscam sem ela: a pontuação cai para título, artista, canal e as
+palavras penalizadas. Guardar a duração na música exigiria uma coluna nova (fora desta fase).
 
 ## Resolvidas recentemente
 

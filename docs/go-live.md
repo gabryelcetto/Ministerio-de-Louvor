@@ -18,6 +18,10 @@
       `change-password`, `invite-member`, `reset-member-password`, `song-lookup`,
       `purge-old-recordings`, `send-push`.
 
+- [ ] (Opcional) Sugestões de links do YouTube: segredo `YOUTUBE_API_KEY` criado com
+      `npx.cmd supabase secrets set YOUTUBE_API_KEY=...` (passo a passo no README, "Sugestões de
+      links do YouTube"). Sem ele o app funciona; só as sugestões ficam desligadas.
+
 **Contas**
 
 - [ ] Pelo menos **dois** administradores ativos (se um perder o acesso, o outro redefine a senha).

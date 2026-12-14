@@ -21,7 +21,12 @@ export const FETCH_TIMEOUT_MS = 5000;
 export const USER_AGENT = 'Louvor-ADVOP/1.0 (github.com/gabryelcetto/Ministerio-de-Louvor)';
 
 /** Limite de leitura de cada resposta. A busca do LRCLIB traz 20 letras (~150 KB). */
-export const MAX_BYTES = { deezer: 256 * 1024, oembed: 64 * 1024, lrclib: 1024 * 1024 };
+export const MAX_BYTES = {
+  deezer: 256 * 1024,
+  oembed: 64 * 1024,
+  lrclib: 1024 * 1024,
+  youtube: 256 * 1024,
+};
 
 /** Diferença de duração aceita entre a música escolhida e a letra encontrada. */
 const DURATION_TOLERANCE_S = 3;
@@ -60,7 +65,11 @@ export interface SupportedLink {
 export type LookupInput =
   | { action: 'search'; q: string }
   | { action: 'link'; link: SupportedLink }
-  | { action: 'lyrics'; title: string; artist: string; durationSec?: number };
+  | { action: 'lyrics'; title: string; artist: string; durationSec?: number }
+  | { action: 'links'; title: string; artist: string; durationSec?: number };
+
+/** As ações que só consultam serviços de fora (`links` também usa o banco: _shared/youtube-links.ts). */
+export type PlainLookupInput = Exclude<LookupInput, { action: 'links' }>;
 
 export type LookupParse = { ok: true; value: LookupInput } | { ok: false; error: string };
 
@@ -154,7 +163,8 @@ export function parseLookupInput(raw: unknown): LookupParse {
       if (!link) return fail(UNSUPPORTED_LINK);
       return { ok: true, value: { action: 'link', link } };
     }
-    case 'lyrics': {
+    case 'lyrics':
+    case 'links': {
       const title = text(body.title);
       const artist = text(body.artist);
       if (!title || title.length > TITLE_MAX || artist.length > TITLE_MAX) {
@@ -165,7 +175,7 @@ export function parseLookupInput(raw: unknown): LookupParse {
         typeof seconds === 'number' && seconds >= 1 && seconds <= 36_000
           ? Math.round(seconds)
           : undefined;
-      return { ok: true, value: { action: 'lyrics', title, artist, durationSec } };
+      return { ok: true, value: { action: body.action, title, artist, durationSec } };
     }
     default:
       return fail(INVALID_INPUT);
@@ -345,7 +355,7 @@ export class UpstreamError extends Error {
   }
 }
 
-async function readLimited(response: Response, maxBytes: number): Promise<string> {
+export async function readLimited(response: Response, maxBytes: number): Promise<string> {
   const reader = response.body?.getReader();
   if (!reader) return '';
   const decoder = new TextDecoder();
@@ -451,7 +461,7 @@ async function findLyrics(
 
 /** Executa uma entrada já validada. Falha de serviço de fora sai como `UpstreamError`. */
 export function runLookup(
-  input: LookupInput,
+  input: PlainLookupInput,
   deps: LookupDeps,
 ): Promise<SearchResponse | LinkResponse | LyricsResponse> {
   switch (input.action) {

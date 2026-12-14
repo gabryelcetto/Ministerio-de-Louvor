@@ -7,11 +7,16 @@
  *    (ou conta inativa), 403. Não usa a service role.
  * 3. Valida a entrada e consulta só hosts fixos (_shared/song-lookup.ts). Falha de fora → 502.
  *
- * Nunca registre em log o que foi procurado.
+ * A ação `links` (sugestões do YouTube, _shared/youtube-links.ts) é a única que usa a service role:
+ * só para as RPCs `lookup_cache_*` e `lookup_usage_take`, que nem o app nem o `anon` executam. O
+ * `user_id` do limite diário vem do JWT já validado, nunca do corpo do pedido. A chave do YouTube
+ * é o segredo `YOUTUBE_API_KEY`; sem ela a ação responde `reason: 'not_configured'`.
+ *
+ * Nunca registre em log o que foi procurado (nem a chave, nem a URL do YouTube, que a leva).
  *
  * Deploy: `npx supabase functions deploy song-lookup` (ver README).
  */
-import { createClient } from 'npm:@supabase/supabase-js@2.119.1';
+import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.119.1';
 import {
   INVALID_INPUT,
   LOOKUP_FAILED,
@@ -19,6 +24,12 @@ import {
   runLookup,
   UpstreamError,
 } from '../_shared/song-lookup.ts';
+import {
+  DAILY_SEARCH_CAP,
+  runLinks,
+  YOUTUBE_KEY_NAME,
+  type LinksDeps,
+} from '../_shared/youtube-links.ts';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -45,6 +56,42 @@ function env(name: string): string {
   const value = Deno.env.get(name);
   if (!value) throw new Error(`Variável de ambiente ausente: ${name}`);
   return value;
+}
+
+const NO_SESSION = { auth: { persistSession: false, autoRefreshToken: false } };
+
+/**
+ * Cache e limite diário da ação `links`, pelas RPCs só da service role. O cliente é criado na
+ * primeira vez que algum dos dois é usado (sem a chave do YouTube, nenhum é).
+ */
+function linksDeps(userId: string): LinksDeps {
+  let admin: SupabaseClient | null = null;
+  const db = () =>
+    (admin ??= createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), NO_SESSION));
+  return {
+    fetch,
+    apiKey: Deno.env.get(YOUTUBE_KEY_NAME),
+    cache: {
+      async get(key) {
+        const { data, error } = await db().rpc('lookup_cache_get', { p_key: key });
+        if (error) throw new Error('cache');
+        return data;
+      },
+      async put(key, payload) {
+        const { error } = await db().rpc('lookup_cache_put', { p_key: key, p_payload: payload });
+        if (error) throw new Error('cache');
+      },
+    },
+    async takeSearch() {
+      const { data, error } = await db().rpc('lookup_usage_take', {
+        p_user: userId,
+        p_cap: DAILY_SEARCH_CAP,
+      });
+      // Sem saber quantas buscas a pessoa já fez, não gasta a cota do projeto: falha.
+      if (error) throw new Error('limite');
+      return data === true;
+    },
+  };
 }
 
 Deno.serve(async (req) => {
@@ -80,6 +127,9 @@ Deno.serve(async (req) => {
     const parsed = parseLookupInput(body);
     if (!parsed.ok) return fail(400, parsed.error);
 
+    if (parsed.value.action === 'links') {
+      return json(200, await runLinks(parsed.value, linksDeps(userData.user.id)));
+    }
     return json(200, await runLookup(parsed.value, { fetch }));
   } catch (error) {
     if (error instanceof UpstreamError) {

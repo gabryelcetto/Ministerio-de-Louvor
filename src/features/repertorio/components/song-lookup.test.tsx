@@ -429,11 +429,13 @@ describe('nova música: letra e cifra separadas', () => {
 describe('nova música: atalhos de busca', () => {
   const link = (name: RegExp) => screen.queryByRole('link', { name }) as HTMLAnchorElement | null;
   const YOUTUBE = /^Procurar no YouTube/;
+  const SPOTIFY = /^Procurar no Spotify/;
   const CHORDS = /^Procurar a cifra na internet/;
 
   it('só aparecem quando há o que procurar, com o texto codificado e em outra aba', async () => {
     const { type } = await open({ search: () => ({ results: [] }) });
     expect(link(YOUTUBE)).toBeNull();
+    expect(link(SPOTIFY)).toBeNull();
     expect(link(CHORDS)).toBeNull();
 
     fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'Pão & Vida #1?' } });
@@ -445,11 +447,14 @@ describe('nova música: atalhos de busca', () => {
     expect(link(CHORDS)!.getAttribute('href')).toBe(
       `https://www.google.com/search?q=cifra+${encoded}`,
     );
-    for (const anchor of [link(YOUTUBE)!, link(CHORDS)!]) {
+    expect(link(SPOTIFY)!.getAttribute('href')).toBe(`https://open.spotify.com/search/${encoded}`);
+    for (const anchor of [link(YOUTUBE)!, link(SPOTIFY)!, link(CHORDS)!]) {
       expect(anchor.getAttribute('target')).toBe('_blank');
       expect(anchor.getAttribute('rel')).toBe('noopener noreferrer');
     }
-    expect(screen.getByText(/Copie o link do vídeo e cole no campo de link/)).toBeTruthy();
+    expect(
+      screen.getByText(/Copie o link do vídeo ou da música e cole no campo de link/),
+    ).toBeTruthy();
     expect(screen.getByText('Copie a cifra e cole no campo “Cifra (acordes)”.')).toBeTruthy();
 
     // O que está sendo buscado na caixa vale mais que o formulário, no atalho do vídeo.

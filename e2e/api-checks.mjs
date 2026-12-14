@@ -309,6 +309,35 @@ const admin = await login('admin@demo.local');
   const refused = await call(member, outside);
   check(refused === 400, 'integrante: song-lookup recusa link de outro site', `${refused}`);
 
+  // Sugestões de links: sem YOUTUBE_API_KEY no ambiente de teste, a função só avisa que não está
+  // configurada (nada de chamada ao YouTube, nada gravado no banco).
+  const { data: session } = await member.auth.getSession();
+  const linksRes = await fetch(`${API_URL}/functions/v1/song-lookup`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: ANON_KEY,
+      Authorization: `Bearer ${session.session.access_token}`,
+    },
+    body: JSON.stringify({
+      action: 'links',
+      title: 'Música de exemplo',
+      artist: 'Banda de exemplo',
+    }),
+  });
+  const linksBody = await linksRes.json().catch(() => null);
+  check(
+    linksRes.status === 200 &&
+      linksBody?.youtube === null &&
+      linksBody?.reason === 'not_configured',
+    'integrante: links sem YOUTUBE_API_KEY responde not_configured',
+    `${linksRes.status} ${JSON.stringify(linksBody)}`,
+  );
+  const badLinks = await call(member, { action: 'links', title: '', artist: 'x' });
+  check(badLinks === 400, 'integrante: links recusa título vazio', `${badLinks}`);
+  const anonLinks = await call(null, { action: 'links', title: 'x', artist: 'y' });
+  check(anonLinks === 401, 'sem login: links responde 401', `${anonLinks}`);
+
   const userId = (await member.auth.getUser()).data.user.id;
   const deny = { user_id: userId, permission_key: 'songs.manage', effect: 'deny' };
   const { error } = await admin.from('user_permissions').insert(deny);
@@ -1204,6 +1233,22 @@ async function callReset(client, body) {
       Boolean(rpc.error) && Boolean(table.error),
       `${who}: não zera o limite de login nem lê a tabela`,
       `${rpc.error?.code ?? 'sem erro'} ${table.error?.code ?? 'sem erro'}`,
+    );
+  }
+
+  // Sugestões de links: cache e limite diário só da service_role.
+  for (const [who, client] of [
+    ['visitante', anon],
+    ['admin', admin],
+  ]) {
+    const cache = await client.from('lookup_cache').select('key');
+    const usage = await client.from('lookup_usage').select('user_id');
+    const take = await client.rpc('lookup_usage_take', { p_user: crypto.randomUUID(), p_cap: 40 });
+    const put = await client.rpc('lookup_cache_put', { p_key: 'x', p_payload: {} });
+    check(
+      Boolean(cache.error) && Boolean(usage.error) && Boolean(take.error) && Boolean(put.error),
+      `${who}: não lê o cache nem o limite de sugestões, nem grava neles`,
+      [cache, usage, take, put].map((r) => r.error?.code ?? 'sem erro').join(' '),
     );
   }
 }

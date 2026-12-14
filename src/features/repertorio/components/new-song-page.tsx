@@ -23,9 +23,11 @@ import {
 import { useSongCategories } from '../api';
 import { chordSheetWarnings } from '../editor-checks';
 import { newSongSchema, useCreateSong } from '../song-data';
-import { chordSearchUrl, youtubeSearchUrl } from '../song-lookup';
+import { chordSearchUrl } from '../song-lookup';
 import { ChordSheet } from './chord-sheet';
 import { NewSongActionBar, SheetTabs, Step, type SheetTab } from './new-song-parts';
+import { LinkSuggestions } from './link-suggestions';
+import { ListenSearchButtons } from './listen-search-buttons';
 import { SearchShortcut } from './search-shortcut';
 import { KeyOptions, selectClass } from './song-data-fields';
 import { SongLinksField } from './song-links-field';
@@ -109,6 +111,12 @@ function NewSongForm({ canSetKey }: { canSetKey: boolean }) {
   // `deezer`: veio da sugestão escolhida, e não de um link colado.
   const [autoLink, setAutoLink] = useState<{ url: string; deezer: boolean } | null>(null);
   const [videoQuery, setVideoQuery] = useState('');
+  // Música escolhida na busca: a duração melhora a pontuação das sugestões do YouTube.
+  const [chosenSong, setChosenSong] = useState<{
+    title: string;
+    artist: string;
+    durationSec: number;
+  } | null>(null);
 
   // "Salvar e adicionar outra": a música salva (aviso com link), a categoria que continua e o
   // recomeço da caixa de busca (nova `key`) com o foco de volta nela.
@@ -170,9 +178,15 @@ function NewSongForm({ canSetKey }: { canSetKey: boolean }) {
     // Busca nova desfaz o link da sugestão anterior; esvaziar a caixa tira também o colado.
     else if (autoLink && (emptied || autoLink.deezer)) putAutoLink('');
   };
-  const fillFromSearch = (song: { title: string; artist: string; deezerUrl: string }) => {
+  const fillFromSearch = (song: {
+    title: string;
+    artist: string;
+    deezerUrl: string;
+    durationSec: number;
+  }) => {
     setValue('title', song.title, { shouldValidate: Boolean(errors.title) });
     setValue('artist', song.artist);
+    setChosenSong({ title: song.title, artist: song.artist, durationSec: song.durationSec });
     // O Deezer só entra em lista vazia (ou no lugar do que a própria busca pôs).
     if (links.every((link) => autoLink?.deezer && link === autoLink.url)) {
       putAutoLink(song.deezerUrl, true);
@@ -221,6 +235,7 @@ function NewSongForm({ canSetKey }: { canSetKey: boolean }) {
     setLinks([]);
     setLinkDraft('');
     setAutoLink(null);
+    setChosenSong(null);
     setVideoQuery('');
     create.reset();
     setSearchKey((key) => key + 1);
@@ -480,13 +495,22 @@ function NewSongForm({ canSetKey }: { canSetKey: boolean }) {
             if (url === autoLink?.url) setAutoLink(null);
           }}
         />
-        {videoQuery && (
-          <SearchShortcut
-            href={youtubeSearchUrl(videoQuery)}
-            label="Procurar no YouTube"
-            help="Copie o link do vídeo e cole no campo de link, aqui em “Onde ouvir”."
-          />
-        )}
+        <LinkSuggestions
+          title={fields.title ?? ''}
+          artist={fields.artist ?? ''}
+          // Só vale enquanto título e artista continuam os da música escolhida.
+          durationSec={
+            chosenSong && chosenSong.title === fields.title && chosenSong.artist === fields.artist
+              ? chosenSong.durationSec || undefined
+              : undefined
+          }
+          links={links}
+          onAdd={(url) => setLinks([...links, url])}
+        />
+        <ListenSearchButtons
+          query={videoQuery}
+          help="Copie o link do vídeo ou da música e cole no campo de link, aqui em “Onde ouvir”."
+        />
       </Step>
 
       <details className="group rounded-xl border bg-card">

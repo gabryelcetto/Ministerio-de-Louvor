@@ -49,7 +49,13 @@ export function SongLookupBox({
   /** A caixa mudou: o link colado nela (ou `null`) e se ficou vazia. */
   onSearchEdit: (pasted: string | null, emptied: boolean) => void;
   /** `deezerUrl` vem vazio quando há um link colado na caixa. */
-  onChoose: (song: { title: string; artist: string; deezerUrl: string }) => void;
+  onChoose: (song: {
+    title: string;
+    artist: string;
+    deezerUrl: string;
+    /** Em segundos (0 = o Deezer não informou). */
+    durationSec: number;
+  }) => void;
   onUseLyrics: (lyrics: string) => void;
   /** "Cadastrar manualmente": o texto que deve ir para o título (pode ser vazio). */
   onManual: (title: string) => void;
@@ -106,7 +112,12 @@ export function SongLookupBox({
     setSelected(song);
     // "?? ''": uma função ainda não republicada não devolve deezerUrl.
     const deezerUrl = link ? '' : (song.deezerUrl ?? '');
-    onChoose({ title, artist: song.artist, deezerUrl });
+    onChoose({
+      title,
+      artist: song.artist,
+      deezerUrl,
+      durationSec: song.durationSec ?? 0,
+    });
   };
 
   const goManual = () => {

@@ -16,7 +16,7 @@ import {
   UpstreamError,
   USER_AGENT,
   type FetchLike,
-  type LookupInput,
+  type PlainLookupInput,
 } from '../../supabase/functions/_shared/song-lookup.ts';
 
 describe('limpeza de títulos', () => {
@@ -267,10 +267,46 @@ function fakeFetch(...replies: Response[]) {
   return { fetch, calls };
 }
 
+describe('entrada da ação links', () => {
+  it('aceita título, artista e duração', () => {
+    expect(
+      parseLookupInput({
+        action: 'links',
+        title: ' Luz da Manhã ',
+        artist: 'Banda',
+        durationSec: 247.4,
+      }),
+    ).toEqual({
+      ok: true,
+      value: { action: 'links', title: 'Luz da Manhã', artist: 'Banda', durationSec: 247 },
+    });
+  });
+
+  it('o artista é opcional e a duração inválida some', () => {
+    expect(parseLookupInput({ action: 'links', title: 'Luz', durationSec: -5 })).toEqual({
+      ok: true,
+      value: { action: 'links', title: 'Luz', artist: '', durationSec: undefined },
+    });
+  });
+
+  it('recusa título vazio ou grande demais e artista grande demais', () => {
+    for (const body of [
+      { action: 'links', title: '', artist: 'x' },
+      { action: 'links', title: '   ', artist: 'x' },
+      { action: 'links', title: 'x'.repeat(201), artist: 'x' },
+      { action: 'links', title: 'x', artist: 'y'.repeat(201) },
+      { action: 'links', title: 42, artist: 'x' },
+    ]) {
+      expect(parseLookupInput(body).ok).toBe(false);
+    }
+  });
+});
+
 describe('consultas', () => {
-  const input = (raw: unknown): LookupInput => {
+  const input = (raw: unknown): PlainLookupInput => {
     const parsed = parseLookupInput(raw);
     if (!parsed.ok) throw new Error(parsed.error);
+    if (parsed.value.action === 'links') throw new Error('a ação links é testada em youtube-links');
     return parsed.value;
   };
   const search = input({ action: 'search', q: 'luz & paz?' });

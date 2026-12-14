@@ -34,7 +34,9 @@ export function SongListenPanel({
         followSemitones={followSemitones}
         shownKey={shownKey}
       />
-      {canManageSongs && <SongLinksSection songId={song.id} links={links} />}
+      {canManageSongs && (
+        <SongLinksSection songId={song.id} title={song.title} artist={song.artist} links={links} />
+      )}
     </div>
   );
 }
