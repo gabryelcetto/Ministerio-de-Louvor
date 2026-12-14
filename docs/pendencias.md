@@ -583,6 +583,49 @@ Continua no banco para apps antigos; um trigger copia para `song_links` o que ai
 nela. Endereços antigos que não começam com http(s) não foram copiados. Remover a coluna só numa
 migration futura, depois que todos estiverem no app novo.
 
+### 104. Fase Q1: dock e barra fixa em celulares de verdade — dono / médio
+
+- **O quê:** conferido no Chromium em 360×800 com banco de mentira. Falta tocar num Android barato e
+  num iPhone: altura do dock de 2 linhas com o teclado fechado, a barra "Salvar" com a área segura,
+  o foco voltando à busca depois de "Salvar e adicionar outra" (teclado aberto) e o leitor de tela
+  anunciando "Música salva".
+- **O que fazer:** seguir o passo a passo do PR da Fase Q1 e marcar em
+  [`teste-em-celulares.md`](teste-em-celulares.md).
+
+### 105. Fase Q1: roteiros E2E ajustados, mas não executados aqui — baixo
+
+`e2e/fluxos.mjs` e `e2e/qa.mjs` passaram a abrir as abas "Ouvir" e "Detalhes" (cifra, player,
+áudios de referência e velocidade da rolagem). Rodam no workflow **E2E (dados reais)** do PR; se
+algum seletor falhar, ajustar lá.
+
+### 106. A velocidade da rolagem mudou de lugar — baixo
+
+As 3 velocidades (Lenta/Média/Rápida) saíram do dock (para caber em 2 linhas) e estão em
+**Detalhes → Leitura**. Se a equipe sentir falta delas no dock, dá para voltar com um chip que
+alterna a velocidade ao lado do "Rolar" (custa largura da barra do áudio em 360 px).
+
+### 107. Cadastro de várias músicas de uma vez: só em parte (ver 99)
+
+"Salvar e adicionar outra" cobre o cadastro **em sequência** (uma por vez, mantendo a categoria).
+Importar uma lista de títulos de uma vez continua fora.
+
+### 108. Fases S e Q2 ainda não começaram — aguardam o merge do PR da Q1
+
+O pedido original trazia três fases em ordem, com branches empilhadas. O `CLAUDE.md` (fluxo de
+19/11/2026) manda **não empilhar** e abrir cada PR direto para a `main`; na dúvida, a decisão foi
+seguir o `CLAUDE.md`. Como as duas fases seguintes mexem nas telas que a Q1 reorganizou, elas saem
+da `main` **depois do merge** do PR "organizar as telas de música":
+
+- **Fase S — sugestões de links** (`feat/sugestoes-de-links`): action `links` na `song-lookup`
+  (YouTube Data API com o segredo `YOUTUBE_API_KEY` só no Supabase; sem chave, só os botões de
+  busca), pontuação pura e testada, migration `lookup_cache` + `lookup_usage` (RLS sem policies, só
+  `service_role`), botão "Procurar no Spotify", cartões "Sugestões" em "Onde ouvir", CSP
+  `img-src https://i.ytimg.com`, pgTAP e docs. **O dono cria a chave do Google.**
+- **Fase Q2 — modo Acompanhar** (`feat/modo-acompanhar`): migration `song_timings`, relógio
+  `MediaClock` (YouTube IFrame API e áudio de referência), `locate`/reconciliação por `fp` em
+  `src/lib/`, tela cheia com a linha atual iluminada, "Marcar tempos", CSP
+  `script-src https://www.youtube.com`. Letra sincronizada (LRCLIB) fica na Q3.
+
 ## Resolvidas recentemente
 
 - **100 (privacidade citar o player):** incluído no texto, na versão `2026-12.5`, junto com

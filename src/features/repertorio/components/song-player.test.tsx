@@ -186,18 +186,40 @@ describe('página da música: onde ouvir', () => {
 
   const manage = () => screen.queryByText(/^Links de onde ouvir/);
 
-  it('player antes da letra, sem carregar nada de fora ao abrir', async () => {
-    openSong();
+  it('o player fica na aba Ouvir, sem carregar nada de fora ao abrir', async () => {
+    const { user } = openSong();
     await findHeading('Grande é o Senhor');
-    const region = screen.getByRole('region', { name: 'Onde ouvir' });
-    const content = screen.getByRole('tablist', { name: 'Conteúdo da música' });
-    expect(region.compareDocumentPosition(content) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Na cifra não há nada de som à vista.
+    expect(screen.queryByRole('region', { name: 'Onde ouvir' })).toBeNull();
+    await user.click(screen.getByRole('tab', { name: 'Ouvir' }));
+    expect(screen.getByRole('region', { name: 'Onde ouvir' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ouvir' })).toBeTruthy();
     expect(iframes()).toHaveLength(0);
+  });
+
+  it('o player aberto continua tocando (mesmo iframe) ao ler a cifra e fecha pelo botão', async () => {
+    const { user } = openSong();
+    await findHeading('Grande é o Senhor');
+    await user.click(screen.getByRole('tab', { name: 'Ouvir' }));
+    await user.click(screen.getByRole('button', { name: 'Ouvir' }));
+    const frame = iframes()[0]!;
+    await user.click(screen.getByRole('tab', { name: 'Cifra' }));
+    // O vídeo continua à vista (regras do YouTube) e é o mesmo elemento: não recarrega.
+    expect(iframes()[0]).toBe(frame);
+    const region = screen.getByRole('region', { name: 'Onde ouvir' });
+    expect(region.className).toContain('sticky');
+    // A escolha de plataforma e o "Abrir em" só aparecem em Ouvir.
+    expect(screen.queryByRole('tablist', { name: 'Plataforma' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Abrir em/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Fechar player' }));
+    expect(iframes()).toHaveLength(0);
+    expect(screen.queryByRole('region', { name: 'Onde ouvir' })).toBeNull();
   });
 
   it('quem edita adiciona e remove links; plataforma e autor ficam com o banco', async () => {
     const { user } = openSong();
     await findHeading('Grande é o Senhor');
+    await user.click(screen.getByRole('tab', { name: 'Ouvir' }));
     await user.click(manage()!);
     expect(manage()!.textContent).toBe('Links de onde ouvir (2 de 5)');
     fireEvent.change(screen.getByLabelText('Adicionar link'), { target: { value: DEEZER } });
@@ -219,8 +241,9 @@ describe('página da música: onde ouvir', () => {
   });
 
   it('sem songs.manage: ouve, mas não vê a edição dos links', async () => {
-    openSong('member', false);
+    const { user } = openSong('member', false);
     await findHeading('Grande é o Senhor');
+    await user.click(screen.getByRole('tab', { name: 'Ouvir' }));
     expect(screen.getByRole('region', { name: 'Onde ouvir' })).toBeTruthy();
     expect(manage()).toBeNull();
   });
@@ -285,10 +308,15 @@ describe('página da música: rolagem automática', () => {
     expect(scrollBy).not.toHaveBeenCalled();
   });
 
-  it('muda a velocidade e lembra dela', async () => {
-    await start();
-    fireEvent.click(controls().getByRole('radio', { name: 'Rápida' }));
+  it('a velocidade escolhida em Detalhes vale para o "Rolar" e fica guardada', async () => {
+    const { user } = openSong();
+    await findHeading('Grande é o Senhor');
+    // O dock não tem mais as 3 velocidades (cabe em 2 linhas): a escolha mora em Detalhes.
+    expect(screen.queryByRole('radio', { name: 'Rápida' })).toBeNull();
+    await user.click(screen.getByRole('tab', { name: 'Detalhes' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Rápida' }));
     expect(localStorage.getItem(SCROLL_SPEED_STORAGE_KEY)).toBe('rapida');
+    fireEvent.click(controls().getByRole('button', { name: 'Rolar' }));
     run(3);
     expect(scrollBy).toHaveBeenCalledWith({ top: 4, behavior: 'instant' });
   });
@@ -309,7 +337,7 @@ describe('página da música: rolagem automática', () => {
 
   it('tocar nos próprios controles ou outra tecla não para', async () => {
     await start();
-    fireEvent.pointerDown(controls().getByRole('radio', { name: 'Lenta' }));
+    fireEvent.pointerDown(controls().getByRole('button', { name: 'Parar' }));
     fireEvent.keyDown(document.body, { key: 'a' });
     expect(controls().getByRole('button', { name: 'Parar' })).toBeTruthy();
   });

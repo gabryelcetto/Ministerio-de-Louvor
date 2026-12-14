@@ -22,7 +22,7 @@ describe('baixar e compartilhar áudios', () => {
     ) {
       hrefs.push(`${this.download}|${this.href}`);
     });
-    const { user } = renderApp(`/repertorio/${SONG_ID}`, { as: 'member' });
+    const { user } = renderApp(`/repertorio/${SONG_ID}?aba=ouvir`, { as: 'member' });
     await findHeading('Grande é o Senhor');
     await user.click(await screen.findByRole('button', { name: /Baixar.*Voz guia/ }));
     await waitFor(() => expect(hrefs).toHaveLength(1));
@@ -34,7 +34,7 @@ describe('baixar e compartilhar áudios', () => {
 
   it('sem compartilhar arquivo: copia o link (vale por 1 hora)', async () => {
     const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
-    const { user } = renderApp(`/repertorio/${SONG_ID}`, { as: 'member' });
+    const { user } = renderApp(`/repertorio/${SONG_ID}?aba=ouvir`, { as: 'member' });
     await findHeading('Grande é o Senhor');
     await user.click(await screen.findByRole('button', { name: /Compartilhar.*Voz guia/ }));
     expect(await screen.findByText('Link copiado. Ele vale por 1 hora.')).toBeTruthy();
@@ -52,7 +52,7 @@ describe('baixar e compartilhar áudios', () => {
       configurable: true,
     });
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(new Blob(['abc']))));
-    const { user } = renderApp(`/repertorio/${SONG_ID}`, { as: 'member' });
+    const { user } = renderApp(`/repertorio/${SONG_ID}?aba=ouvir`, { as: 'member' });
     await findHeading('Grande é o Senhor');
     await user.click(await screen.findByRole('button', { name: /Compartilhar.*Voz guia/ }));
     await waitFor(() => expect(shared).toHaveLength(1));

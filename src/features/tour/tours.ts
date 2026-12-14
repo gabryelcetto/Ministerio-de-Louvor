@@ -145,14 +145,14 @@ export const TOURS: Record<TourKey, TourDefinition> = {
     key: 'musica',
     label: 'Música',
     path: '/repertorio',
-    version: 1,
+    version: 2,
     steps: [
       {
         id: 'abas',
         since: 1,
         target: 'musica-abas',
-        title: 'Cifra e letra',
-        body: 'Alterne entre a cifra e só a letra.',
+        title: 'Cifra, letra, som e detalhes',
+        body: 'Alterne entre Cifra, Letra, Ouvir e Detalhes (dados da música, tom oficial e histórico).',
       },
       {
         id: 'tom',
@@ -169,11 +169,11 @@ export const TOURS: Record<TourKey, TourDefinition> = {
         body: 'Toque em “Aa” para aumentar ou diminuir o texto.',
       },
       {
-        id: 'audios',
-        since: 1,
-        target: 'musica-audios',
-        title: 'Áudios de referência',
-        body: 'Ouça os áudios da música ou grave um para o ministério.',
+        id: 'ouvir',
+        since: 2,
+        target: 'musica-ouvir',
+        title: 'Ouvir',
+        body: 'Aqui ficam o vídeo, os links e os áudios de referência. Dá para gravar um áudio para o ministério.',
       },
       {
         id: 'menu',

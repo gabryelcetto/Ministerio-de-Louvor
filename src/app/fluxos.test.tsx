@@ -173,6 +173,8 @@ describe('repertório', () => {
     expect((await screen.findByText(/O app entendeu/)).textContent).toContain(
       'acordes em cima da letra',
     );
+    // A letra é a aba aberta; a cifra (com a prévia e o tom) fica na aba "Cifra".
+    await user.click(screen.getByRole('tab', { name: 'Cifra' }));
     expect(screen.getByRole('region', { name: 'Pré-visualização' })).toBeTruthy();
     // Primeiro acorde da cifra: Em.
     expect((screen.getByLabelText('Tom') as HTMLSelectElement).value).toBe('Em');

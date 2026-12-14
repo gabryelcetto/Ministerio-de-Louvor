@@ -1,25 +1,9 @@
-import {
-  Archive,
-  ArchiveRestore,
-  ChevronLeft,
-  ChevronRight,
-  History,
-  KeyRound,
-  Mic,
-  Minus,
-  Pencil,
-  Plus,
-  RotateCcw,
-  SquarePen,
-  Trash2,
-} from 'lucide-react';
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
-import { FormError } from '@/components/common/form-error';
 import { ErrorState, LoadingState } from '@/components/common/states';
-import { OverflowMenu, type OverflowMenuItem } from '@/components/layout/overflow-menu';
+import { OverflowMenu } from '@/components/layout/overflow-menu';
 import { ScreenHeader } from '@/components/layout/screen-header';
-import { ReferenceAudios, SongAudioBar, SongAudioProvider, useSongAudio } from '@/features/audio';
+import { SongAudioProvider } from '@/features/audio';
 import { usePermission } from '@/features/auth';
 import {
   setlistPosition,
@@ -28,44 +12,34 @@ import {
   useEventDetail,
 } from '@/features/escalas';
 import { TourHelpButton } from '@/features/tour';
-import { Button } from '@/components/ui/button';
-import { useSingleFlight } from '@/hooks/use-single-flight';
 import { useWakeLock } from '@/hooks/use-wake-lock';
 import { shortestSemitones } from '@/lib/audio/semitones';
+import { LABELS } from '@/lib/messages';
 import {
+  isSongTab,
   nextTextSize,
+  parseSongPageTab,
   readLastTab,
   readTextSize,
   saveLastTab,
   saveTextSize,
   TEXT_SIZES,
-  type SongTab,
+  type SongPageTab,
   type TextSizeIndex,
 } from '@/lib/reading-prefs';
-import { MAX_SONG_LINKS } from '@/lib/song-links';
-import { cn } from '@/lib/utils';
 import { useFavorites, useSong, type SongDetail } from '../api';
-import { useAddSongLink, useRemoveSongLink } from '../song-links';
-import { AutoScroll } from './auto-scroll';
+import { currentKey, normalizeSemitones, semitonesTo, sheetBaseKey } from '../song-key';
 import { FavoriteToggle } from './favorite-toggle';
-import { PlayedIn } from './played-in';
-import { chordProToLyrics } from '../editor-checks';
-import {
-  currentKey,
-  formatSemitones,
-  keyOptions,
-  normalizeSemitones,
-  semitonesTo,
-  sheetBaseKey,
-  transposeLegend,
-} from '../song-key';
-import { ChordSheet } from './chord-sheet';
 import { DeleteSongDialog } from './delete-song-dialog';
-import { ArchiveSongDialog, SongDataEditor } from './song-data-editor';
-import { ChordsEditor, LyricsEditor, OfficialKeyEditor } from './song-editors';
-import { SongLinksField } from './song-links-field';
+import { ArchiveSongDialog } from './song-data-editor';
+import { SongDetailsPanel } from './song-details-panel';
+import { SongListenPanel } from './song-listen-panel';
+import { buildSongMenu, type SongEditing } from './song-menu';
 import { SongPlayer } from './song-player';
-import { LABELS } from '@/lib/messages';
+import { SongPlayDock } from './song-play-dock';
+import { SongSequenceNav } from './song-sequence-nav';
+import { ChordsPanel, LyricsPanel } from './song-sheet';
+import { SongTabs } from './song-tabs';
 
 /** Tela da música ("modo tocar"). */
 export function SongPage() {
@@ -95,20 +69,47 @@ export function SongPage() {
   return <SongView key={query.data.id} song={query.data} />;
 }
 
-type Editing = 'letra' | 'cifra' | 'tom' | 'dados' | null;
-
-const SAVED_MESSAGE: Record<Exclude<Editing, null>, string> = {
+const SAVED_MESSAGE: Record<SongEditing, string> = {
   letra: 'Letra salva.',
   cifra: 'Cifra salva.',
   tom: 'Tom oficial salvo.',
   dados: 'Dados da música salvos.',
 };
 
+/** Aba onde cada edição acontece. */
+const EDITING_TAB: Record<SongEditing, SongPageTab> = {
+  letra: 'letra',
+  cifra: 'cifra',
+  tom: 'detalhes',
+  dados: 'detalhes',
+};
+
+/** Leva o foco ao botão "Gravar" dos áudios de referência (que aparecem com a aba Ouvir). */
+function focusRecordButton(onFound: () => void): () => void {
+  let frame = 0;
+  let tries = 0;
+  const find = () => {
+    const section = document.getElementById('audios-referencia');
+    const button = section?.querySelector<HTMLButtonElement>('button[data-gravar]');
+    if (section && button) {
+      section.scrollIntoView({ block: 'start' });
+      button.focus();
+      onFound();
+    } else if (tries++ < 60) {
+      frame = requestAnimationFrame(find);
+    } else {
+      onFound();
+    }
+  };
+  find();
+  return () => cancelAnimationFrame(frame);
+}
+
 function SongView({ song }: { song: SongDetail }) {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const [size, setSizeState] = useState<TextSizeIndex>(() => readTextSize());
-  const [editing, setEditing] = useState<Editing>(null);
+  const [editing, setEditing] = useState<SongEditing | null>(null);
   const [archiving, setArchiving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -123,13 +124,8 @@ function SongView({ song }: { song: SongDetail }) {
   // Modo tocar: a tela não apaga enquanto a música está aberta (quando o aparelho deixa).
   useWakeLock(editing === null);
 
-  const tabParam = params.get('aba');
-  const tab: SongTab =
-    tabParam === 'cifra' || tabParam === 'letra'
-      ? tabParam
-      : !song.chords
-        ? 'letra'
-        : (readLastTab() ?? 'cifra');
+  const tab: SongPageTab =
+    parseSongPageTab(params.get('aba')) ?? (!song.chords ? 'letra' : (readLastTab() ?? 'cifra'));
 
   // Tom: guardado na URL (?tom=A), o que permite abrir já no "tom do dia" vindo de uma escala.
   const baseKey = sheetBaseKey(song.chords, song.original_key);
@@ -141,6 +137,7 @@ function SongView({ song }: { song: SongDetail }) {
       : officialSemitones
     : normalizeSemitones(Number(params.get('st')) || 0);
   const shownKey = currentKey(baseKey, semitones);
+  const followSemitones = shortestSemitones(song.original_key ?? baseKey, shownKey);
 
   const update = (changes: Record<string, string | null>) =>
     setParams(
@@ -161,8 +158,8 @@ function SongView({ song }: { song: SongDetail }) {
     else update({ st: n === 0 ? null : String(n), tom: null });
   };
 
-  const setTab = (value: SongTab) => {
-    saveLastTab(value);
+  const setTab = (value: SongPageTab) => {
+    if (isSongTab(value)) saveLastTab(value);
     update({ aba: value });
   };
 
@@ -172,15 +169,26 @@ function SongView({ song }: { song: SongDetail }) {
     saveTextSize(next);
   };
 
-  const startEditing = (what: Exclude<Editing, null>) => {
+  const startEditing = (what: SongEditing) => {
     setNotice(null);
     setEditing(what);
-    if (what === 'letra' || what === 'cifra') update({ aba: what });
+    update({ aba: EDITING_TAB[what] });
   };
   const finishEditing = (saved: boolean) => {
     if (saved && editing) setNotice(SAVED_MESSAGE[editing]);
     setEditing(null);
   };
+
+  // "Gravar áudio de referência": abre a aba Ouvir e leva o foco ao botão "Gravar".
+  const [wantRecord, setWantRecord] = useState(false);
+  const recordAudio = () => {
+    setWantRecord(true);
+    if (tab !== 'ouvir') update({ aba: 'ouvir' });
+  };
+  useEffect(() => {
+    if (tab !== 'ouvir' || !wantRecord) return;
+    return focusRecordButton(() => setWantRecord(false));
+  }, [tab, wantRecord]);
 
   // Modo culto: "2 de 5 · Culto de domingo", com ‹ Anterior e Próxima › no tom do dia.
   const sequence = event.data && eventId ? setlistPosition(event.data.songs, song.id) : null;
@@ -204,76 +212,31 @@ function SongView({ song }: { song: SongDetail }) {
         .filter(Boolean)
         .join(' · ');
 
-  const menu: OverflowMenuItem[] = [
-    ...(canEditChords
-      ? [
-          {
-            label: song.chords ? 'Editar cifra' : 'Adicionar cifra',
-            icon: Pencil,
-            onSelect: () => startEditing('cifra'),
-          },
-        ]
-      : []),
-    { label: 'Editar letra', icon: Pencil, onSelect: () => startEditing('letra') },
-    ...(canManageSongs
-      ? [{ label: 'Editar dados', icon: SquarePen, onSelect: () => startEditing('dados') }]
-      : []),
-    ...(canSetKey
-      ? [{ label: 'Definir tom oficial', icon: KeyRound, onSelect: () => startEditing('tom') }]
-      : []),
-    {
-      label: 'Histórico',
-      icon: History,
-      onSelect: () => void navigate(`/repertorio/${song.id}/historico`),
+  const menu = buildSongMenu({
+    song,
+    can: {
+      editChords: canEditChords,
+      manageSongs: canManageSongs,
+      setKey: canSetKey,
+      archive: canArchive,
     },
-    {
-      label: 'Gravar áudio de referência',
-      icon: Mic,
-      onSelect: () => {
-        const section = document.getElementById('audios-referencia');
-        section?.scrollIntoView({ block: 'start' });
-        section?.querySelector<HTMLButtonElement>('button[data-gravar]')?.focus();
-      },
-    },
-    ...(canArchive
-      ? [
-          song.archived_at
-            ? {
-                label: 'Restaurar música',
-                icon: ArchiveRestore,
-                onSelect: () => setArchiving(true),
-              }
-            : {
-                label: 'Excluir',
-                icon: Archive,
-                destructive: true,
-                onSelect: () => setArchiving(true),
-              },
-        ]
-      : []),
-    // Só depois de arquivada: apagar de vez é um segundo passo, consciente.
-    ...(canArchive && song.archived_at
-      ? [
-          {
-            label: 'Excluir definitivamente',
-            icon: Trash2,
-            destructive: true,
-            onSelect: () => setDeleting(true),
-          },
-        ]
-      : []),
-  ];
+    startEditing,
+    openHistory: () => void navigate(`/repertorio/${song.id}/historico`),
+    recordAudio,
+    archive: () => setArchiving(true),
+    deleteForever: () => setDeleting(true),
+  });
 
-  const links = song.links ?? []; // cache salvo antes desta versão não tem a lista
   const sheetRef = useRef<HTMLDivElement>(null);
-  const textSize = TEXT_SIZES[size];
+  const fontPx = TEXT_SIZES[size].px;
+  const links = song.links ?? []; // cache salvo antes desta versão não tem a lista
 
   return (
     <SongAudioProvider
       songId={song.id}
       // O áudio de referência está no tom ORIGINAL: o player muda o tom pela diferença até o
       // tom que está na tela (caminho mais curto, −6 a +5).
-      followSemitones={shortestSemitones(song.original_key ?? baseKey, shownKey)}
+      followSemitones={followSemitones}
       shownKey={shownKey}
     >
       <ScreenHeader
@@ -317,32 +280,13 @@ function SongView({ song }: { song: SongDetail }) {
       )}
 
       {sequence && (
-        <nav
-          aria-label="Sequência do repertório"
-          className="mx-auto mb-3 flex max-w-3xl items-center justify-between gap-2"
-        >
-          <Button
-            type="button"
-            variant="outline"
-            disabled={!sequence.prev}
-            onClick={() => goTo(neighborHref(sequence.prev))}
-          >
-            <ChevronLeft aria-hidden="true" />
-            Anterior
-          </Button>
-          <span className="text-caption text-muted-foreground">
-            {sequence.index + 1} de {sequence.total}
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={!sequence.next}
-            onClick={() => goTo(neighborHref(sequence.next))}
-          >
-            Próxima
-            <ChevronRight aria-hidden="true" />
-          </Button>
-        </nav>
+        <SongSequenceNav
+          index={sequence.index}
+          total={sequence.total}
+          prevHref={neighborHref(sequence.prev)}
+          nextHref={neighborHref(sequence.next)}
+          onGo={goTo}
+        />
       )}
 
       <section
@@ -376,115 +320,69 @@ function SongView({ song }: { song: SongDetail }) {
           {notice}
         </p>
 
-        {editing === 'dados' && <SongDataEditor song={song} onDone={finishEditing} />}
-        {editing === 'tom' && (
-          <OfficialKeyEditor
-            songId={song.id}
-            current={song.official_key}
-            shownKey={shownKey}
-            onDone={finishEditing}
-          />
-        )}
-
-        <SongPlayer links={links} title={song.title} canManage={canManageSongs} />
-
         <div ref={sheetRef}>
           <SongTabs
             tab={tab}
             onChange={setTab}
-            cifra={
-              editing === 'cifra' ? (
-                <ChordsEditor
-                  songId={song.id}
-                  initial={
-                    song.chords ??
-                    (song.lyrics
-                      ? `${song.original_key ? `{key: ${song.original_key}}\n` : ''}${song.lyrics}`
-                      : '')
-                  }
+            keepMounted={editing ? [EDITING_TAB[editing]] : []}
+            // O player aberto continua à vista (e tocando) nas outras abas; a escolha do link
+            // só aparece em "Ouvir".
+            above={
+              <SongPlayer
+                links={links}
+                title={song.title}
+                canManage={canManageSongs}
+                showPicker={tab === 'ouvir'}
+              />
+            }
+            panels={{
+              cifra: (
+                <ChordsPanel
+                  song={song}
+                  editing={editing === 'cifra'}
+                  semitones={semitones}
+                  baseKey={baseKey}
+                  fontPx={fontPx}
                   onDone={finishEditing}
                 />
-              ) : song.chords ? (
-                <div className="flex flex-col gap-3">
-                  {song.chordsStatus === 'pending' && (
-                    <p
-                      role="note"
-                      className="rounded-lg bg-accent p-3 text-sm text-accent-foreground"
-                    >
-                      Cifra enviada por um integrante · <strong>{LABELS.pending}</strong>.
-                    </p>
-                  )}
-                  <ChordSheet
-                    content={song.chords}
-                    semitones={semitones}
-                    fromKey={baseKey}
-                    style={{ fontSize: `${textSize.px}px` }}
-                  />
-                </div>
-              ) : (
-                <p className="text-muted-foreground">Esta música ainda não tem cifra.</p>
-              )
-            }
-            letra={
-              editing === 'letra' ? (
-                <LyricsEditor
-                  songId={song.id}
-                  initial={song.lyrics ?? (song.chords ? chordProToLyrics(song.chords) : '')}
+              ),
+              letra: (
+                <LyricsPanel
+                  song={song}
+                  editing={editing === 'letra'}
+                  fontPx={fontPx}
                   onDone={finishEditing}
                 />
-              ) : song.lyrics ? (
-                <p
-                  className="leading-[1.35] whitespace-pre-line"
-                  style={{ fontSize: `${textSize.px}px` }}
-                >
-                  {song.lyrics}
-                </p>
-              ) : song.chords ? (
-                // Sem letra cadastrada: mostra a letra da própria cifra, sem acordes.
-                <ChordSheet
-                  content={song.chords}
-                  showChords={false}
-                  style={{ fontSize: `${textSize.px}px` }}
+              ),
+              ouvir: (
+                <SongListenPanel
+                  song={song}
+                  canManageSongs={canManageSongs}
+                  followSemitones={followSemitones}
+                  shownKey={shownKey}
                 />
-              ) : (
-                <p className="text-muted-foreground">Esta música ainda não tem letra.</p>
-              )
-            }
+              ),
+              detalhes: (
+                <SongDetailsPanel
+                  song={song}
+                  editing={editing === 'dados' || editing === 'tom' ? editing : null}
+                  shownKey={shownKey}
+                  canManageSongs={canManageSongs}
+                  canSetKey={canSetKey}
+                  onEdit={startEditing}
+                  onDone={finishEditing}
+                />
+              ),
+            }}
           />
         </div>
 
-        {(song.artist || song.category || song.notes) && (
-          <section
-            aria-label="Sobre a música"
-            className="flex flex-col gap-2 rounded-xl border bg-card p-4 text-sm"
-          >
-            <h2 className="section-label">Sobre a música</h2>
-            {(song.artist || song.category) && (
-              <p className="text-muted-foreground">
-                {[song.artist, song.category].filter(Boolean).join(' · ')}
-              </p>
-            )}
-            {song.notes && <p className="whitespace-pre-line">{song.notes}</p>}
-          </section>
-        )}
-
-        {canManageSongs && <SongLinksSection songId={song.id} links={links} />}
-
-        <PlayedIn songId={song.id} />
-
-        <ReferenceAudios
-          songId={song.id}
-          songTitle={song.title}
-          followSemitones={shortestSemitones(song.original_key ?? baseKey, shownKey)}
-          shownKey={shownKey}
-        />
-
         {/* Espaço para o dock fixo não cobrir o fim da página. */}
-        {editing === null && <div aria-hidden="true" className="h-56" />}
+        {editing === null && <div aria-hidden="true" className="h-48" />}
       </section>
 
       {editing === null && (
-        <PlayDock
+        <SongPlayDock
           baseKey={baseKey}
           semitones={semitones}
           shownKey={shownKey}
@@ -497,255 +395,5 @@ function SongView({ song }: { song: SongDetail }) {
         />
       )}
     </SongAudioProvider>
-  );
-}
-
-/**
- * Dock fixo embaixo do modo tocar: linha 1 com o áudio de referência (se houver) e linha 2 com
- * [−] [tom atual + legenda] [+] [Oficial] [Aa].
- */
-function PlayDock({
-  baseKey,
-  semitones,
-  shownKey,
-  officialKey,
-  officialSemitones,
-  onChange,
-  size,
-  onSize,
-  endRef,
-}: {
-  baseKey: string | null;
-  semitones: number;
-  shownKey: string | null;
-  officialKey: string | null;
-  officialSemitones: number;
-  onChange: (semitones: number) => void;
-  size: TextSizeIndex;
-  onSize: () => void;
-  /** Fim da letra/cifra, onde a rolagem automática para. */
-  endRef: RefObject<HTMLDivElement | null>;
-}) {
-  const selectId = useId();
-  const audio = useSongAudio();
-  const isOfficial = Boolean(officialKey) && semitones === officialSemitones;
-  const legend = transposeLegend(
-    normalizeSemitones(semitones - officialSemitones),
-    !audio?.selected ? 'none' : audio.follow ? 'follow' : 'manual',
-  );
-
-  return (
-    <div
-      role="region"
-      aria-label="Controles da música"
-      data-dock
-      className="fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 border-t bg-card px-3 pt-2 pb-2 md:bottom-0 md:left-60 md:pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
-    >
-      <div className="mx-auto flex max-w-3xl flex-col gap-2">
-        <SongAudioBar />
-        <AutoScroll endRef={endRef} />
-        <div
-          role="toolbar"
-          aria-label="Tom"
-          data-tour="musica-tom"
-          className="flex items-center gap-1.5"
-        >
-          <DockButton label="Descer meio tom" onClick={() => onChange(semitones - 1)}>
-            <Minus aria-hidden="true" className="size-5" />
-          </DockButton>
-
-          <div className="flex min-w-0 flex-1 flex-col items-center leading-tight">
-            {baseKey ? (
-              <>
-                <label htmlFor={selectId} className="sr-only">
-                  Tom
-                </label>
-                <select
-                  id={selectId}
-                  value={shownKey ?? ''}
-                  onChange={(e) => onChange(semitonesTo(baseKey, e.target.value))}
-                  className="h-9 appearance-none rounded-lg bg-transparent px-2 text-center text-2xl font-extrabold text-chord focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {keyOptions(baseKey).map((key) => (
-                    <option key={key} value={key}>
-                      {key}
-                    </option>
-                  ))}
-                </select>
-              </>
-            ) : (
-              <span className="text-2xl font-extrabold text-chord" aria-live="polite">
-                <span className="sr-only">Transposição: </span>
-                {formatSemitones(semitones)}
-              </span>
-            )}
-            <span className="max-w-full truncate text-caption text-muted-foreground">
-              {officialKey ? legend : 'sem tom oficial definido'}
-            </span>
-          </div>
-
-          <DockButton label="Subir meio tom" onClick={() => onChange(semitones + 1)}>
-            <Plus aria-hidden="true" className="size-5" />
-          </DockButton>
-          <button
-            type="button"
-            onClick={() => onChange(officialSemitones)}
-            disabled={!officialKey || isOfficial}
-            title={
-              officialKey ? `Voltar ao tom oficial (${officialKey})` : 'Sem tom oficial definido'
-            }
-            className="flex h-11 items-center gap-1 rounded-lg bg-chip px-3 text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-          >
-            <RotateCcw aria-hidden="true" className="size-4" />
-            Oficial
-          </button>
-          <button
-            type="button"
-            onClick={onSize}
-            title="Tamanho da letra"
-            data-tour="musica-tamanho"
-            className="flex size-11 items-center justify-center rounded-lg bg-chip font-extrabold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <span aria-hidden="true">Aa</span>
-            <span className="sr-only">Tamanho da letra: {TEXT_SIZES[size].label}</span>
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** "Links de onde ouvir" (songs.manage): adiciona e remove na hora. */
-function SongLinksSection({ songId, links }: { songId: string; links: SongDetail['links'] }) {
-  const [draft, setDraft] = useState('');
-  const add = useAddSongLink(songId);
-  const remove = useRemoveSongLink(songId);
-  const once = useSingleFlight();
-
-  return (
-    <details className="rounded-xl border bg-card">
-      <summary className="flex min-h-12 cursor-pointer items-center rounded-xl px-4 font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-        Links de onde ouvir ({links.length} de {MAX_SONG_LINKS})
-      </summary>
-      <div className="flex flex-col gap-2 border-t p-4">
-        <SongLinksField
-          links={links.map((l) => ({ key: l.id, url: l.url }))}
-          draft={draft}
-          onDraft={setDraft}
-          busy={add.isPending || remove.isPending}
-          needsNetwork
-          onAdd={(url) => {
-            const position = Math.max(-1, ...links.map((l) => l.position)) + 1;
-            void once(async () => {
-              await add.mutateAsync({ url, position });
-              setDraft('');
-            }).catch(() => undefined); // o erro aparece pelo add.error
-          }}
-          onRemove={(id) => remove.mutate(id)}
-        />
-        <FormError error={add.error ?? remove.error} fallback="Não foi possível salvar o link." />
-      </div>
-    </details>
-  );
-}
-
-function DockButton({
-  label,
-  onClick,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={label}
-      className="flex size-11 shrink-0 items-center justify-center rounded-lg border bg-card hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      {children}
-      <span className="sr-only">{label}</span>
-    </button>
-  );
-}
-
-const TABS: { value: SongTab; label: string }[] = [
-  { value: 'cifra', label: 'Cifra' },
-  { value: 'letra', label: 'Letra' },
-];
-
-/** Controle segmentado Cifra | Letra (abas acessíveis: setas ←/→ trocam de aba). */
-function SongTabs({
-  tab,
-  onChange,
-  cifra,
-  letra,
-}: {
-  tab: SongTab;
-  onChange: (tab: SongTab) => void;
-  cifra: ReactNode;
-  letra: ReactNode;
-}) {
-  const baseId = useId();
-  const refs = useRef<Record<SongTab, HTMLButtonElement | null>>({ cifra: null, letra: null });
-
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
-    event.preventDefault();
-    const next: SongTab = tab === 'cifra' ? 'letra' : 'cifra';
-    onChange(next);
-    refs.current[next]?.focus();
-  };
-
-  return (
-    <div className="flex flex-col gap-4">
-      <div
-        role="tablist"
-        data-tour="musica-abas"
-        aria-label="Conteúdo da música"
-        onKeyDown={onKeyDown}
-        className="grid grid-cols-2 rounded-xl bg-chip p-1"
-      >
-        {TABS.map(({ value, label }) => {
-          const selected = tab === value;
-          return (
-            <button
-              key={value}
-              ref={(el) => {
-                refs.current[value] = el;
-              }}
-              type="button"
-              role="tab"
-              id={`${baseId}-tab-${value}`}
-              aria-selected={selected}
-              aria-controls={`${baseId}-panel-${value}`}
-              tabIndex={selected ? 0 : -1}
-              onClick={() => onChange(value)}
-              className={cn(
-                'min-h-11 rounded-lg text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                selected ? 'bg-card shadow-sm' : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {label}
-            </button>
-          );
-        })}
-      </div>
-      {TABS.map(({ value }) => (
-        <div
-          key={value}
-          role="tabpanel"
-          id={`${baseId}-panel-${value}`}
-          aria-labelledby={`${baseId}-tab-${value}`}
-          hidden={tab !== value}
-          tabIndex={0}
-          className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {tab === value && (value === 'cifra' ? cifra : letra)}
-        </div>
-      ))}
-    </div>
   );
 }

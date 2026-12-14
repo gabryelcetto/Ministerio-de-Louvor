@@ -80,8 +80,7 @@ export function ReferenceAudios({
       aria-labelledby={`${id}-titulo`}
       className="flex scroll-mt-20 flex-col gap-3"
     >
-      {/* Alvo do tutorial: só o começo; a seção inteira não cabe na tela com 3 áudios. */}
-      <div data-tour="musica-audios" className="flex flex-col gap-3">
+      <div className="flex flex-col gap-3">
         <h2 id={`${id}-titulo`} className="section-label">
           Áudios de referência
         </h2>

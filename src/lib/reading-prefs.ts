@@ -63,6 +63,18 @@ export function nextTextSize(size: TextSizeIndex): TextSizeIndex {
 }
 
 export type SongTab = 'cifra' | 'letra';
+/** Abas da tela da música: só Cifra e Letra são lembradas (Ouvir e Detalhes não). */
+export type SongPageTab = SongTab | 'ouvir' | 'detalhes';
+export const SONG_PAGE_TABS: readonly SongPageTab[] = ['cifra', 'letra', 'ouvir', 'detalhes'];
+
+export function parseSongPageTab(value: string | null | undefined): SongPageTab | null {
+  return SONG_PAGE_TABS.find((tab) => tab === value) ?? null;
+}
+
+export function isSongTab(tab: SongPageTab): tab is SongTab {
+  return tab === 'cifra' || tab === 'letra';
+}
+
 export const LAST_TAB_STORAGE_KEY = 'louvor.aba';
 
 export function readLastTab(storage: StorageLike | null = defaultStorage()): SongTab | null {

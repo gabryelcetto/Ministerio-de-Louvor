@@ -1,5 +1,5 @@
 import { Music, Search } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type Ref } from 'react';
 import { Link } from 'react-router';
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { Button } from '@/components/ui/button';
@@ -19,10 +19,8 @@ import {
   useLinkGuess,
   useLyricsLookup,
   useNameSearch,
-  youtubeSearchUrl,
   type SongSearchResult,
 } from '../song-lookup';
-import { SearchShortcut } from './search-shortcut';
 
 const SAVED_LIMIT = 3;
 
@@ -39,6 +37,8 @@ export function SongLookupBox({
   onChoose,
   onUseLyrics,
   onManual,
+  onVideoQuery,
+  inputRef,
 }: {
   /** O que já está em "Letra" (para confirmar antes de substituir). */
   lyrics: string;
@@ -53,6 +53,13 @@ export function SongLookupBox({
   onUseLyrics: (lyrics: string) => void;
   /** "Cadastrar manualmente": o texto que deve ir para o título (pode ser vazio). */
   onManual: (title: string) => void;
+  /**
+   * O que procurar em "Procurar no YouTube" (bloco "Onde ouvir"): a música escolhida, ou o que
+   * está sendo buscado, ou o título + artista do formulário. Vazio = nada para procurar.
+   */
+  onVideoQuery: (query: string) => void;
+  /** Para devolver o foco à caixa de busca (depois de "Salvar e adicionar outra"). */
+  inputRef?: Ref<HTMLInputElement>;
 }) {
   const id = useId();
   const statusRef = useRef<HTMLParagraphElement>(null);
@@ -132,6 +139,7 @@ export function SongLookupBox({
   const status = describe();
   const chosen = selected ? `${cleanSongTitle(selected.title)} ${selected.artist}` : '';
   const videoQuery = chosen || (active ? query : '') || formQuery;
+  useEffect(() => onVideoQuery(videoQuery), [videoQuery, onVideoQuery]);
 
   return (
     <section aria-label="Buscar a música" className="flex flex-col gap-3">
@@ -144,6 +152,7 @@ export function SongLookupBox({
           />
           <Input
             id={`${id}-busca`}
+            ref={inputRef}
             type="search"
             enterKeyHint="search"
             autoComplete="off"
@@ -227,14 +236,6 @@ export function SongLookupBox({
             Ver os resultados de novo
           </Button>
         </>
-      )}
-
-      {videoQuery && (
-        <SearchShortcut
-          href={youtubeSearchUrl(videoQuery)}
-          label="Procurar no YouTube"
-          help="Copie o link do vídeo e cole no campo de link (em “Onde ouvir”)."
-        />
       )}
 
       <Button type="button" variant="outline" className="self-start" onClick={goManual}>

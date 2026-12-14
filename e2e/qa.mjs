@@ -530,7 +530,7 @@ async function edgeCases() {
     });
 
     await edgeCase('Arquivo acima de 45 MB', browserName, '390x844', async ({ page }) => {
-      await page.goto(`${BASE}/repertorio/${SONG}`);
+      await page.goto(`${BASE}/repertorio/${SONG}?aba=ouvir`);
       await settle(page);
       const big = join(tmpdir(), `qa-grande-${browserName}.mp3`);
       writeFileSync(big, Buffer.alloc(46 * 1024 * 1024, 1));

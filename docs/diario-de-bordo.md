@@ -1700,3 +1700,75 @@ vistos no console vêm dos próprios players pedindo sensores e picture-in-pictu
 libera. **Não conferido:** áudio tocando e conta do Spotify/Deezer conectada (teste no celular).
 
 Corrigido junto: "sem tom oficial definido" invadia os botões − e + em telas estreitas.
+
+## Fase Q1 — Organizar telas (14/12/2026)
+
+PR "feat: organizar as telas de música (abas, dock de 2 linhas e cadastro em sequência)" (branch
+`feat/organizar-telas`, a partir da `main`, seguindo o fluxo do `CLAUDE.md`: sem branches
+empilhadas). **Só frontend:** sem migration, sem função, sem segredo.
+
+### Arquivos criados
+
+| Arquivo (`src/features/repertorio/components/`) | Para que serve                                                                              |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `song-tabs.tsx`                                 | abas Cifra \| Letra \| Ouvir \| Detalhes (setas, Home e End; `keepMounted` para edição)     |
+| `song-sheet.tsx`                                | painéis Cifra e Letra (conteúdo, editor, avisos de vazio)                                   |
+| `song-listen-panel.tsx`                         | aba Ouvir: áudios de referência e lista de links (o player fica logo acima, ver decisões)   |
+| `song-links-section.tsx`                        | "Links de onde ouvir" (movido do `song-page.tsx`)                                           |
+| `song-details-panel.tsx`                        | aba Detalhes: sobre a música, editar dados, tom oficial, histórico, "Tocada em", velocidade |
+| `scroll-speed-field.tsx`                        | as 3 velocidades da rolagem (saíram do dock)                                                |
+| `song-play-dock.tsx`                            | dock fixo de 2 linhas                                                                       |
+| `song-sequence-nav.tsx`, `song-menu.ts`         | "Anterior / Próxima" do modo culto e o menu ⋯ (movidos)                                     |
+| `new-song-parts.tsx`                            | bloco numerado, abas Letra \| Cifra e a barra fixa de baixo                                 |
+| `new-song-flow.test.tsx`                        | testes dos 3 blocos e de "Salvar e adicionar outra"                                         |
+| `docs/capturas/organizar-telas/`                | capturas 360×800 antes (`antes-*`) e depois (`depois-*`)                                    |
+
+### Arquivos alterados
+
+`song-page.tsx` (de ~750 para ~330 linhas: só estado, URL e montagem), `new-song-page.tsx`,
+`song-lookup-box.tsx` (foco por `ref` e o atalho do YouTube saiu daqui), `song-player.tsx`
+(`showPicker`), `auto-scroll.tsx`, `features/audio/.../song-audio-bar.tsx` (barra compacta),
+`reading-prefs.ts` (`SongPageTab`), `features/tour/tours.ts` (versão 2), testes e `e2e/`.
+
+### Decisões
+
+- **Abas:** "Ouvir" e "Detalhes" não entram na "última aba lembrada" (só Cifra e Letra): quem abre
+  uma música quer ler. `?aba=` aceita as quatro. O `?tom=` não muda ao trocar de aba.
+- **O player continua tocando em qualquer aba.** Fechar o iframe ao sair de "Ouvir" cortaria o
+  vídeo no meio da leitura da cifra, que é o uso mais comum. Por isso o `SongPlayer` fica montado
+  acima das abas; só a **escolha** do link (plataformas, "Ouvir", "Abrir em") aparece em "Ouvir".
+  Aberto, ele segue visível e fixo no topo (regra do YouTube: nada toca escondido) e fecha pelo
+  próprio botão. O mesmo elemento é mantido, então não recarrega.
+- **Dock em 2 linhas:** linha 1 = reprodução do áudio de referência (botão, tempo, barra, chip de
+  velocidade) + "Rolar"; linha 2 = tom −/+, "Oficial", "Aa". As **3 velocidades da rolagem**
+  (Lenta/Média/Rápida) não cabem na linha 1 com o áudio: foram para **Detalhes → Leitura**, e o
+  "Rolar" lê a preferência a cada início. Sem áudio, o "Rolar" ocupa a linha inteira.
+- **Edição nas abas certas:** letra e cifra editam em suas abas; "Editar dados" e "Definir tom
+  oficial" (menu ⋯ ou botões de Detalhes) abrem em Detalhes. A aba em edição fica montada (escondida)
+  ao trocar de aba, então nada digitado se perde (antes, os editores de dados e tom ficavam acima
+  das abas). "Gravar áudio de referência" abre Ouvir e põe o foco em "Gravar".
+- **Nova música:** blocos "1 Qual música?" (busca e título), "2 Letra e cifra" (abas; as duas áreas
+  ficam montadas, e um ponto marca a aba preenchida; tom, aviso de formato e prévia ficam na aba
+  Cifra) e "3 Onde ouvir" (links e "Procurar no YouTube", que saiu da caixa de busca).
+  "Mais detalhes" continua recolhido. O número do bloco é `aria-hidden`: o nome da região é o
+  título.
+- **Barra fixa:** acima da navegação do celular, com `env(safe-area-inset-bottom)`; no computador,
+  colada embaixo. "Salvar música" (Enter também) abre a música; "Salvar e adicionar outra" mantém a
+  tela.
+- **Salvar e adicionar outra:** só limpa **depois** do sucesso (erro mantém tudo e mostra a
+  mensagem). Aviso `role="status"`/`aria-live` com o link para a música salva; limpa título, artista,
+  observações, tom, letra, cifra, links, tom oficial e a caixa de busca (recomeça por `key`), mantém a
+  **categoria** e devolve o foco à caixa de busca. O guard de "sair sem salvar" ignora a categoria que
+  ficou (senão abrir a música recém-salva pediria confirmação). A trava do duplo toque é a mesma
+  (`useSingleFlight`) mais um `ref` que vale até abrir a música no "Salvar música".
+- **Tutorial `musica`:** versão 2. O passo das abas cita as quatro; o passo "Áudios de referência"
+  virou "Ouvir" (aponta para a aba, `data-tour="musica-ouvir"`), porque os áudios deixaram de
+  estar na tela de abertura. Quem já viu a versão 1 vê só o passo novo.
+
+### Validação
+
+`lint`, `check:grants`, `typecheck`, `test` (1249 testes) e `build` passam. As capturas foram feitas
+no Edge (Chromium) 360×800 com o app real e o banco de mentira dos testes. **Não rodaram aqui:** o
+E2E com dados reais (sem Docker; os roteiros em `e2e/` foram ajustados e dependem do CI) e o
+`format:check` inteiro (fim de linha do Windows, pendência 24; os arquivos alterados passam no
+Prettier).

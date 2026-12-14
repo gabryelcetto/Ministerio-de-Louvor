@@ -187,7 +187,7 @@ describe('tutorial guiado', () => {
     await user.click(
       await screen.findByRole('button', { name: 'Rever o tutorial: Música' }, { timeout: 3000 }),
     );
-    expect(await findTour('Cifra e letra')).toBeTruthy();
+    expect(await findTour('Cifra, letra, som e detalhes')).toBeTruthy();
     expect(router.state.location.pathname).toMatch(/^\/repertorio\/.+/);
   });
 

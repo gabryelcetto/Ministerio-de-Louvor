@@ -617,6 +617,8 @@ let newSongPath = '';
       await page.getByRole('link', { name: 'Nova música' }).click();
       await page.waitForURL(/\/repertorio\/nova$/);
       await page.getByLabel('Título').fill(NEW_SONG);
+      // "2 Letra e cifra": a cifra fica na aba "Cifra".
+      await page.getByRole('tab', { name: 'Cifra' }).click();
       await page.getByRole('textbox', { name: 'Cifra (acordes)' }).fill(PASTED);
       // Link inventado: o player só é conferido sem tocar (nada de fora é carregado).
       await page.getByLabel('Adicionar link').fill('https://youtu.be/abcdefghijk');
@@ -644,14 +646,18 @@ let newSongPath = '';
   });
 
   await step(page, who, 'Nova música: onde ouvir e rolagem automática', async () => {
+    // O player e os links ficam na aba "Ouvir".
+    await page.getByRole('tab', { name: 'Ouvir' }).click();
     const player = page.getByRole('region', { name: 'Onde ouvir' });
     await page.getByRole('tab', { name: 'YouTube' }).waitFor();
     await player.getByRole('button', { name: 'Ouvir' }).waitFor();
     if (await page.locator('iframe').count()) throw new Error('player carregou sem tocar em Ouvir');
-    const scroll = page.getByRole('group', { name: 'Rolagem automática' });
-    await scroll.getByText('Lenta', { exact: true }).click();
+    // A velocidade da rolagem mora em "Detalhes"; o botão "Rolar" fica no dock.
+    await page.getByRole('tab', { name: 'Detalhes' }).click();
+    await page.getByText('Lenta', { exact: true }).click();
     const saved = await page.evaluate(() => localStorage.getItem('louvor.rolagem'));
     if (saved !== 'lenta') throw new Error(`velocidade salva: ${saved}`);
+    const scroll = page.getByRole('group', { name: 'Rolagem automática' });
     await scroll.getByRole('button', { name: 'Rolar' }).waitFor();
   });
 
@@ -1090,7 +1096,8 @@ const skipNaming = async (page) => {
   const who = 'integrante';
 
   await step(page, who, 'Áudio de referência: recusa arquivo acima de 45 MB', async () => {
-    await page.goto(`${BASE}/repertorio/${SONG}`);
+    // Os áudios de referência ficam na aba "Ouvir".
+    await page.goto(`${BASE}/repertorio/${SONG}?aba=ouvir`);
     await page.waitForLoadState('networkidle');
     // Arquivo grande em disco temporário (fora dos artefatos do CI).
     const big = join(tmpdir(), 'grande-ficticio.wav');
@@ -1168,7 +1175,7 @@ const skipNaming = async (page) => {
   });
 
   await step(page, who, 'Gravar na música: grava com o microfone e dá nome', async () => {
-    await page.goto(`${BASE}/repertorio/${SONG}`);
+    await page.goto(`${BASE}/repertorio/${SONG}?aba=ouvir`);
     await page.waitForLoadState('networkidle');
     await page.getByRole('button', { name: 'Gravar', exact: true }).click();
     await poll(
@@ -1820,7 +1827,7 @@ const whatsappButton = (page) => page.getByRole('link', { name: 'Falar pelo What
 
     await step(page, who, 'Música (celular): o cartão cabe em todos os passos', async () => {
       await page.goto(`${BASE}/repertorio/${SONG}`);
-      await tour(page, 'Cifra e letra').waitFor();
+      await tour(page, 'Cifra, letra, som e detalhes').waitFor();
       await walk(page);
     });
     await context.close();
