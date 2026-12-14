@@ -50,6 +50,17 @@ Só se as chaves de Web Push estiverem configuradas (hoje não estão: a opção
 - [ ] _Compartilhar_ um áudio abre o menu do celular; _Baixar_ salva o arquivo.
 - [ ] _Adicionar à agenda_ (arquivo .ics) abre a agenda do aparelho.
 
+## 5b. Telas de música organizadas (Fase Q1, pendência 104)
+
+- [ ] Música: as abas **Cifra | Letra | Ouvir | Detalhes** cabem sem cortar o texto; o dock de baixo
+      tem só **2 linhas** (reprodução + "Rolar"; tom −/+, "Oficial", "Aa") e não cobre o fim da cifra.
+- [ ] Ouvir: abrir o vídeo, voltar para **Cifra**: o vídeo continua tocando, visível e fixo no topo.
+- [ ] Detalhes: "Editar dados", "Definir tom oficial", "Histórico" e a velocidade da rolagem.
+- [ ] Nova música: os 3 blocos; a barra "Salvar música | Salvar e adicionar outra" fica acima do
+      menu inferior (iPhone: sem ficar atrás da barra do Safari).
+- [ ] "Salvar e adicionar outra": aparece "Música salva: …", o formulário limpa (a categoria
+      fica) e o teclado/foco volta para a busca.
+
 ## 6. Leitor de tela
 
 Ligue o **VoiceOver** (iPhone: _Ajustes → Acessibilidade_) ou o **TalkBack** (Android).

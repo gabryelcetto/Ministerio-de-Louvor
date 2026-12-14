@@ -583,6 +583,32 @@ Continua no banco para apps antigos; um trigger copia para `song_links` o que ai
 nela. Endereços antigos que não começam com http(s) não foram copiados. Remover a coluna só numa
 migration futura, depois que todos estiverem no app novo.
 
+### 104. Fase Q1: dock e barra fixa em celulares de verdade — dono / médio
+
+- **O quê:** conferido no Chromium em 360×800 com banco de mentira. Falta tocar num Android barato e
+  num iPhone: altura do dock de 2 linhas com o teclado fechado, a barra "Salvar" com a área segura,
+  o foco voltando à busca depois de "Salvar e adicionar outra" (teclado aberto) e o leitor de tela
+  anunciando "Música salva".
+- **O que fazer:** seguir o passo a passo do PR da Fase Q1 e marcar em
+  [`teste-em-celulares.md`](teste-em-celulares.md).
+
+### 105. Fase Q1: roteiros E2E ajustados, mas não executados aqui — baixo
+
+`e2e/fluxos.mjs` e `e2e/qa.mjs` passaram a abrir as abas "Ouvir" e "Detalhes" (cifra, player,
+áudios de referência e velocidade da rolagem). Rodam no workflow **E2E (dados reais)** do PR; se
+algum seletor falhar, ajustar lá.
+
+### 106. A velocidade da rolagem mudou de lugar — baixo
+
+As 3 velocidades (Lenta/Média/Rápida) saíram do dock (para caber em 2 linhas) e estão em
+**Detalhes → Leitura**. Se a equipe sentir falta delas no dock, dá para voltar com um chip que
+alterna a velocidade ao lado do "Rolar" (custa largura da barra do áudio em 360 px).
+
+### 107. Cadastro de várias músicas de uma vez: só em parte (ver 99)
+
+"Salvar e adicionar outra" cobre o cadastro **em sequência** (uma por vez, mantendo a categoria).
+Importar uma lista de títulos de uma vez continua fora.
+
 ## Resolvidas recentemente
 
 - **100 (privacidade citar o player):** incluído no texto, na versão `2026-12.5`, junto com
