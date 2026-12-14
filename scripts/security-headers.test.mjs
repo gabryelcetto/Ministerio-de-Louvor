@@ -26,7 +26,9 @@ describe('public/_headers depois do build', () => {
     const policy = policyOf(rendered);
     expect(policy).toContain(`connect-src 'self' ${SUPABASE} wss://exemplo.supabase.co;`);
     expect(policy).toContain(`media-src 'self' data: blob: ${SUPABASE};`);
-    expect(policy).toContain(`img-src 'self' data: blob: ${SUPABASE};`);
+    expect(policy).toContain(
+      `img-src 'self' data: blob: ${SUPABASE} https://i.ytimg.com https://*.dzcdn.net;`,
+    );
     expect(policy).toContain("style-src 'self';");
   });
 
@@ -34,6 +36,15 @@ describe('public/_headers depois do build', () => {
     expect(policyOf(rendered)).toContain(
       'frame-src https://www.youtube-nocookie.com https://open.spotify.com https://widget.deezer.com;',
     );
+  });
+
+  it('imagens de fora: só as capas do YouTube e do Deezer', () => {
+    const policy = policyOf(rendered);
+    expect(policy).toContain('https://i.ytimg.com');
+    expect(policy).toContain('https://*.dzcdn.net');
+    // Nenhum outro diretório libera esses endereços (nem script, nem conexão).
+    const others = policy.split(';').filter((d) => !d.trim().startsWith('img-src'));
+    expect(others.join(';')).not.toMatch(/ytimg|dzcdn/);
   });
 
   it('a CSP está em Report-Only', () => {
@@ -45,7 +56,7 @@ describe('public/_headers depois do build', () => {
     const headers = [...headersForAllPaths(template).values()]
       .join('\n')
       .replace(
-        /https:\/\/(www\.youtube-nocookie\.com|open\.spotify\.com|widget\.deezer\.com)/g,
+        /https:\/\/(www\.youtube-nocookie\.com|open\.spotify\.com|widget\.deezer\.com|i\.ytimg\.com|\*\.dzcdn\.net)/g,
         '',
       );
     expect(headers).not.toMatch(/supabase\.co|https?:\/\//);

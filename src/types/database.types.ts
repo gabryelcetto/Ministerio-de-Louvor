@@ -253,6 +253,34 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"lookup_cache": {
+                  Row: {
+                    "expires_at": string,"key": string,"payload": Json
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "expires_at": string,"key": string,"payload": Json
+                  }
+                  Update: {
+                    "expires_at"?: string,"key"?: string,"payload"?: Json
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"lookup_usage": {
+                  Row: {
+                    "count": number,"day": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "count": number,"day": string,"user_id": string
+                  }
+                  Update: {
+                    "count"?: number,"day"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"media_files": {
                   Row: {
                     "created_at": string,"created_by": string | null,"duration_seconds": number | null,"event_id": string | null,"id": string,"kind": string,"label": string | null,"mime_type": string,"size_bytes": number,"song_id": string | null,"storage_path": string
@@ -816,6 +844,15 @@ isOneToOne: false
                            },
 "login_release":
 { Args: { "p_key": string }; Returns: undefined
+                           },
+"lookup_cache_get":
+{ Args: { "p_key": string }; Returns: Json
+                           },
+"lookup_cache_put":
+{ Args: { "p_key": string; "p_payload": Json }; Returns: undefined
+                           },
+"lookup_usage_take":
+{ Args: { "p_cap"?: number; "p_user": string }; Returns: boolean
                            },
 "mark_announcement_read":
 { Args: { "p_id": string }; Returns: undefined
