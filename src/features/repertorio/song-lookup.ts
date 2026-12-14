@@ -13,6 +13,11 @@ import {
   type SearchResponse,
   type SongSearchResult,
 } from '../../../supabase/functions/_shared/song-lookup.ts';
+import {
+  parseCachedSuggestions,
+  type LinksInput,
+  type LinksResponse,
+} from '../../../supabase/functions/_shared/youtube-links.ts';
 
 export {
   cleanSongTitle,
@@ -53,6 +58,9 @@ export function songLength(seconds: number): string {
 // Atalhos que a pessoa abre em outra aba: o app não faz requisição nenhuma a esses endereços.
 export const youtubeSearchUrl = (query: string) =>
   `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
+/** Busca do Spotify aberta em outra aba (não há API de busca sem login; nada de Odesli/song.link). */
+export const spotifySearchUrl = (query: string) =>
+  `https://open.spotify.com/search/${encodeURIComponent(query)}`;
 export const chordSearchUrl = (query: string) =>
   `https://www.google.com/search?q=cifra+${encodeURIComponent(query)}`;
 
@@ -118,5 +126,31 @@ export function useLyricsLookup(song: SongSearchResult | null) {
         durationSec: song!.durationSec || undefined,
       }),
     enabled: LYRICS_LOOKUP_ENABLED && song !== null,
+  });
+}
+
+/** Confere o formato da resposta de `links`: qualquer outra coisa é erro, não "sem sugestões". */
+export function parseLinksResponse(data: unknown): LinksResponse {
+  const body = (data ?? {}) as { youtube?: unknown; reason?: unknown };
+  if (body.youtube === null && (body.reason === 'not_configured' || body.reason === 'quota')) {
+    return { youtube: null, reason: body.reason };
+  }
+  const list = Array.isArray(body.youtube)
+    ? parseCachedSuggestions({ youtube: body.youtube })
+    : null;
+  if (!list) throw new Error('Resposta inesperada do servidor.');
+  return { youtube: list };
+}
+
+/**
+ * Sugestões de vídeos do YouTube (cada busca nova gasta cota): só roda com `input` preenchido, que
+ * a tela só preenche quando a pessoa pede, e nunca repete sozinha (nem em caso de erro).
+ */
+export function useLinkSuggestions(input: LinksInput | null) {
+  return useQuery({
+    ...options,
+    queryKey: ['song-lookup', 'links', input?.title, input?.artist, input?.durationSec],
+    queryFn: async () => parseLinksResponse(await invoke<unknown>({ action: 'links', ...input })),
+    enabled: input !== null,
   });
 }
