@@ -16,7 +16,7 @@
  *
  * Deploy: `npx supabase functions deploy song-lookup` (ver README).
  */
-import { createClient } from 'npm:@supabase/supabase-js@2.119.1';
+import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.119.1';
 import {
   INVALID_INPUT,
   LOOKUP_FAILED,
@@ -65,7 +65,7 @@ const NO_SESSION = { auth: { persistSession: false, autoRefreshToken: false } };
  * primeira vez que algum dos dois é usado (sem a chave do YouTube, nenhum é).
  */
 function linksDeps(userId: string): LinksDeps {
-  let admin: ReturnType<typeof createClient> | null = null;
+  let admin: SupabaseClient | null = null;
   const db = () =>
     (admin ??= createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), NO_SESSION));
   return {
