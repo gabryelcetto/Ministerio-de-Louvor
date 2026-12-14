@@ -6,8 +6,8 @@ import { nextSpeed, useSongAudio } from '../song-audio';
 import { useAudioEngine } from '../use-audio-engine';
 
 /**
- * Linha 1 do dock da tela da música (só quando a música tem áudio de referência):
- * tocar/pausar, nome, tempo, barra de progresso e o chip de velocidade.
+ * Linha 1 do dock da tela da música (só quando a música tem áudio de referência), ao lado do
+ * "Rolar": tocar/pausar, tempo, barra de progresso e o chip de velocidade.
  */
 export function SongAudioBar() {
   const state = useSongAudio();
@@ -48,14 +48,14 @@ function AudioBarInner({
 
   return (
     <div
-      className="flex flex-col gap-1"
+      className="flex min-w-0 flex-1 flex-col gap-1"
       data-testid="audio-player"
       data-engine={engine}
       data-pitch={pitch}
       data-speed={speed}
     >
       <audio ref={audioRef} src={src} {...audioProps} />
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2">
         <button
           type="button"
           onClick={() => void toggle()}
@@ -70,7 +70,8 @@ function AudioBarInner({
         </button>
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex items-baseline justify-between gap-2">
-            <span className="truncate text-sm font-semibold">{label}</span>
+            {/* O nome só aparece onde sobra espaço; o leitor de tela já o tem no botão e na barra. */}
+            <span className="hidden truncate text-sm font-semibold sm:inline">{label}</span>
             <span className="shrink-0 text-caption text-muted-foreground tabular-nums">
               {formatDuration(time)} / {total ? formatDuration(total) : '—'}
             </span>
@@ -91,7 +92,7 @@ function AudioBarInner({
           type="button"
           onClick={onSpeed}
           aria-label={`Velocidade ${formatSpeed(speed)}`}
-          className="flex h-11 min-w-14 shrink-0 items-center justify-center rounded-lg bg-chip px-2 text-sm font-bold tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex h-11 min-w-12 shrink-0 items-center justify-center rounded-lg bg-chip px-1.5 text-sm font-bold tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {formatSpeed(speed)}
         </button>

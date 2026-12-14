@@ -1,8 +1,8 @@
 import { Pause, Play } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Button } from '@/components/ui/button';
-import { pxPerSecond, SCROLL_SPEEDS, scrollStep } from '@/lib/auto-scroll';
-import { readScrollSpeed, saveScrollSpeed } from '@/lib/reading-prefs';
+import { pxPerSecond, scrollStep } from '@/lib/auto-scroll';
+import { readScrollSpeed } from '@/lib/reading-prefs';
 import { cn } from '@/lib/utils';
 
 /** Teclas que rolam a página: quem as usa assume a rolagem. */
@@ -10,16 +10,23 @@ const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home
 
 /**
  * "Rolar": desce a página devagar até o fim da letra/cifra. Para ao tocar ou rolar fora dos
- * controles. Rolagem direta, sem animação (vale também com "reduzir movimento").
+ * controles. Rolagem direta, sem animação (vale também com "reduzir movimento"). A velocidade
+ * vem da preferência guardada no aparelho (aba Detalhes) e é lida a cada vez que começa.
  */
-export function AutoScroll({ endRef }: { endRef: RefObject<HTMLElement | null> }) {
-  const name = useId();
+export function AutoScroll({
+  endRef,
+  fill = false,
+}: {
+  endRef: RefObject<HTMLElement | null>;
+  /** Sem outra coisa na linha, o botão ocupa toda a largura. */
+  fill?: boolean;
+}) {
   const controls = useRef<HTMLDivElement>(null);
-  const [speed, setSpeed] = useState(() => readScrollSpeed());
   const [running, setRunning] = useState(false);
 
   useEffect(() => {
     if (!running) return;
+    const speed = readScrollSpeed();
     let frame = 0;
     let last: number | null = null;
     let carry = 0;
@@ -52,44 +59,24 @@ export function AutoScroll({ endRef }: { endRef: RefObject<HTMLElement | null> }
       cancelAnimationFrame(frame);
       for (const type of events) window.removeEventListener(type, stop);
     };
-  }, [running, speed, endRef]);
+  }, [running, endRef]);
 
   return (
-    <div ref={controls} role="group" aria-label="Rolagem automática" className="flex gap-1.5">
+    <div
+      ref={controls}
+      role="group"
+      aria-label="Rolagem automática"
+      className={cn('flex shrink-0', fill && 'flex-1')}
+    >
       <Button
         type="button"
         variant={running ? 'default' : 'outline'}
-        className="h-11 min-w-24"
+        className={cn('h-11 min-w-24', fill && 'w-full')}
         onClick={() => setRunning((v) => !v)}
       >
         {running ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
         {running ? 'Parar' : 'Rolar'}
       </Button>
-      <fieldset className="grid flex-1 grid-cols-3 gap-1 rounded-lg bg-chip p-1">
-        <legend className="sr-only">Velocidade da rolagem</legend>
-        {SCROLL_SPEEDS.map(({ id, label }) => (
-          <label
-            key={id}
-            className={cn(
-              'flex min-h-9 cursor-pointer items-center justify-center rounded-md text-sm font-bold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring',
-              speed === id ? 'bg-card shadow-sm' : 'text-muted-foreground',
-            )}
-          >
-            <input
-              type="radio"
-              name={name}
-              value={id}
-              checked={speed === id}
-              onChange={() => {
-                setSpeed(id);
-                saveScrollSpeed(id);
-              }}
-              className="sr-only"
-            />
-            {label}
-          </label>
-        ))}
-      </fieldset>
     </div>
   );
 }

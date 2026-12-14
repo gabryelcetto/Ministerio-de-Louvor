@@ -23,10 +23,16 @@ export function SongPlayer({
   links,
   title,
   canManage,
+  showPicker = true,
 }: {
   links: SongLink[];
   title: string;
   canManage: boolean;
+  /**
+   * Abas de plataforma, botão "Ouvir" e "Abrir em". Fora da aba "Ouvir" da música fica `false`:
+   * o player já aberto continua visível (e tocando), mas a escolha do link só aparece na aba.
+   */
+  showPicker?: boolean;
 }) {
   const baseId = useId();
   const tabRefs = useRef<Partial<Record<LinkPlatform, HTMLButtonElement | null>>>({});
@@ -46,6 +52,8 @@ export function SongPlayer({
   const open = media !== null && playing === media.src;
   const small = open && collapsed;
   const name = PLATFORM_NAME[tab];
+  // Fora da aba "Ouvir" só o player aberto aparece; fechado, não há nada para mostrar.
+  if (!showPicker && !open) return null;
 
   const select = (next: LinkPlatform, id: string | null = null) => {
     setTab(next);
@@ -64,54 +72,56 @@ export function SongPlayer({
 
   return (
     <>
-      <div className="flex flex-col gap-2">
-        <div
-          role="tablist"
-          aria-label="Plataforma"
-          onKeyDown={onKeyDown}
-          className="flex gap-1 rounded-lg bg-chip p-1"
-        >
-          {tabs.map((p) => (
-            <button
-              key={p}
-              ref={(el) => {
-                tabRefs.current[p] = el;
-              }}
-              type="button"
-              role="tab"
-              id={`${baseId}-${p}`}
-              aria-selected={p === tab}
-              aria-controls={`${baseId}-painel`}
-              tabIndex={p === tab ? 0 : -1}
-              onClick={() => p !== tab && select(p)}
-              className={cn(
-                'min-h-11 flex-1 rounded-md text-sm font-bold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                p === tab ? 'bg-card shadow-sm' : 'text-muted-foreground',
-              )}
-            >
-              {PLATFORM_NAME[p]}
-            </button>
-          ))}
-        </div>
-        {group.length > 1 && (
-          <div role="group" aria-label={`Links do ${name}`} className="flex flex-wrap gap-2">
-            {group.map((l, index) => (
+      {showPicker && (
+        <div className="flex flex-col gap-2">
+          <div
+            role="tablist"
+            aria-label="Plataforma"
+            onKeyDown={onKeyDown}
+            className="flex gap-1 rounded-lg bg-chip p-1"
+          >
+            {tabs.map((p) => (
               <button
-                key={l.id}
+                key={p}
+                ref={(el) => {
+                  tabRefs.current[p] = el;
+                }}
                 type="button"
-                aria-pressed={l.id === link.id}
-                onClick={() => l.id !== link.id && select(tab, l.id)}
+                role="tab"
+                id={`${baseId}-${p}`}
+                aria-selected={p === tab}
+                aria-controls={`${baseId}-painel`}
+                tabIndex={p === tab ? 0 : -1}
+                onClick={() => p !== tab && select(p)}
                 className={cn(
-                  'min-h-11 rounded-lg border px-3 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                  l.id === link.id ? 'bg-brand-soft text-brand-text' : 'text-muted-foreground',
+                  'min-h-11 flex-1 rounded-md text-sm font-bold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                  p === tab ? 'bg-card shadow-sm' : 'text-muted-foreground',
                 )}
               >
-                Link {index + 1}
+                {PLATFORM_NAME[p]}
               </button>
             ))}
           </div>
-        )}
-      </div>
+          {group.length > 1 && (
+            <div role="group" aria-label={`Links do ${name}`} className="flex flex-wrap gap-2">
+              {group.map((l, index) => (
+                <button
+                  key={l.id}
+                  type="button"
+                  aria-pressed={l.id === link.id}
+                  onClick={() => l.id !== link.id && select(tab, l.id)}
+                  className={cn(
+                    'min-h-11 rounded-lg border px-3 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                    l.id === link.id ? 'bg-brand-soft text-brand-text' : 'text-muted-foreground',
+                  )}
+                >
+                  Link {index + 1}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Só o player e os botões dele ficam presos no topo: o resto rola e não cobre a cifra. */}
       <section
@@ -122,9 +132,9 @@ export function SongPlayer({
         )}
       >
         <div
-          role="tabpanel"
+          role={showPicker ? 'tabpanel' : undefined}
           id={`${baseId}-painel`}
-          aria-labelledby={`${baseId}-${tab}`}
+          aria-labelledby={showPicker ? `${baseId}-${tab}` : undefined}
           className={cn(
             'flex gap-2',
             small && media.provider === 'youtube' ? 'items-center' : 'flex-col',
@@ -188,26 +198,28 @@ export function SongPlayer({
         </div>
       </section>
 
-      <div className="flex flex-col gap-1">
-        {media && (
-          <p className="text-caption text-muted-foreground">
-            {media.provider === 'youtube'
-              ? canManage
-                ? 'O vídeo não carregou ou está bloqueado? Abra no YouTube ou adicione outro link em “Links de onde ouvir”.'
-                : 'O vídeo não carregou ou está bloqueado? Abra no YouTube.'
-              : `Para ouvir inteira, entre no ${name} neste navegador; sem login toca só um trecho. No YouTube toca inteira.`}
-          </p>
-        )}
-        <a
-          href={link.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex min-h-11 items-center gap-2 self-start font-semibold text-brand-text underline underline-offset-2"
-        >
-          <ExternalLink aria-hidden="true" className="size-4" />
-          {tab === 'other' ? `Abrir link (${mediaHost(link.url)})` : `Abrir em ${name}`}
-        </a>
-      </div>
+      {showPicker && (
+        <div className="flex flex-col gap-1">
+          {media && (
+            <p className="text-caption text-muted-foreground">
+              {media.provider === 'youtube'
+                ? canManage
+                  ? 'O vídeo não carregou ou está bloqueado? Abra no YouTube ou adicione outro link em “Links de onde ouvir”.'
+                  : 'O vídeo não carregou ou está bloqueado? Abra no YouTube.'
+                : `Para ouvir inteira, entre no ${name} neste navegador; sem login toca só um trecho. No YouTube toca inteira.`}
+            </p>
+          )}
+          <a
+            href={link.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center gap-2 self-start font-semibold text-brand-text underline underline-offset-2"
+          >
+            <ExternalLink aria-hidden="true" className="size-4" />
+            {tab === 'other' ? `Abrir link (${mediaHost(link.url)})` : `Abrir em ${name}`}
+          </a>
+        </div>
+      )}
     </>
   );
 }

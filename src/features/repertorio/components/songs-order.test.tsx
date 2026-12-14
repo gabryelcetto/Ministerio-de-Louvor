@@ -85,7 +85,7 @@ describe('repertório: ordenar, filtrar, favoritas e arquivadas', () => {
   });
 
   it('música: estrela no cabeçalho e "Tocada em" com o total e as últimas vezes', async () => {
-    renderApp(`/repertorio/${SONG_ID}`, {
+    renderApp(`/repertorio/${SONG_ID}?aba=detalhes`, {
       as: 'member',
       setup: (s) => {
         s.rpc!.get_song_plays = {
@@ -113,7 +113,7 @@ describe('repertório: ordenar, filtrar, favoritas e arquivadas', () => {
   });
 
   it('música nunca tocada', async () => {
-    renderApp(`/repertorio/${SONG_ID}`, { as: 'member' });
+    renderApp(`/repertorio/${SONG_ID}?aba=detalhes`, { as: 'member' });
     expect(
       await screen.findByText('Ainda não entrou no repertório de nenhum evento.'),
     ).toBeTruthy();

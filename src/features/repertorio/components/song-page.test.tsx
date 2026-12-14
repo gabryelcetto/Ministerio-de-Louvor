@@ -30,11 +30,16 @@ async function menuItem(user: ReturnType<typeof open>['user'], name: string | Re
 }
 
 describe('música: modo tocar', () => {
-  it('cabeçalho com título e "Tom oficial"; só Cifra | Letra entre o topo e a cifra', async () => {
+  it('cabeçalho com título e "Tom oficial"; abas Cifra | Letra | Ouvir | Detalhes', async () => {
     open();
     await findHeading('Grande é o Senhor');
     expect(screen.getByText('Tom oficial A')).toBeTruthy();
-    expect(screen.getByRole('tablist', { name: 'Conteúdo da música' })).toBeTruthy();
+    const tablist = screen.getByRole('tablist', { name: 'Conteúdo da música' });
+    expect(
+      within(tablist)
+        .getAllByRole('tab')
+        .map((t) => t.textContent),
+    ).toEqual(['Cifra', 'Letra', 'Ouvir', 'Detalhes']);
     // Nada de botões de edição soltos na tela: ficam no ⋯.
     expect(screen.queryByRole('button', { name: 'Editar letra' })).toBeNull();
     // Acordes na cor do acorde, sobre a sílaba.
@@ -124,7 +129,7 @@ describe('música: modo tocar', () => {
   });
 
   it('ajustes do áudio: tom manual desliga o "acompanhar"; o áudio escolhido fica marcado', async () => {
-    const { user } = open('member');
+    const { user } = open('member', `/repertorio/${SONG_ID}?aba=ouvir`);
     await findHeading('Grande é o Senhor');
     await screen.findByTestId('audio-player');
     await user.click(await screen.findByRole('button', { name: 'Subir meio tom do áudio' }));
@@ -141,6 +146,104 @@ describe('música: modo tocar', () => {
     const chosen = screen.getByRole('button', { name: /No player.*Voz guia/ });
     expect(chosen.getAttribute('aria-pressed')).toBe('true');
     await user.click(chosen);
+  });
+
+  it('abas Ouvir e Detalhes: o som fica em Ouvir; sobre, editar e histórico em Detalhes', async () => {
+    const { user, router } = open('admin');
+    await findHeading('Grande é o Senhor');
+    // Cifra: nada de som nem de dados no meio da leitura.
+    expect(screen.queryByRole('region', { name: /Áudios de referência/ })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Sobre a música' })).toBeNull();
+
+    await user.click(screen.getByRole('tab', { name: 'Ouvir' }));
+    expect(router.state.location.search).toContain('aba=ouvir');
+    expect(await screen.findByRole('region', { name: 'Áudios de referência' })).toBeTruthy();
+    // "Ouvir" não é lembrada como última aba: só Cifra e Letra.
+    expect(localStorage.getItem('louvor.aba')).not.toBe('ouvir');
+
+    await user.click(screen.getByRole('tab', { name: 'Detalhes' }));
+    const about = screen.getByRole('region', { name: 'Sobre a música' });
+    expect(within(about).getByRole('button', { name: 'Editar dados' })).toBeTruthy();
+    expect(within(about).getByRole('button', { name: 'Definir tom oficial' })).toBeTruthy();
+    expect(within(about).getByRole('link', { name: 'Histórico' }).getAttribute('href')).toBe(
+      `/repertorio/${SONG_ID}/historico`,
+    );
+    expect(screen.getByRole('region', { name: 'Tocada em' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: /Áudios de referência/ })).toBeNull();
+  });
+
+  it('integrante sem permissões não vê editar dados nem tom oficial em Detalhes', async () => {
+    renderApp(`/repertorio/${SONG_ID}?aba=detalhes`, {
+      as: 'member',
+      setup: (s) => {
+        s.rpc!.my_permissions = [];
+      },
+    });
+    await findHeading('Grande é o Senhor');
+    const about = await screen.findByRole('region', { name: 'Sobre a música' });
+    expect(within(about).queryByRole('button', { name: 'Editar dados' })).toBeNull();
+    expect(within(about).queryByRole('button', { name: 'Definir tom oficial' })).toBeNull();
+    expect(within(about).getByRole('link', { name: 'Histórico' })).toBeTruthy();
+  });
+
+  it('trocar de aba mantém o tom (?tom=) e as setas/Home/End percorrem as 4 abas', async () => {
+    const { user, router } = open('member', `/repertorio/${SONG_ID}?tom=B`);
+    await findHeading('Grande é o Senhor');
+    await user.click(screen.getByRole('tab', { name: 'Detalhes' }));
+    expect(router.state.location.search).toContain('tom=B');
+    expect(router.state.location.search).toContain('aba=detalhes');
+    const dock = screen.getByRole('region', { name: 'Controles da música' });
+    expect((within(dock).getByRole('combobox', { name: 'Tom' }) as HTMLSelectElement).value).toBe(
+      'B',
+    );
+
+    screen.getByRole('tab', { name: 'Detalhes' }).focus();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('tab', { name: 'Cifra' }).getAttribute('aria-selected')).toBe('true');
+    await user.keyboard('{End}');
+    expect(screen.getByRole('tab', { name: 'Detalhes' }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
+    await user.keyboard('{Home}');
+    expect(router.state.location.search).toContain('aba=cifra');
+    expect(router.state.location.search).toContain('tom=B');
+  });
+
+  it('dock em duas linhas: reprodução + "Rolar" e tom − / + / "Oficial" / "Aa"', async () => {
+    open('member');
+    await findHeading('Grande é o Senhor');
+    const dock = await screen.findByRole('region', { name: 'Controles da música' });
+    await screen.findByTestId('audio-player');
+    const rows = [...dock.firstElementChild!.children] as HTMLElement[];
+    expect(rows).toHaveLength(2);
+    const [first, second] = rows as [HTMLElement, HTMLElement];
+    expect(within(first).getByRole('button', { name: /Tocar Voz guia/ })).toBeTruthy();
+    expect(within(first).getByRole('button', { name: 'Rolar' })).toBeTruthy();
+    expect(within(second).getByRole('button', { name: 'Descer meio tom' })).toBeTruthy();
+    expect(within(second).getByRole('button', { name: 'Subir meio tom' })).toBeTruthy();
+    expect(within(second).getByRole('button', { name: /Oficial/ })).toBeTruthy();
+    expect(within(second).getByRole('button', { name: /Tamanho da letra/ })).toBeTruthy();
+  });
+
+  it('editar dados e tom oficial abrem em Detalhes e o texto digitado sobrevive à troca de aba', async () => {
+    const { user, router } = open('admin');
+    await findHeading('Grande é o Senhor');
+    await user.click(await menuItem(user, 'Editar dados'));
+    await waitFor(() => expect(router.state.location.search).toContain('aba=detalhes'));
+    const title = screen.getByLabelText('Título');
+    await user.clear(title);
+    await user.type(title, 'Outro nome');
+    await user.click(screen.getByRole('tab', { name: 'Letra' }));
+    await user.click(screen.getByRole('tab', { name: 'Detalhes' }));
+    expect((screen.getByLabelText('Título') as HTMLInputElement).value).toBe('Outro nome');
+  });
+
+  it('Gravar áudio de referência: abre "Ouvir" e foca "Gravar" (também já estando lá)', async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    const { user } = open('member', `/repertorio/${SONG_ID}?aba=ouvir`);
+    await findHeading('Grande é o Senhor');
+    await user.click(await menuItem(user, 'Gravar áudio de referência'));
+    await waitFor(() => expect(document.activeElement?.textContent).toContain('Gravar'));
   });
 
   it('mantém a tela ligada (Wake Lock) no modo tocar', async () => {
@@ -316,8 +419,10 @@ describe('música: menu ⋯', () => {
     const { user, router } = open('member');
     await findHeading('Grande é o Senhor');
     await user.click(await menuItem(user, 'Gravar áudio de referência'));
+    // Abre a aba "Ouvir" e leva o foco ao botão "Gravar".
+    await waitFor(() => expect(router.state.location.search).toContain('aba=ouvir'));
+    await waitFor(() => expect(document.activeElement?.textContent).toContain('Gravar'));
     expect(scroll).toHaveBeenCalled();
-    expect(document.activeElement?.textContent).toContain('Gravar');
     await user.click(await menuItem(user, 'Histórico'));
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(`/repertorio/${SONG_ID}/historico`),
