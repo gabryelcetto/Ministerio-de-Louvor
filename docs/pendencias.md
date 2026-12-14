@@ -628,17 +628,16 @@ de links do YouTube"): chave da YouTube Data API v3 no Google Cloud → `supabas
 YOUTUBE_API_KEY=...`. A cota gratuita (10.000 unidades/dia ≈ 99 buscas novas/dia para todo o
 ministério) é o limite real; cache de 7 dias e teto de 40 buscas por pessoa por dia a protegem.
 
-### 110. Fase S: migration, pgTAP, função e E2E só rodam no CI/nuvem — médio
+### 110. Fase S: falta só a conferência com a API real do YouTube — baixo
 
-Sem Docker aqui, não rodei `supabase test db`, o E2E com dados reais nem o edge-runtime. Valem como
-conferência: o job **Banco (migrations + pgTAP)** (`lookup-cache.test.sql`,
-`privileges.test.sql`), o **E2E (dados reais)** (`api-checks.mjs`: `links` sem chave responde
-`not_configured`; visitante e admin não leem `lookup_cache`/`lookup_usage` nem chamam as RPCs) e o
-`deno check` da função. `src/types/database.types.ts` foi atualizado **à mão** para as duas tabelas e
-as três RPCs (não havia banco local); o artefato `e2e-output` traz o arquivo gerado de verdade para
-conferir. Nunca testei contra a API real do YouTube (sem chave): a leitura das respostas segue o
-formato documentado (`search.list` e `videos.list`) e os testes usam JSON inventado. Confira numa
-primeira busca real depois de criar a chave (item 109).
+No PR 40 o CI confirmou o que não dava para rodar localmente: pgTAP (`lookup-cache.test.sql`,
+`privileges.test.sql`), E2E com dados reais (`api-checks.mjs`: `links` sem chave responde
+`not_configured`; visitante e admin não leem `lookup_cache`/`lookup_usage` nem chamam as RPCs) e
+`deno check` (que pegou um erro de tipo, já corrigido). Ficam abertos: (a) uma busca **real** no
+YouTube depois que o dono criar a chave (item 109): a leitura das respostas segue o formato
+documentado de `search.list`/`videos.list` e os testes usam JSON inventado; (b) `database.types.ts`
+foi atualizado **à mão** para as duas tabelas e as três RPCs: compare com o artefato `e2e-output`
+(`database.types.generated.ts`) e, se houver diferença, troque pelo gerado.
 
 ### 111. Fase S: a duração só entra quando a música veio da busca — baixo
 
