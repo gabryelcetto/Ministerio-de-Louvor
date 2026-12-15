@@ -1,4 +1,6 @@
+import { Captions } from 'lucide-react';
 import { ReferenceAudios } from '@/features/audio';
+import { Button } from '@/components/ui/button';
 import type { SongDetail } from '../api';
 import { SongLinksSection } from './song-links-section';
 
@@ -12,15 +14,30 @@ export function SongListenPanel({
   canManageSongs,
   followSemitones,
   shownKey,
+  onFollow,
 }: {
   song: SongDetail;
   canManageSongs: boolean;
   followSemitones: number | null;
   shownKey: string | null;
+  /** Abre o modo Acompanhar (tela cheia que segue a letra com o vídeo ou o áudio). */
+  onFollow: () => void;
 }) {
   const links = song.links ?? []; // cache salvo antes desta versão não tem a lista
+  const canFollow = Boolean(song.chords?.trim() || song.lyrics?.trim());
   return (
     <div className="flex flex-col gap-4">
+      {canFollow && (
+        <div className="flex flex-col gap-1">
+          <Button type="button" variant="outline" className="self-start" onClick={onFollow}>
+            <Captions aria-hidden="true" />
+            Acompanhar com a letra
+          </Button>
+          <p className="text-sm text-muted-foreground">
+            Tela cheia: a letra acompanha o vídeo do YouTube ou o áudio de referência.
+          </p>
+        </div>
+      )}
       {links.length === 0 && (
         <p className="text-sm text-muted-foreground">
           {canManageSongs

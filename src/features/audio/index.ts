@@ -6,3 +6,5 @@ export { SongAudioBar } from './components/song-audio-bar';
 export { SongAudioProvider } from './components/song-audio-provider';
 export { useSongAudio } from './song-audio';
 export { removeAudioFiles } from './api';
+export { useAudioEngine } from './use-audio-engine';
+export { mediaTitle, type MediaItem } from './api';

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ErrorState, LoadingState } from '@/components/common/states';
 import { OverflowMenu } from '@/components/layout/overflow-menu';
 import { ScreenHeader } from '@/components/layout/screen-header';
@@ -29,6 +29,7 @@ import {
 } from '@/lib/reading-prefs';
 import { useFavorites, useSong, type SongDetail } from '../api';
 import { currentKey, normalizeSemitones, semitonesTo, sheetBaseKey } from '../song-key';
+import { FollowMode } from '../follow/follow-mode';
 import { FavoriteToggle } from './favorite-toggle';
 import { DeleteSongDialog } from './delete-song-dialog';
 import { ArchiveSongDialog } from './song-data-editor';
@@ -108,6 +109,7 @@ function focusRecordButton(onFound: () => void): () => void {
 function SongView({ song }: { song: SongDetail }) {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const [size, setSizeState] = useState<TextSizeIndex>(() => readTextSize());
   const [editing, setEditing] = useState<SongEditing | null>(null);
   const [archiving, setArchiving] = useState(false);
@@ -151,6 +153,23 @@ function SongView({ song }: { song: SongDetail }) {
       },
       { replace: true },
     );
+
+  // Modo Acompanhar: ?acompanhar=1. Abrir empilha uma entrada no histórico (o Voltar fecha); fechar
+  // desfaz essa entrada, ou só limpa o parâmetro quando a tela foi aberta direto pelo endereço.
+  const following = params.get('acompanhar') === '1';
+  const openFollow = () =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('acompanhar', '1');
+        return next;
+      },
+      { state: { follow: true } },
+    );
+  const closeFollow = () => {
+    if ((location.state as { follow?: boolean } | null)?.follow) void navigate(-1);
+    else update({ acompanhar: null });
+  };
 
   const setSemitones = (value: number) => {
     const n = normalizeSemitones(value);
@@ -360,6 +379,7 @@ function SongView({ song }: { song: SongDetail }) {
                   canManageSongs={canManageSongs}
                   followSemitones={followSemitones}
                   shownKey={shownKey}
+                  onFollow={openFollow}
                 />
               ),
               detalhes: (
@@ -380,6 +400,18 @@ function SongView({ song }: { song: SongDetail }) {
         {/* Espaço para o dock fixo não cobrir o fim da página. */}
         {editing === null && <div aria-hidden="true" className="h-48" />}
       </section>
+
+      {following && (
+        <FollowMode
+          song={song}
+          links={links}
+          semitones={semitones}
+          baseKey={baseKey}
+          fontPx={fontPx}
+          canMark={canManageSongs}
+          onClose={closeFollow}
+        />
+      )}
 
       {editing === null && (
         <SongPlayDock

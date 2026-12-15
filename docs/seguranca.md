@@ -323,6 +323,10 @@ no console e **não bloqueia nada**.
 - `frame-src` libera só os três players da página da música (`youtube-nocookie.com`,
   `open.spotify.com` e `widget.deezer.com`). O iframe só existe depois do toque em "Ouvir", leva
   `sandbox` e o endereço é montado com o ID do link, nunca com a URL digitada.
+- `script-src` libera, além do próprio app e do hash do `index.html`, **só** `https://www.youtube.com`: o
+  modo Acompanhar carrega `/iframe_api` (e o `www-widgetapi.js` que ele puxa) para ler o tempo do
+  vídeo. O script é injetado só quando a tela abre, nunca com a página da música. O player continua
+  em `youtube-nocookie.com`. Sem `unsafe-inline`, `unsafe-eval` nem curinga (o teste confere).
 - `img-src` libera `https://i.ytimg.com` (miniaturas das sugestões do YouTube) e
   `https://*.dzcdn.net` (capas da busca do Deezer; sem isso o navegador avisava a violação). Só
   imagens: nenhum script nem conexão desses endereços. A URL da miniatura é sempre montada a partir

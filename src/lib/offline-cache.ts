@@ -21,7 +21,7 @@ export const OFFLINE_CACHE_BUSTER = 'fase-h-1';
  * progresso dos tutoriais (tem cópia própria; uma versão velha daqui faria repetir tutorial) e a
  * busca de músicas da "Nova música" (letra de fora não fica guardada no aparelho).
  */
-const NOT_PERSISTED = new Set(['media', 'recordings', 'tour', 'song-lookup']);
+const NOT_PERSISTED = new Set(['media', 'recordings', 'tour', 'song-lookup', 'song-timings']);
 
 export function shouldPersistQueryKey(queryKey: readonly unknown[]): boolean {
   return !NOT_PERSISTED.has(String(queryKey[0]));
