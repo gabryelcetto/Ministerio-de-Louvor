@@ -9,7 +9,7 @@
  */
 import { isChord, parseChord } from './chord';
 import { getDeclaredKey, parseChordPro } from './chordpro';
-import { isChordLine, mergeChordLine } from './convert';
+import { isChordLine, mergeChordLine, pastedLines } from './convert';
 import { allKeys, keyName, noteToPitch } from './notes';
 
 export type PastedFormat = 'chordpro' | 'chords-over-lyrics' | 'lyrics-only' | 'empty';
@@ -17,19 +17,7 @@ export type PastedFormat = 'chordpro' | 'chords-over-lyrics' | 'lyrics-only' | '
 /** "[Refrão]", "[Primeira Parte]", "[Intro] G D Em C" — marcador de parte (não é acorde). */
 const SECTION_RE = /^\s*\[([^\]]+)\]\s*(.*)$/;
 /** "Parte 1 de 3" e similares (cabeçalho de página dos sites). */
-/** Espaço não separável (U+00A0), comum em texto copiado de páginas web. */
-const NBSP = String.fromCharCode(0xa0);
 const PAGE_RE = /^\s*parte\s+\d+\s+de\s+\d+\s*$/i;
-
-function normalize(text: string): string[] {
-  return text
-    .replace(/\r\n?/g, '\n')
-    .replace(/\t/g, '    ')
-    .split(NBSP)
-    .join(' ') // espaço "não separável" que vem colado de páginas web
-    .split('\n')
-    .map((line) => line.replace(/\s+$/, ''));
-}
 
 function isSectionMarker(line: string): { label: string; rest: string } | null {
   const match = SECTION_RE.exec(line);
@@ -51,7 +39,7 @@ function hasInlineChord(line: string): boolean {
 }
 
 export function detectPastedFormat(text: string): PastedFormat {
-  const lines = normalize(text).filter((l) => l.trim() !== '');
+  const lines = pastedLines(text).filter((l) => l.trim() !== '');
   if (lines.length === 0) return 'empty';
   if (lines.some((l) => /^\s*\{[a-z_]+(:.*)?\}\s*$/i.test(l) || hasInlineChord(l)))
     return 'chordpro';
@@ -118,7 +106,7 @@ export interface PastedResult {
 /** Converte o texto colado para ChordPro (ChordPro entra como está, com marcadores de parte). */
 export function convertPastedChords(text: string): PastedResult {
   const format = detectPastedFormat(text);
-  const lines = normalize(text);
+  const lines = pastedLines(text);
   let out: string[];
   if (format === 'chordpro') {
     out = lines.map((line) => {
