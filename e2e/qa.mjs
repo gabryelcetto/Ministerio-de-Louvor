@@ -191,6 +191,10 @@ async function settle(page) {
 }
 
 async function axeCheck(page) {
+  // Entrada animada (fade dos cartões): medir contraste no meio dela dá falso alarme.
+  await page
+    .evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))))
+    .catch(() => {});
   await page.addScriptTag({ path: AXE });
   return page.evaluate(async () => {
     const result = await axe.run(document, {
