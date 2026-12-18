@@ -11,6 +11,8 @@ vi.mock('@/services/supabase', async () => ({
   supabase: (await import('@/test/fake-supabase')).fake.client,
 }));
 vi.mock('@/lib/audio/soundtouch', () => ({
+  preloadSoundTouch: () => () => undefined,
+  unlockAudioContext: () => undefined,
   isSoundTouchSupported: () => false,
   attachSoundTouch: vi.fn(),
 }));
@@ -33,7 +35,7 @@ const song = {
 describe('Modo Acompanhar: áudio de referência', () => {
   it('sem link, usa o áudio de referência do app e toca no player da própria tela', async () => {
     renderWithProviders(
-      <SongAudioProvider songId={SONG_ID} followSemitones={0} shownKey={null}>
+      <SongAudioProvider songId={SONG_ID} playKey={null} baseKey={null} steps={0}>
         <FollowMode
           song={song}
           links={[]}

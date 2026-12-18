@@ -2,13 +2,15 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { KeyStrip, type StripItem } from './key-strip';
+import type { StripEntry } from '../tone/play-key';
+import { KeyStrip } from './key-strip';
 
-const items: StripItem[] = ['D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B', 'C', 'Db'].map(
+const items: StripEntry[] = ['D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B', 'C', 'Db'].map(
   (key, i) => ({
     key,
     diff: i === 5 ? 'orig.' : i > 5 ? `+${i - 5}` : `−${5 - i}`,
     semitones: i - 5,
+    marks: [],
   }),
 );
 
@@ -25,6 +27,16 @@ describe('KeyStrip', () => {
       'Tom A, +2',
     );
     expect(screen.getByRole('radio', { name: 'Tom G, original' })).toBeTruthy();
+  });
+
+  it('marcadores com ícone e texto, também no nome acessível', () => {
+    const marked = items.map((item, i) =>
+      i === 7 ? { ...item, marks: ['meu' as const, 'oficial' as const] } : item,
+    );
+    render(<KeyStrip items={marked} selected={7} onSelect={() => undefined} />);
+    const chosen = screen.getByRole('radio', { name: 'Tom A, +2, meu tom, oficial' });
+    expect(chosen.textContent).toContain('meu+1');
+    expect(chosen.querySelector('svg')).toBeTruthy();
   });
 
   it('tocar num tom escolhe e vibra 10 ms; o mesmo tom não faz nada', async () => {

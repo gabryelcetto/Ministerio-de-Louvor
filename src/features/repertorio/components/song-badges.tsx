@@ -1,6 +1,10 @@
-import { Activity, History, Music, type LucideIcon } from 'lucide-react';
+import { Activity, Guitar, History, Music, type LucideIcon } from 'lucide-react';
 import { useSongAudio } from '@/features/audio';
 import { shortestSemitones } from '@/lib/audio/semitones';
+import { transposeKey } from '@/lib/chords';
+
+const CHIP =
+  'inline-flex min-h-8 items-center gap-1.5 rounded-full border bg-card px-3 text-[0.8125rem]';
 
 function Badge({
   icon: Icon,
@@ -12,13 +16,7 @@ function Badge({
   children: string;
 }) {
   return (
-    <span
-      className={
-        tone === 'key'
-          ? 'inline-flex h-8 items-center gap-1.5 rounded-full border bg-card px-3 text-[0.8125rem] font-semibold'
-          : 'inline-flex h-8 items-center gap-1.5 rounded-full border bg-card px-3 text-[0.8125rem] text-muted-foreground'
-      }
-    >
+    <span className={`${CHIP} ${tone === 'key' ? 'font-semibold' : 'text-muted-foreground'}`}>
       <Icon aria-hidden="true" className={tone === 'key' ? 'size-3.5 text-chord' : 'size-3.5'} />
       {children}
     </span>
@@ -31,39 +29,54 @@ function signed(semitones: number): string {
   return semitones > 0 ? ` +${semitones}` : ` −${Math.abs(semitones)}`;
 }
 
-/** Selos de tom da música (sempre ícone + texto): "Tom A · culto", "Original G +2", "92 BPM". */
+/**
+ * A mesma linha de selos para toda música: "Tocando em A · culto", "Original G +2", "92 BPM"; sem
+ * tom, "Tom não definido · Definir".
+ */
 export function SongBadges({
-  shownKey,
-  isOfficial,
+  playKey,
+  origin,
   originalKey,
-  officialKey = null,
+  capo,
+  onCapo,
   onDefine,
 }: {
-  shownKey: string | null;
-  /** O tom na tela é o tom oficial do culto? */
-  isOfficial: boolean;
+  playKey: string | null;
+  /** "culto", "seu tom", "oficial"… (vazio: escolhido agora). */
+  origin: string;
   originalKey: string | null;
-  officialKey?: string | null;
-  /** Abre a edição do tom (só para quem pode editar). */
+  capo: number;
+  onCapo: () => void;
+  /** Define o tom original (só para quem tem songs.manage). */
   onDefine?: () => void;
 }) {
   // BPM descoberto no áudio de referência que está no rodapé.
   const bpm = useSongAudio()?.selected?.bpm ?? null;
-  const diff = shortestSemitones(originalKey, shownKey);
+  const diff = shortestSemitones(originalKey, playKey);
   return (
     <ul aria-label="Tom e andamento" className="flex flex-wrap gap-2">
-      {shownKey ? (
+      {capo > 0 && (
         <li>
-          <Badge icon={Music} tone="key">
-            {`Tom ${shownKey}${isOfficial ? ' · culto' : ''}`}
-          </Badge>
+          <button
+            type="button"
+            onClick={onCapo}
+            className={`${CHIP} min-h-11 font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none`}
+          >
+            <Guitar aria-hidden="true" className="size-3.5 text-chord" />
+            {playKey
+              ? `Soa em ${playKey} · Capo ${capo}, formas de ${transposeKey(playKey, -capo)}`
+              : `Capo ${capo}`}
+          </button>
         </li>
-      ) : officialKey ? (
-        <li>
-          <Badge icon={Music} tone="key">
-            {`Tom ${officialKey} · culto`}
-          </Badge>
-        </li>
+      )}
+      {playKey ? (
+        capo === 0 && (
+          <li>
+            <Badge icon={Music} tone="key">
+              {`Tocando em ${playKey}${origin ? ` · ${origin}` : ''}`}
+            </Badge>
+          </li>
+        )
       ) : (
         <li className="inline-flex items-center gap-1">
           <Badge icon={Music} tone="plain">
@@ -82,7 +95,7 @@ export function SongBadges({
           )}
         </li>
       )}
-      {originalKey && shownKey && (
+      {originalKey && playKey && (
         <li>
           <Badge icon={History} tone="plain">
             {`Original ${originalKey}${signed(diff ?? 0)}`}

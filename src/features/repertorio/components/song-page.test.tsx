@@ -9,6 +9,8 @@ vi.mock('@/services/supabase', async () => ({
   supabase: (await import('@/test/fake-supabase')).fake.client,
 }));
 vi.mock('@/lib/audio/soundtouch', () => ({
+  preloadSoundTouch: () => () => undefined,
+  unlockAudioContext: () => undefined,
   isSoundTouchSupported: () => false,
   attachSoundTouch: vi.fn(),
 }));
@@ -70,12 +72,11 @@ describe('música: modo tocar', () => {
     expect(within(dock).queryByRole('radiogroup', { name: 'Escolher tom' })).toBeNull();
     await user.click(within(dock).getByRole('button', { name: 'Tom A' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(within(dock).getByText(/no tom oficial/)).toBeTruthy();
+    expect(within(dock).getByText('Tom oficial · áudio acompanha')).toBeTruthy();
     await user.click(within(dock).getByRole('button', { name: 'Subir meio tom' }));
     expect(router.state.location.search).toBe('?tom=Bb');
-    expect(await within(dock).findByText(/\+½ tom · áudio acompanha/)).toBeTruthy();
+    expect(await within(dock).findByText('Tom escolhido · áudio acompanha')).toBeTruthy();
     await user.click(within(dock).getByRole('button', { name: 'Subir meio tom' }));
-    expect(within(dock).getByText(/\+1 tom · áudio acompanha/)).toBeTruthy();
     await user.click(within(dock).getByRole('button', { name: 'Descer meio tom' }));
     await user.click(within(dock).getByRole('button', { name: 'Descer meio tom' }));
     await user.click(within(dock).getByRole('button', { name: 'Descer meio tom' }));
@@ -160,22 +161,24 @@ describe('música: modo tocar', () => {
     expect(player.querySelector('audio')).toBe(element);
   });
 
-  it('ajustes do áudio: tom manual desliga o "acompanhar"; o áudio escolhido fica marcado', async () => {
+  it('ajustes do áudio: o ajuste fino soma sem desligar o acompanhamento', async () => {
     const { user } = open('member', `/repertorio/${SONG_ID}?aba=ouvir`);
     await findHeading('Grande é o Senhor');
-    await screen.findByTestId('audio-player');
-    await user.click(await screen.findByRole('button', { name: 'Subir meio tom do áudio' }));
-    expect(screen.getByTestId('audio-player').dataset.pitch).toBe('3');
-    const follow = screen.getByRole('checkbox', { name: /Acompanhar o tom da cifra/ });
-    expect((follow as HTMLInputElement).checked).toBe(false);
-    await user.click(
-      within(screen.getByRole('region', { name: 'Controles da música' })).getByRole('button', {
-        name: 'Tom A',
-      }),
-    );
-    expect(screen.getByText(/áudio no ajuste manual/)).toBeTruthy();
-    await user.click(follow);
-    expect(screen.getByTestId('audio-player').dataset.pitch).toBe('2');
+    const player = await screen.findByTestId('audio-player');
+    expect(screen.getByText('Tom do áudio: G (o da cifra)')).toBeTruthy();
+    // Não há outro controle de tom aqui.
+    expect(screen.queryByRole('button', { name: /meio tom do áudio/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Ajuste fino' }));
+    await user.click(screen.getByRole('button', { name: 'Subir meio tom no ajuste fino' }));
+    expect(player.dataset.pitch).toBe('3');
+    const dock = screen.getByRole('region', { name: 'Controles da música' });
+    await user.click(within(dock).getByRole('button', { name: 'Tom A' }));
+    await user.click(within(dock).getByRole('button', { name: 'Subir meio tom' }));
+    expect(player.dataset.pitch).toBe('4');
+    expect(within(dock).queryByText(/artificial/)).toBeNull();
+    await user.click(within(dock).getByRole('button', { name: 'Subir meio tom' }));
+    expect(player.dataset.pitch).toBe('5');
+    expect(within(dock).getByText(/som pode ficar artificial/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: '75%' }));
     await user.click(screen.getByRole('button', { name: 'Aumentar velocidade' }));
     await user.click(screen.getByRole('button', { name: 'Diminuir velocidade' }));
@@ -265,7 +268,7 @@ describe('música: modo tocar', () => {
     expect(within(dock).getAllByRole('radio')).toHaveLength(12);
     // O tom escolhido (A = G +2) é o do centro; cada tom mostra a diferença para o original.
     const current = within(dock).getByRole('radio', { checked: true });
-    expect(current.getAttribute('aria-label')).toBe('Tom A, +2');
+    expect(current.getAttribute('aria-label')).toBe('Tom A, +2, oficial');
     expect(within(dock).getByRole('radio', { name: 'Tom G, original' })).toBeTruthy();
     // O áudio continua à mão (Play de 44 px) enquanto a faixa está aberta.
     expect(within(dock).getByRole('button', { name: /Tocar Voz guia/ }).className).toContain(
@@ -324,6 +327,7 @@ describe('música: menu ⋯', () => {
     expect((await screen.findAllByRole('menuitem')).map((i) => i.textContent)).toEqual([
       'Editar cifra',
       'Editar letra',
+      'Capo',
       'Editar dados',
       'Definir tom oficial',
       'Histórico',

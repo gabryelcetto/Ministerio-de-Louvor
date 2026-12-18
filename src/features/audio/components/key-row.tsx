@@ -81,7 +81,13 @@ export function KeyRow({
                   <Check aria-hidden="true" />
                   Confirmar
                 </Button>
-                <Button type="button" size="sm" variant="ghost" onClick={() => setCorrecting(true)}>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  data-corrigir-tom={item.id}
+                  onClick={() => setCorrecting(true)}
+                >
                   Corrigir
                 </Button>
               </>
@@ -89,8 +95,25 @@ export function KeyRow({
           </>
         )}
         {!analyzing && key && sure && canWrite && !correcting && (
-          <Button type="button" size="sm" variant="ghost" onClick={() => setCorrecting(true)}>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            data-corrigir-tom={item.id}
+            onClick={() => setCorrecting(true)}
+          >
             Corrigir
+          </Button>
+        )}
+        {!analyzing && !key && canWrite && !correcting && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            data-corrigir-tom={item.id}
+            onClick={() => setCorrecting(true)}
+          >
+            Informar o tom
           </Button>
         )}
         {!analyzing && !key && canWrite && (

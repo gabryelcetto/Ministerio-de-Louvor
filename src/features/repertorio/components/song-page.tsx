@@ -13,7 +13,9 @@ import {
 } from '@/features/escalas';
 import { TourHelpButton } from '@/features/tour';
 import { useWakeLock } from '@/hooks/use-wake-lock';
-import { shortestSemitones } from '@/lib/audio/semitones';
+import { clampPitch } from '@/lib/audio/semitones';
+import { extractChords, transposeChordPro } from '@/lib/chords';
+import { friendlyError } from '@/lib/errors';
 import { parseMedia } from '@/lib/media-embed';
 import { LABELS } from '@/lib/messages';
 import { cn } from '@/lib/utils';
@@ -30,7 +32,11 @@ import {
   type TextSizeIndex,
 } from '@/lib/reading-prefs';
 import { useFavorites, useSong, type SongDetail } from '../api';
-import { chartInfo, currentKey, normalizeSemitones, semitonesTo, sheetBaseKey } from '../song-key';
+import { useSetOfficialKey } from '../editing';
+import { useMyKey, useSaveEventKey, useSaveMyKey } from '../my-key';
+import { chartInfo, sheetBaseKey } from '../song-key';
+import { readCapo, saveCapo, suggestCapo } from '../tone/capo';
+import { chartSemitones, keyOrigin, ORIGIN_SHORT, playKey, sameKey } from '../tone/play-key';
 import { FollowMode } from '../follow/follow-mode';
 import { FavoriteToggle } from './favorite-toggle';
 import { DeleteSongDialog } from './delete-song-dialog';
@@ -44,6 +50,7 @@ import { SongPlayDock } from './song-play-dock';
 import { SongSequenceNav } from './song-sequence-nav';
 import { ChordsPanel, LyricsPanel } from './song-sheet';
 import { SongTabs } from './song-tabs';
+import { CapoDialog, DefineKeyDialog } from './tone-dialogs';
 
 /** Tela da música ("modo tocar"). */
 export function SongPage() {
@@ -88,16 +95,18 @@ const EDITING_TAB: Record<SongEditing, SongPageTab> = {
   dados: 'detalhes',
 };
 
-/** Leva o foco ao botão "Gravar" dos áudios de referência (que aparecem com a aba Ouvir). */
-function focusRecordButton(onFound: () => void): () => void {
+/** Leva o foco a um botão dos áudios de referência (que aparecem com a aba Ouvir). */
+function focusInAudios(selector: string, onFound: () => void): () => void {
   let frame = 0;
   let tries = 0;
   const find = () => {
     const section = document.getElementById('audios-referencia');
-    const button = section?.querySelector<HTMLButtonElement>('button[data-gravar]');
+    const button = section?.querySelector<HTMLButtonElement>(selector);
     if (section && button) {
-      section.scrollIntoView({ block: 'start' });
+      button.scrollIntoView?.({ block: 'center' });
       button.focus();
+      // "Informar o tom" / "Corrigir" já abrem a escolha.
+      if (button.dataset.corrigirTom) button.click();
       onFound();
     } else if (tries++ < 60) {
       frame = requestAnimationFrame(find);
@@ -122,6 +131,7 @@ function SongView({ song }: { song: SongDetail }) {
   const canSetKey = usePermission('songs.set_official_key');
   const canManageSongs = usePermission('songs.manage');
   const canArchive = usePermission('songs.delete');
+  const canSchedules = usePermission('schedules.manage');
   const favorites = useFavorites();
   // Vindo de uma escala: "Tom oficial G · Culto de domingo em A".
   const eventId = params.get('evento') ?? undefined;
@@ -132,31 +142,41 @@ function SongView({ song }: { song: SongDetail }) {
   const tab: SongPageTab =
     parseSongPageTab(params.get('aba')) ?? (!song.chords ? 'letra' : (readLastTab() ?? 'cifra'));
 
-  // Tom: guardado na URL (?tom=A), o que permite abrir já no "tom do dia" vindo de uma escala.
+  // Tom: um só "tom de tocar" (?tom= ou escala → meu tom → oficial → original); tudo vem dele.
   const baseKey = sheetBaseKey(song.chords, song.original_key);
-  const officialSemitones = semitonesTo(baseKey, song.official_key);
+  const originalKey = song.original_key ?? baseKey;
+  const eventSong = event.data?.songs.find((s) => s.songId === song.id);
+  const eventKey = eventSong?.keySource === 'event' ? eventSong.key : null;
   const tomParam = params.get('tom');
-  const semitones = baseKey
-    ? tomParam
-      ? semitonesTo(baseKey, tomParam)
-      : officialSemitones
-    : normalizeSemitones(Number(params.get('st')) || 0);
-  const shownKey = currentKey(baseKey, semitones);
-  // Vídeo aberto com tom conhecido: a cifra mostra o tom do vídeo; um toque volta ao do culto.
-  const [videoKey, setVideoKey] = useState<string | null>(null);
-  // "Voltar ao tom do culto" vale para este vídeo até ele fechar.
-  const [offFor, setOffFor] = useState<string | null>(null);
-  const followVideo = videoKey !== null && offFor !== videoKey;
-  const sheetSemitones =
-    videoKey && followVideo && baseKey ? semitonesTo(baseKey, videoKey) : semitones;
-  // Tom do link escolhido no player, mesmo fechado (legenda "o vídeo toca em…").
-  const [linkKey, setLinkKey] = useState<string | null>(null);
-  const hasVideo = (song.links ?? []).some((l) => parseMedia(l.url) !== null);
-  const onVideoKey = (key: string | null) => {
-    setVideoKey(key);
-    if (key === null) setOffFor(null);
+  const myKey = useMyKey(song.id);
+  const { key: playedKey } = playKey({
+    urlKey: tomParam ?? eventKey,
+    myKey,
+    officialKey: song.official_key,
+    originalKey,
+  });
+  // Sem tom de referência, o rodapé sobe e desce em passos (?st=).
+  const steps = clampPitch(Number(params.get('st')) || 0);
+  const [capo, setCapoState] = useState(() => readCapo(song.id));
+  const [capoOpen, setCapoOpen] = useState(false);
+  const setCapo = (value: number) => {
+    setCapoState(value);
+    saveCapo(song.id, value);
   };
-  const followSemitones = shortestSemitones(song.original_key ?? baseKey, shownKey);
+  const sheetSemitones = chartSemitones({ baseKey, playKey: playedKey, steps, capo });
+  // Tom do link escolhido no player e o player aberto agora.
+  const [linkKey, setLinkKey] = useState<string | null>(null);
+  const [openProvider, setOpenProvider] = useState<string | null>(null);
+  const [definingKey, setDefiningKey] = useState(false);
+  const providers = (song.links ?? []).map((l) => parseMedia(l.url)?.provider).filter(Boolean);
+  const origins = {
+    eventKey,
+    eventTitle: event.data?.event.title ?? null,
+    myKey,
+    officialKey: song.official_key,
+    videoKey: linkKey,
+    originalKey,
+  };
 
   const update = (changes: Record<string, string | null>) =>
     setParams(
@@ -188,11 +208,26 @@ function SongView({ song }: { song: SongDetail }) {
     else update({ acompanhar: null });
   };
 
-  const setSemitones = (value: number) => {
-    const n = normalizeSemitones(value);
-    if (baseKey) update({ tom: currentKey(baseKey, n), st: null });
-    else update({ st: n === 0 ? null : String(n), tom: null });
-  };
+  const selectKey = (key: string) => update({ tom: key, st: null });
+  const setSteps = (value: number) => update({ st: value === 0 ? null : String(value) });
+
+  const saveMine = useSaveMyKey(song.id);
+  const saveOfficial = useSetOfficialKey(song.id);
+  const saveCulto = useSaveEventKey(eventId, song.id);
+  const keyError = saveMine.error ?? saveOfficial.error ?? saveCulto.error;
+  // Cada botão só aparece quando muda algo.
+  const keyActions = [
+    ...(playedKey && !sameKey(playedKey, myKey)
+      ? [{ label: 'Salvar como meu tom', onClick: () => saveMine.mutate(playedKey) }]
+      : []),
+    ...(myKey ? [{ label: 'Remover meu tom', onClick: () => saveMine.mutate(null) }] : []),
+    ...(canSetKey && playedKey && !sameKey(playedKey, song.official_key)
+      ? [{ label: 'Definir como oficial', onClick: () => saveOfficial.mutate(playedKey) }]
+      : []),
+    ...(canSchedules && eventSong && playedKey && !sameKey(playedKey, eventSong.key)
+      ? [{ label: 'Salvar como tom do culto', onClick: () => saveCulto.mutate(playedKey) }]
+      : []),
+  ];
 
   const setTab = (value: SongPageTab) => {
     if (isSongTab(value)) saveLastTab(value);
@@ -215,16 +250,17 @@ function SongView({ song }: { song: SongDetail }) {
     setEditing(null);
   };
 
-  // "Gravar áudio de referência": abre a aba Ouvir e leva o foco ao botão "Gravar".
-  const [wantRecord, setWantRecord] = useState(false);
-  const recordAudio = () => {
-    setWantRecord(true);
+  // "Gravar áudio de referência" (e "Definir" o tom do áudio): abre a aba Ouvir e leva o foco.
+  const [wanted, setWanted] = useState<string | null>(null);
+  const goToAudio = (selector: string) => {
+    setWanted(selector);
     if (tab !== 'ouvir') update({ aba: 'ouvir' });
   };
+  const recordAudio = () => goToAudio('button[data-gravar]');
   useEffect(() => {
-    if (tab !== 'ouvir' || !wantRecord) return;
-    return focusRecordButton(() => setWantRecord(false));
-  }, [tab, wantRecord]);
+    if (tab !== 'ouvir' || !wanted) return;
+    return focusInAudios(wanted, () => setWanted(null));
+  }, [tab, wanted]);
 
   // Modo culto: "2 de 5 · Culto de domingo", com ‹ Anterior e Próxima › no tom do dia.
   const sequence = event.data && eventId ? setlistPosition(event.data.songs, song.id) : null;
@@ -259,6 +295,7 @@ function SongView({ song }: { song: SongDetail }) {
     startEditing,
     openHistory: () => void navigate(`/repertorio/${song.id}/historico`),
     recordAudio,
+    openCapo: () => setCapoOpen(true),
     archive: () => setArchiving(true),
     deleteForever: () => setDeleting(true),
   });
@@ -270,10 +307,10 @@ function SongView({ song }: { song: SongDetail }) {
   return (
     <SongAudioProvider
       songId={song.id}
-      // O áudio de referência está no tom ORIGINAL: o player muda o tom pela diferença até o
-      // tom que está na tela (caminho mais curto, −6 a +5).
-      followSemitones={followSemitones}
-      shownKey={shownKey}
+      // O player leva o áudio do tom DELE até o tom de tocar.
+      playKey={playedKey}
+      baseKey={baseKey}
+      steps={steps}
     >
       <ScreenHeader
         title={song.title}
@@ -361,6 +398,12 @@ function SongView({ song }: { song: SongDetail }) {
           {notice}
         </p>
 
+        {keyError ? (
+          <p role="alert" className="text-sm text-destructive">
+            {friendlyError(keyError, 'Não foi possível salvar o tom.')}
+          </p>
+        ) : null}
+
         <div ref={sheetRef}>
           <SongTabs
             tab={tab}
@@ -371,17 +414,12 @@ function SongView({ song }: { song: SongDetail }) {
             above={
               <>
                 <SongBadges
-                  shownKey={shownKey}
-                  isOfficial={Boolean(song.official_key) && semitones === officialSemitones}
+                  playKey={playedKey}
+                  origin={playedKey ? ORIGIN_SHORT[keyOrigin(playedKey, origins)] : ''}
                   originalKey={song.original_key}
-                  officialKey={song.official_key}
-                  onDefine={
-                    canManageSongs
-                      ? () => startEditing('dados')
-                      : canSetKey
-                        ? () => startEditing('tom')
-                        : undefined
-                  }
+                  capo={capo}
+                  onCapo={() => setCapoOpen(true)}
+                  onDefine={canManageSongs ? () => setDefiningKey(true) : undefined}
                 />
                 <SongPlayer
                   links={links}
@@ -390,11 +428,10 @@ function SongView({ song }: { song: SongDetail }) {
                   showPicker={tab === 'ouvir'}
                   songId={song.id}
                   chart={chartInfo(song.chords, song.original_key)}
-                  churchKey={shownKey}
-                  followVideo={followVideo}
-                  onVideoKey={onVideoKey}
+                  playKey={playedKey}
+                  onPlayVideoKey={selectKey}
                   onLinkKey={setLinkKey}
-                  onToggleFollowVideo={() => setOffFor(followVideo ? videoKey : null)}
+                  onOpenProvider={setOpenProvider}
                 />
               </>
             }
@@ -407,6 +444,7 @@ function SongView({ song }: { song: SongDetail }) {
                   baseKey={baseKey}
                   fontPx={fontPx}
                   onDone={finishEditing}
+                  canEdit={canEditChords}
                 />
               ),
               letra: (
@@ -421,8 +459,6 @@ function SongView({ song }: { song: SongDetail }) {
                 <SongListenPanel
                   song={song}
                   canManageSongs={canManageSongs}
-                  followSemitones={followSemitones}
-                  shownKey={shownKey}
                   onFollow={openFollow}
                 />
               ),
@@ -430,7 +466,7 @@ function SongView({ song }: { song: SongDetail }) {
                 <SongDetailsPanel
                   song={song}
                   editing={editing === 'dados' || editing === 'tom' ? editing : null}
-                  shownKey={shownKey}
+                  shownKey={playedKey}
                   canManageSongs={canManageSongs}
                   canSetKey={canSetKey}
                   onEdit={startEditing}
@@ -442,8 +478,34 @@ function SongView({ song }: { song: SongDetail }) {
         </div>
 
         {/* Espaço para o dock fixo não cobrir o fim da página. */}
-        {editing === null && <div aria-hidden="true" className="h-72" />}
+        {editing === null && <div aria-hidden="true" className="h-80" />}
       </section>
+
+      {definingKey && (
+        <DefineKeyDialog
+          songId={song.id}
+          chords={song.chords}
+          onClose={() => setDefiningKey(false)}
+        />
+      )}
+      {capoOpen && (
+        <CapoDialog
+          capo={capo}
+          onSuggest={() =>
+            suggestCapo(
+              extractChords(
+                transposeChordPro(
+                  song.chords ?? '',
+                  chartSemitones({ baseKey, playKey: playedKey, steps, capo: 0 }),
+                  { fromKey: baseKey },
+                ),
+              ),
+            )
+          }
+          onApply={setCapo}
+          onClose={() => setCapoOpen(false)}
+        />
+      )}
 
       {following && (
         <FollowMode
@@ -460,20 +522,26 @@ function SongView({ song }: { song: SongDetail }) {
       {editing === null && (
         <SongPlayDock
           hideOnScroll={tab === 'cifra'}
-          baseKey={baseKey}
-          originalKey={song.original_key}
-          semitones={semitones}
-          shownKey={shownKey}
-          officialKey={song.official_key}
-          officialSemitones={officialSemitones}
-          onChange={setSemitones}
+          tone={{ ...origins, playKey: playedKey, baseKey, steps }}
+          hasChords={Boolean(song.chords?.trim())}
+          hasVideo={providers.length > 0}
+          onSelectKey={selectKey}
+          onSteps={setSteps}
+          actions={keyActions}
+          onDefineAudioKey={() => goToAudio('[data-corrigir-tom]')}
+          speedOnVideo={openProvider === 'youtube'}
+          speedReason={
+            providers.includes('youtube')
+              ? 'Toque em Ouvir para mudar a velocidade do vídeo'
+              : providers.length > 0
+                ? 'O player do Spotify e do Deezer não muda a velocidade'
+                : 'Sem áudio de referência'
+          }
           size={size}
           onSize={cycleSize}
           endRef={sheetRef}
           onFollow={openFollow}
           canFollow={Boolean(song.chords?.trim() || song.lyrics?.trim())}
-          hasChords={Boolean(song.chords?.trim())}
-          video={hasVideo ? { key: linkKey ?? song.original_key } : null}
         />
       )}
     </SongAudioProvider>

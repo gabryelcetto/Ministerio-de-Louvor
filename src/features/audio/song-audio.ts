@@ -2,34 +2,34 @@ import { createContext, useContext } from 'react';
 import type { MediaItem } from './api';
 
 /**
- * Áudio de referência na tela da música: qual está no dock, velocidade e tom. O dock (embaixo)
- * toca; a seção "Áudios de referência" escolhe qual tocar e tem os ajustes finos. O tom do
- * áudio acompanha a transposição da cifra (followSemitones), a menos que a pessoa ajuste à mão.
+ * Áudio de referência na tela da música: qual está no dock, velocidade e ajuste fino. O tom não é
+ * escolhido aqui: ele vem do tom de tocar da música (o dock, embaixo), e o áudio é levado do tom
+ * DELE até esse tom.
  */
 export interface SongAudioState {
   songId: string;
   references: MediaItem[];
   /** A lista de áudios já chegou (antes disso "vazia" não quer dizer "sem áudio"). */
   ready: boolean;
-  /** Tom do áudio escolhido, quando dá para confiar (confirmado ou com boa certeza). */
-  audioKey: string | null;
   selected: MediaItem | null;
   select: (id: string) => void;
   speed: number;
   setSpeed: (speed: number) => void;
-  follow: boolean;
-  setFollow: (follow: boolean) => void;
-  manualPitch: number;
-  setManualPitch: (pitch: number) => void;
-  /** Diferença do tom original do áudio até o tom na tela (null = sem tom conhecido). */
-  followSemitones: number | null;
-  /** Ex.: "A: +2". */
-  followLabel?: string;
+  /** Tom em que o áudio escolhido está (null = desconhecido: o dock sobe e desce em passos). */
+  audioKey: string | null;
+  audioKeySource: 'detectado' | 'confirmado' | 'cifra' | null;
+  /** Ajuste fino (−2…+2) para gravação levemente desafinada; soma ao acompanhamento. */
+  fine: number;
+  setFine: (fine: number) => void;
   /** Tom aplicado no áudio agora (semitons). */
   pitch: number;
+  /** Tom de tocar da música (null = sem tom). */
+  playKey: string | null;
   /** Linha acima da barra de progresso ("Ensaio · gravado em G, tocando em A"); sem ela, o nome. */
   caption?: string;
 }
+
+export const FINE_MAX = 2;
 
 export const SongAudioContext = createContext<SongAudioState | null>(null);
 

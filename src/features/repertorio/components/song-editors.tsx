@@ -6,11 +6,13 @@ import { useUnsavedGuard } from '@/components/common/use-unsaved-guard';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { allKeys, convertPastedChords } from '@/lib/chords';
+import { allKeys, convertPastedChords, withDeclaredKey } from '@/lib/chords';
 import { useSingleFlight } from '@/hooks/use-single-flight';
 import { cn } from '@/lib/utils';
 import { useSaveChords, useSaveLyrics, useSetOfficialKey } from '../editing';
 import { chordSheetWarnings } from '../editor-checks';
+import { baseKeyDoubt } from '../tone/base-key';
+import { BaseKeyDialog } from './tone-dialogs';
 import { ChordSheet } from './chord-sheet';
 import { CHORD_FIELD_PROPS } from '../chord-paste-texts';
 import { CifraClubButton, useChordPaste } from './chord-paste';
@@ -114,9 +116,10 @@ export function ChordsEditor({
   songId,
   title,
   artist,
+  originalKey = null,
   initial,
   onDone,
-}: EditorProps & { title: string; artist: string }) {
+}: EditorProps & { title: string; artist: string; originalKey?: string | null }) {
   const id = useId();
   const helpId = useId();
   const [value, setValue] = useState(initial);
@@ -128,11 +131,18 @@ export function ChordsEditor({
   const dirty = value !== initial;
   const guard = useUnsavedGuard(dirty && !save.isSuccess);
   const warnings = chordSheetWarnings(value);
-  const submit = () =>
+  // Sem {key:} e com os acordes apontando outro tom: pergunta antes de gravar.
+  const [doubt, setDoubt] = useState<string | null>(null);
+  const store = (content: string) =>
     void once(async () => {
-      await save.mutateAsync(value);
+      await save.mutateAsync(content);
       onDone(true);
     }).catch(() => undefined); // o erro aparece pelo save.error
+  const submit = () => {
+    const guess = baseKeyDoubt(value, originalKey);
+    if (guess) setDoubt(guess);
+    else store(value);
+  };
 
   return (
     <form
@@ -234,6 +244,17 @@ export function ChordsEditor({
         onCancel={() => onDone(false)}
         saveLabel="Salvar cifra"
       />
+      {doubt && originalKey && (
+        <BaseKeyDialog
+          guess={doubt}
+          original={originalKey}
+          onCancel={() => setDoubt(null)}
+          onPick={(key) => {
+            setDoubt(null);
+            store(withDeclaredKey(value, key));
+          }}
+        />
+      )}
       {guard}
     </form>
   );

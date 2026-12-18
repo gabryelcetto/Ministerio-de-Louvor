@@ -10,7 +10,7 @@
 import { isChord, parseChord } from './chord';
 import { getDeclaredKey, parseChordPro } from './chordpro';
 import { isChordLine, mergeChordLine, pastedLines } from './convert';
-import { allKeys, keyName, noteToPitch } from './notes';
+import { allKeys, keyName, noteToPitch, parseKey } from './notes';
 
 export type PastedFormat = 'chordpro' | 'chords-over-lyrics' | 'lyrics-only' | 'empty';
 
@@ -153,40 +153,58 @@ const MAJOR_DEGREES: { interval: number; minor: boolean }[] = [
   { interval: 9, minor: true },
 ];
 
-/**
- * Tom provável da cifra. Usa o {key: X} se existir; senão, pontua os 24 tons pelos acordes
- * que cabem no campo harmônico (V7 conta como dominante) e dá bônus ao primeiro e ao último
- * acorde (músicas costumam começar e terminar na tônica). `null` se não houver acordes.
- */
-export function guessKey(chordpro: string): string | null {
-  const declared = getDeclaredKey(chordpro);
-  if (declared) return declared;
-
-  const chords = [...chordpro.matchAll(/\[([^\]\n]+)\]/g)]
+function sheetChords(chordpro: string) {
+  return [...chordpro.matchAll(/\[([^\]\n]+)\]/g)]
     .map((m) => parseChord(m[1] ?? ''))
     .filter((c): c is NonNullable<typeof c> => c !== null)
     .map((c) => ({
       pitch: noteToPitch(c.root),
       minor: /^m(?!aj)/.test(c.suffix) || /^(°|º|dim|ø)/.test(c.suffix),
     }));
+}
+
+/**
+ * Quanto os acordes cabem num tom: os do campo harmônico pontuam (V7 conta como dominante), com
+ * bônus no primeiro e no último (músicas costumam começar e terminar na tônica).
+ */
+function fit(chords: ReturnType<typeof sheetChords>, tonic: number, minorKey: boolean): number {
+  // Tom menor = relativo do maior 3 semitons acima (mesmo campo harmônico).
+  const majorTonic = minorKey ? (tonic + 3) % 12 : tonic;
+  let score = 0;
+  for (const chord of chords) {
+    const interval = (chord.pitch - majorTonic + 12) % 12;
+    const degree = MAJOR_DEGREES.find((d) => d.interval === interval);
+    if (degree && degree.minor === chord.minor) score += 2;
+    else if (degree) score += 1;
+  }
+  const isTonic = (c: { pitch: number; minor: boolean }) =>
+    c.pitch === tonic && c.minor === minorKey;
+  if (chords[0] && isTonic(chords[0])) score += 3;
+  if (chords.length > 0 && isTonic(chords[chords.length - 1]!)) score += 3;
+  return score;
+}
+
+/** Pontuação da cifra num tom (para comparar dois tons). */
+export function keyFit(chordpro: string, key: string): number {
+  const parsed = parseKey(key);
+  return parsed ? fit(sheetChords(chordpro), parsed.pitch, parsed.minor) : 0;
+}
+
+/**
+ * Tom provável da cifra. Usa o {key: X} se existir; senão, o tom (entre os 24) em que os acordes
+ * cabem melhor. `null` se não houver acordes.
+ */
+export function guessKey(chordpro: string): string | null {
+  const declared = getDeclaredKey(chordpro);
+  if (declared) return declared;
+
+  const chords = sheetChords(chordpro);
   if (chords.length === 0) return null;
 
   let best: { name: string; score: number } | null = null;
   for (let tonic = 0; tonic < 12; tonic++) {
     for (const minorKey of [false, true]) {
-      // Tom menor = relativo do maior 3 semitons acima (mesmo campo harmônico).
-      const majorTonic = minorKey ? (tonic + 3) % 12 : tonic;
-      let score = 0;
-      for (const chord of chords) {
-        const interval = (chord.pitch - majorTonic + 12) % 12;
-        const degree = MAJOR_DEGREES.find((d) => d.interval === interval);
-        if (degree && degree.minor === chord.minor) score += 2;
-        else if (degree) score += 1;
-      }
-      const isTonic = (c: { pitch: number; minor: boolean }) =>
-        c.pitch === tonic && c.minor === minorKey;
-      if (isTonic(chords[0]!)) score += 3;
-      if (isTonic(chords[chords.length - 1]!)) score += 3;
+      const score = fit(chords, tonic, minorKey);
       if (!best || score > best.score) best = { name: keyName(tonic, minorKey), score };
     }
   }

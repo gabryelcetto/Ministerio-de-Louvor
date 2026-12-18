@@ -38,7 +38,32 @@ async function getContext(): Promise<AudioContext> {
   });
   await registered;
   if (context.state === 'suspended') await context.resume();
+  // Ligar o <audio> num contexto parado calaria o som: melhor seguir sem mudar o tom.
+  if (context.state === 'suspended') throw new Error('audio-context-suspended');
   return context;
+}
+
+/** Cria ou retoma o AudioContext AGORA, dentro do toque (o iOS exige). Não espera nada. */
+export function unlockAudioContext(): void {
+  if (!isSoundTouchSupported()) return;
+  try {
+    context ??= new AudioContext();
+    if (context.state === 'suspended') void context.resume().catch(() => undefined);
+  } catch {
+    // sem Web Audio: o <audio> toca normal
+  }
+}
+
+/** Baixa o módulo do worklet quando a página ficar ociosa; devolve como cancelar. */
+export function preloadSoundTouch(): () => void {
+  if (!isSoundTouchSupported()) return () => undefined;
+  const load = () => void loadSoundTouch().catch(() => undefined);
+  if (typeof window.requestIdleCallback === 'function') {
+    const id = window.requestIdleCallback(load);
+    return () => window.cancelIdleCallback(id);
+  }
+  const timer = window.setTimeout(load, 1500);
+  return () => window.clearTimeout(timer);
 }
 
 export interface PitchChain {

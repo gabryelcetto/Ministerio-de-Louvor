@@ -1,6 +1,7 @@
 import {
   Archive,
   ArchiveRestore,
+  Guitar,
   History,
   KeyRound,
   Mic,
@@ -20,6 +21,7 @@ export function buildSongMenu({
   startEditing,
   openHistory,
   recordAudio,
+  openCapo,
   archive,
   deleteForever,
 }: {
@@ -28,6 +30,7 @@ export function buildSongMenu({
   startEditing: (what: SongEditing) => void;
   openHistory: () => void;
   recordAudio: () => void;
+  openCapo: () => void;
   archive: () => void;
   deleteForever: () => void;
 }): OverflowMenuItem[] {
@@ -42,6 +45,7 @@ export function buildSongMenu({
         ]
       : []),
     { label: 'Editar letra', icon: Pencil, onSelect: () => startEditing('letra') },
+    ...(song.chords ? [{ label: 'Capo', icon: Guitar, onSelect: openCapo }] : []),
     ...(can.manageSongs
       ? [{ label: 'Editar dados', icon: SquarePen, onSelect: () => startEditing('dados') }]
       : []),

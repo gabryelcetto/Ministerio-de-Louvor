@@ -1,18 +1,28 @@
+import {
+  AudioLines,
+  BadgeCheck,
+  CalendarDays,
+  History,
+  UserRound,
+  Video,
+  type LucideIcon,
+} from 'lucide-react';
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { prefersReducedMotion, tick } from '@/lib/motion';
 import { cn } from '@/lib/utils';
+import type { KeyMark, StripEntry } from '../tone/play-key';
 
 /** Largura de cada tom na faixa (px). Tem que bater com `w-14` abaixo. */
 const ITEM_W = 56;
 
-export interface StripItem {
-  /** "A", "Bb"… */
-  key: string;
-  /** Diferença para o tom original: "orig.", "+2", "−3". */
-  diff: string;
-  /** Semitons em relação ao tom-base da cifra (o que vai para ?tom=). */
-  semitones: number;
-}
+/** Marcadores sob o tom: ícone e texto curto (nunca só a cor). */
+const MARKS: Record<KeyMark, { icon: LucideIcon; text: string; name: string }> = {
+  culto: { icon: CalendarDays, text: 'culto', name: 'tom do culto' },
+  meu: { icon: UserRound, text: 'meu', name: 'meu tom' },
+  oficial: { icon: BadgeCheck, text: 'oficial', name: 'oficial' },
+  video: { icon: Video, text: 'vídeo', name: 'vídeo' },
+  audio: { icon: AudioLines, text: 'áudio', name: 'áudio' },
+};
 
 /**
  * Faixa de tons de rolagem lateral (CSS scroll-snap). O tom do centro (laranja) é o escolhido:
@@ -23,7 +33,7 @@ export function KeyStrip({
   selected,
   onSelect,
 }: {
-  items: StripItem[];
+  items: StripEntry[];
   /** Índice do tom escolhido em `items`. */
   selected: number;
   onSelect: (index: number) => void;
@@ -81,13 +91,19 @@ export function KeyStrip({
       >
         {items.map((item, index) => {
           const on = index === selected;
+          const [first, ...more] = item.marks;
+          const Mark = first ? MARKS[first] : null;
           return (
             <button
               key={item.semitones}
               type="button"
               role="radio"
               aria-checked={on}
-              aria-label={[`Tom ${item.key}`, item.diff === 'orig.' ? 'original' : item.diff]
+              aria-label={[
+                `Tom ${item.key}`,
+                item.diff === 'orig.' ? 'original' : item.diff,
+                ...item.marks.map((mark) => MARKS[mark].name),
+              ]
                 .filter(Boolean)
                 .join(', ')}
               tabIndex={on ? 0 : -1}
@@ -105,12 +121,25 @@ export function KeyStrip({
               </span>
               <span
                 className={cn(
-                  'text-[0.8125rem] leading-tight font-semibold',
+                  'flex items-center gap-0.5 text-[0.8125rem] leading-tight font-semibold',
                   on ? 'text-brand-ink' : 'text-muted-foreground',
                 )}
               >
+                {item.diff === 'orig.' && <History aria-hidden="true" className="size-3" />}
                 {item.diff}
               </span>
+              {Mark && (
+                <span
+                  className={cn(
+                    'flex items-center gap-0.5 text-[0.6875rem] leading-none',
+                    on ? 'text-brand-ink' : 'text-muted-foreground',
+                  )}
+                >
+                  <Mark.icon aria-hidden="true" className="size-3" />
+                  {Mark.text}
+                  {more.length > 0 && `+${more.length}`}
+                </span>
+              )}
             </button>
           );
         })}

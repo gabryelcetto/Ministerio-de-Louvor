@@ -134,8 +134,7 @@ export const ARTIFICIAL_PITCH = 5;
 
 export const isArtificial = (pitch: number) => Math.abs(pitch) >= ARTIFICIAL_PITCH;
 
-export const ARTIFICIAL_MESSAGE =
-  'som pode ficar artificial; grave neste tom se for usar sempre';
+export const ARTIFICIAL_MESSAGE = 'som pode ficar artificial; grave neste tom se for usar sempre';
 
 export type KeyMark = 'culto' | 'oficial' | 'video' | 'audio' | 'meu';
 
