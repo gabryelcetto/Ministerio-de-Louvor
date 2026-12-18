@@ -779,6 +779,13 @@ com o "elástico" da rolagem e a barra do Safari recolhendo.
 Medido no Chromium do PC (320 e 360 px) com o player simulado. Falta o aparelho: player real do
 YouTube recolhido (miniatura de 128 px) e a faixa de tom com áudio de verdade.
 
+### 131. Um tom só: testar em iPhone real — médio
+
+Testar em iPhone real: tom do áudio, play no primeiro toque, tela bloqueada. O WebKit do Windows
+usado aqui não reproduz áudio, então isso só foi coberto por testes com o motor simulado. Conferir
+também a velocidade do YouTube no aparelho. A migration `20261220090000` e o pgTAP
+`member-song-keys.test.sql` rodam só no CI (sem Docker no PC).
+
 ## Resolvidas recentemente
 
 - **100 (privacidade citar o player):** incluído no texto, na versão `2026-12.5`, junto com
