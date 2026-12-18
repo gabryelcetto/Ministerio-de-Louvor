@@ -2055,3 +2055,12 @@ Ver o PR. O pgTAP (`account-security.test.sql`) e o E2E rodam só no CI. Revisã
   WebKit; `/busca/?q=` dá 404). O app não busca nem lê nada de lá.
 - Rascunho da Nova música no `sessionStorage`, apagado ao salvar ou sair da tela.
 - Sem migration.
+
+## Fase V.2 — Polimento de toque (18/12/2026)
+
+- Botões encolhem ao toque; formulário abana no erro; troca de tema sem transição; painéis e avisos
+  com entrada curta. Tudo parado com "reduzir movimento".
+- A barra de navegação já não aparece na tela da música: o que sai da frente ao rolar, na aba Cifra,
+  é o rodapé de tom e rolagem. Ele fica com player aberto, áudio, rolagem automática ou faixa de tom.
+- Não há toasts no app; a entrada vale para diálogos, menu ⋯, avisos e erros.
+- Conferido no WebKit do PC em 360×800.

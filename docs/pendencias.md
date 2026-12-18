@@ -765,9 +765,14 @@ cobertas pelo `has_permission`.
 
 ### 128. Mutação lenta quando a conversão de cifra muda — baixo
 
-`paste.ts` e `convert.ts` também são cobertos por testes de tela, e a mutação em PR passa de 45 min
-(limite subido para 75). Se incomodar: uma configuração de teste só para a mutação, sem os
+`paste.ts`, `convert.ts` e `theme.ts` também são cobertos por testes de tela, e a mutação em PR passa
+de 45 min (limite subido para 120). Se incomodar: uma configuração de teste só para a mutação, sem os
 `*.test.tsx`, conferindo antes se a nota continua acima do mínimo.
+
+### 129. Polimento de toque: sem iPhone real — baixo
+
+Conferir no aparelho: o `:active` dos botões no Safari, o abanar com o teclado aberto, e o rodapé
+com o "elástico" da rolagem e a barra do Safari recolhendo.
 
 ## Resolvidas recentemente
 
