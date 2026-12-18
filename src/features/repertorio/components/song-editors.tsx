@@ -1,5 +1,5 @@
 import { Wand2 } from 'lucide-react';
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { FormError } from '@/components/common/form-error';
 import { useUnsavedGuard } from '@/components/common/use-unsaved-guard';
@@ -12,6 +12,8 @@ import { cn } from '@/lib/utils';
 import { useSaveChords, useSaveLyrics, useSetOfficialKey } from '../editing';
 import { chordSheetWarnings } from '../editor-checks';
 import { ChordSheet } from './chord-sheet';
+import { CHORD_FIELD_PROPS } from '../chord-paste-texts';
+import { CifraClubButton, useChordPaste } from './chord-paste';
 
 interface EditorProps {
   songId: string;
@@ -108,11 +110,19 @@ export function LyricsEditor({ songId, initial, onDone }: EditorProps) {
 }
 
 /** Cifra em ChordPro com pré-visualização. Só aparece para quem tem chords.edit_official. */
-export function ChordsEditor({ songId, initial, onDone }: EditorProps) {
+export function ChordsEditor({
+  songId,
+  title,
+  artist,
+  initial,
+  onDone,
+}: EditorProps & { title: string; artist: string }) {
   const id = useId();
   const helpId = useId();
   const [value, setValue] = useState(initial);
   const [view, setView] = useState<'editar' | 'previa'>('editar');
+  const fieldRef = useRef<HTMLTextAreaElement>(null);
+  const paste = useChordPaste(fieldRef, value, setValue);
   const save = useSaveChords(songId);
   const once = useSingleFlight({ keepLockedOnSuccess: true });
   const dirty = value !== initial;
@@ -156,8 +166,10 @@ export function ChordsEditor({ songId, initial, onDone }: EditorProps) {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className={cn('flex flex-col gap-2', view === 'previa' && 'hidden lg:flex')}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Label htmlFor={id}>Cifra</Label>
+          <Label htmlFor={id}>Cifra</Label>
+          <div className="flex flex-wrap items-center gap-2">
+            <CifraClubButton title={title} artist={artist} />
+            {paste.button}
             <Button
               type="button"
               variant="ghost"
@@ -169,14 +181,17 @@ export function ChordsEditor({ songId, initial, onDone }: EditorProps) {
               Converter acordes sobre a letra
             </Button>
           </div>
+          {paste.notice}
           <Textarea
             id={id}
+            ref={fieldRef}
             value={value}
             onChange={(e) => setValue(e.target.value)}
+            onPaste={paste.onPaste}
             rows={18}
-            spellCheck={false}
+            {...CHORD_FIELD_PROPS}
             aria-describedby={helpId}
-            className="font-mono text-sm leading-relaxed"
+            className="font-mono text-base leading-relaxed md:text-sm"
             autoFocus
           />
           <p id={helpId} className="text-[0.8125rem] text-muted-foreground">

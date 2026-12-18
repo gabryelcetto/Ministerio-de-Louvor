@@ -24,6 +24,8 @@ export function ChordsPanel({
     return (
       <ChordsEditor
         songId={song.id}
+        title={song.title}
+        artist={song.artist ?? ''}
         initial={
           song.chords ??
           (song.lyrics

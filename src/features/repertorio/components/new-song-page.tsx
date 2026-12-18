@@ -22,8 +22,11 @@ import {
 } from '@/lib/chords';
 import { useSongCategories } from '../api';
 import { chordSheetWarnings } from '../editor-checks';
+import { readDraft, useDraftSaver } from '../new-song-draft';
 import { newSongSchema, useCreateSong } from '../song-data';
 import { chordSearchUrl } from '../song-lookup';
+import { CHORD_FIELD_PROPS } from '../chord-paste-texts';
+import { CifraClubButton, useChordPaste } from './chord-paste';
 import { ChordSheet } from './chord-sheet';
 import { NewSongActionBar, SheetTabs, Step, type SheetTab } from './new-song-parts';
 import { LinkSuggestions } from './link-suggestions';
@@ -97,16 +100,18 @@ function NewSongForm({ canSetKey }: { canSetKey: boolean }) {
   const once = useSingleFlight();
   // Salvou e vai abrir a música: nenhum outro toque grava de novo (vale já no mesmo instante).
   const leaving = useRef(false);
-  const [chords, setChords] = useState('');
-  const [lyrics, setLyrics] = useState('');
-  const [sheetTab, setSheetTab] = useState<SheetTab>('letra');
+  // O que o iOS apagaria ao recarregar o app na volta de outro site.
+  const [draft] = useState(readDraft);
+  const [chords, setChords] = useState(draft?.chords ?? '');
+  const [lyrics, setLyrics] = useState(draft?.lyrics ?? '');
+  const [sheetTab, setSheetTab] = useState<SheetTab>(draft?.sheetTab ?? 'letra');
   // O que acabou de ser colado na cifra (para preencher a letra vazia).
   const justPasted = useRef(false);
-  const [officialKey, setOfficialKey] = useState('');
-  const [keyTouched, setKeyTouched] = useState(false);
+  const [officialKey, setOfficialKey] = useState(draft?.officialKey ?? '');
+  const [keyTouched, setKeyTouched] = useState(draft?.keyTouched ?? false);
 
-  const [links, setLinks] = useState<string[]>([]);
-  const [linkDraft, setLinkDraft] = useState('');
+  const [links, setLinks] = useState<string[]>(draft?.links ?? []);
+  const [linkDraft, setLinkDraft] = useState(draft?.linkDraft ?? '');
   // Link que a busca pôs na lista (null = nenhum); os que a pessoa adicionou nunca são trocados.
   // `deezer`: veio da sugestão escolhida, e não de um link colado.
   const [autoLink, setAutoLink] = useState<{ url: string; deezer: boolean } | null>(null);
@@ -135,7 +140,7 @@ function NewSongForm({ canSetKey }: { canSetKey: boolean }) {
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(newSongSchema),
-    defaultValues: EMPTY_VALUES,
+    defaultValues: draft?.values ?? EMPTY_VALUES,
   });
   const fields = useWatch({ control });
 
@@ -162,6 +167,13 @@ function NewSongForm({ canSetKey }: { canSetKey: boolean }) {
     const text = format === 'lyrics-only' ? sheet.trim() : lyricsFromChordPro(chordpro);
     if (text) setLyrics((now) => (now.trim() ? now : text));
   };
+
+  // Colou (ou tocou em "Colar cifra copiada") e o app converteu: a letra vazia também ganha.
+  const chordsRef = useRef<HTMLTextAreaElement>(null);
+  const paste = useChordPaste(chordsRef, chords, (sheet) => {
+    setChords(sheet);
+    fillLyricsFrom(sheet);
+  });
 
   /** Troca o link que a busca controla ('' = só tira). Sem lugar na lista, não entra. */
   const putAutoLink = (url: string, deezer = false) => {
@@ -213,6 +225,20 @@ function NewSongForm({ canSetKey }: { canSetKey: boolean }) {
   // Salvou: guarda o id e só navega depois (no efeito abaixo), quando o guarda já liberou.
   const [savedId, setSavedId] = useState<string | null>(null);
   const guard = useUnsavedGuard(typed && !savedId);
+  useDraftSaver(
+    typed && !savedId
+      ? {
+          values: { ...EMPTY_VALUES, ...fields },
+          chords,
+          lyrics,
+          sheetTab,
+          officialKey,
+          keyTouched,
+          links,
+          linkDraft,
+        }
+      : null,
+  );
   useEffect(() => {
     if (savedId) void navigate(`/repertorio/${savedId}`);
   }, [savedId, navigate]);
@@ -392,15 +418,22 @@ function NewSongForm({ canSetKey }: { canSetKey: boolean }) {
             ),
             cifra: (
               <>
+                <div className="flex flex-wrap gap-2">
+                  <CifraClubButton title={fields.title ?? ''} artist={fields.artist ?? ''} />
+                  {paste.button}
+                </div>
+                {paste.notice}
                 <Label htmlFor={`${id}-cifra`} className="sr-only">
                   Cifra (acordes)
                 </Label>
                 <Textarea
                   id={`${id}-cifra`}
+                  ref={chordsRef}
                   aria-describedby={`${id}-cifra-dica`}
                   value={chords}
-                  onPaste={() => {
-                    justPasted.current = true;
+                  onPaste={(e) => {
+                    // Não convertido (ChordPro ou letra): a colagem segue normal.
+                    if (!paste.onPaste(e)) justPasted.current = true;
                   }}
                   onChange={(e) => {
                     setChords(e.target.value);
@@ -409,8 +442,8 @@ function NewSongForm({ canSetKey }: { canSetKey: boolean }) {
                   }}
                   onBlur={() => fillLyricsFrom(chords)}
                   rows={12}
-                  spellCheck={false}
-                  className="font-mono text-sm"
+                  {...CHORD_FIELD_PROPS}
+                  className="font-mono text-base md:text-sm"
                   placeholder={'G          D\nQuão grande és Tu…'}
                 />
                 <p id={`${id}-cifra-dica`} className="text-caption text-muted-foreground">

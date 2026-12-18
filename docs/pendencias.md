@@ -754,6 +754,15 @@ cobertas pelo `has_permission`.
 - Fotos de quem é anonimizado por `delete-my-account` são apagadas pela função; se a chamada ao
   Storage falhar, sobra o arquivo (fica registrado no log da função).
 
+### 127. Colar cifra no iPhone: falta o aparelho de verdade — baixo
+
+- Conferido no WebKit do PC (360×800), não num iPhone: colar, "Colar cifra copiada" (o iOS mostra
+  o próprio balão "Colar") e a volta do Cifra Club.
+- O rascunho da Nova música fica no `sessionStorage`: sobrevive a recarregar a página, mas não se o
+  iOS encerrar o app instalado. O editor de cifra de música existente não tem rascunho.
+- A correção de linhas dobradas só vale a partir de 4 linhas com texto, para não mexer em trecho
+  curto.
+
 ## Resolvidas recentemente
 
 - **100 (privacidade citar o player):** incluído no texto, na versão `2026-12.5`, junto com

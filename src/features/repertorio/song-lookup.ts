@@ -65,6 +65,17 @@ export const chordSearchUrl = (query: string) =>
   `https://www.google.com/search?q=cifra+${encodeURIComponent(query)}`;
 
 /**
+ * Busca do Cifra Club aberta em outra aba. O app só monta o endereço: nunca busca nem lê nada de
+ * lá; a cifra chega pelo que a própria pessoa copiar. No máximo 120 caracteres de busca.
+ */
+export const cifraClubSearchUrl = (title: string, artist = '') => {
+  const query = [title.trim(), artist.trim()].filter(Boolean).join(' ');
+  // Array.from: cortar pela metade um emoji faria o encodeURIComponent estourar.
+  const short = Array.from(query).slice(0, 120).join('').trim();
+  return `https://www.cifraclub.com.br/?q=${encodeURIComponent(short)}`;
+};
+
+/**
  * Recusa explicada pelo servidor (link de outro site, sem permissão) mostra a mensagem dele. O
  * resto (função não publicada, 5xx, tempo esgotado, sem rede) é "indisponível": o formulário
  * continua funcionando.

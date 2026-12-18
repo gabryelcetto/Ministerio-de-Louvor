@@ -2044,3 +2044,14 @@ de tom) — ver pendência 116.
 
 Ver o PR. O pgTAP (`account-security.test.sql`) e o E2E rodam só no CI. Revisão de segurança em
 `docs/seguranca.md`; o que depende do painel está na pendência 123.
+
+## Fase V — Colar cifra no iPhone e busca no Cifra Club (18/12/2026)
+
+- Colagem limpa antes de converter: quebras U+2028/2029/0085, caracteres invisíveis, espaços
+  Unicode e linhas dobradas (80% das linhas seguidas de uma vazia).
+- "Acordes em cima da letra" converte ao colar, com "Desfazer"; botão "Colar cifra copiada" lê a
+  área de transferência só no toque. Campos de cifra com 16 px no celular e sem autocorreção.
+- "Procurar no Cifra Club" abre `https://www.cifraclub.com.br/?q=<título artista>` (testado no
+  WebKit; `/busca/?q=` dá 404). O app não busca nem lê nada de lá.
+- Rascunho da Nova música no `sessionStorage`, apagado ao salvar ou sair da tela.
+- Sem migration.
