@@ -193,7 +193,18 @@ async function settle(page) {
 async function axeCheck(page) {
   // Entrada animada (fade dos cartões): medir contraste no meio dela dá falso alarme.
   await page
-    .evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))))
+    .evaluate(() =>
+      Promise.race([
+        // Só as animações finitas (a de "carregando" repete para sempre e nunca termina).
+        Promise.all(
+          document
+            .getAnimations()
+            .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+            .map((a) => a.finished.catch(() => {})),
+        ),
+        new Promise((resolve) => setTimeout(resolve, 3000)),
+      ]),
+    )
     .catch(() => {});
   await page.addScriptTag({ path: AXE });
   return page.evaluate(async () => {
