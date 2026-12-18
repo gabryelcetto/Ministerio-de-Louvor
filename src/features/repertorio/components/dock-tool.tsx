@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 /**
  * Item do rodapé da música: símbolo em cima, rótulo de 13 px embaixo, alvo de 52 px. No HTML o
  * rótulo vem ANTES do símbolo (e o CSS inverte a ordem na tela): o texto visível "Tom A" é o
- * começo do nome acessível "Tom A" (regra "rótulo no nome", WCAG 2.5.3).
+ * nome acessível (que vem do próprio conteúdo, sem aria-label) (regra "rótulo no nome", WCAG 2.5.3).
  */
 export function DockTool({
   label,
@@ -27,8 +27,7 @@ export function DockTool({
         className,
       )}
     >
-      {label}
-      <span className="flex h-6 items-center justify-center">{symbol}</span>
+      {label} <span className="flex h-6 items-center justify-center">{symbol}</span>
     </button>
   );
 }

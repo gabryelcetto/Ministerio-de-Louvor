@@ -90,7 +90,6 @@ export function SongPlayDock({
     <div className="flex items-stretch gap-1">
       <DockTool
         label="Tom"
-        aria-label={shownKey ? `Tom ${shownKey}` : 'Tom'}
         aria-expanded={hasKey ? tomOpen : undefined}
         disabled={!hasKey}
         active={tomOpen}
@@ -102,7 +101,6 @@ export function SongPlayDock({
       />
       <DockTool
         label="Velocidade"
-        aria-label={audio ? `Velocidade ${formatSpeed(audio.speed)}` : 'Velocidade'}
         disabled={!hasAudio}
         title={hasAudio ? undefined : 'Sem áudio de referência'}
         onClick={() => audio && audio.setSpeed(nextSpeed(audio.speed))}
@@ -119,10 +117,14 @@ export function SongPlayDock({
       />
       <DockTool
         label="Texto"
-        aria-label={`Texto Aa. Tamanho da letra: ${TEXT_SIZES[size].label}`}
         data-tour="musica-tamanho"
         onClick={onSize}
-        symbol={<span className="text-[1.0625rem] font-bold">Aa</span>}
+        symbol={
+          <>
+            <span className="text-[1.0625rem] font-bold">Aa</span>
+            <span className="sr-only">. Tamanho da letra: {TEXT_SIZES[size].label}</span>
+          </>
+        }
       />
     </div>
   );

@@ -116,12 +116,12 @@ async function abrirFaixaTom(page) {
   }
   return dock;
 }
-/** Tom na tela ("A", "Bb"…): vem do nome do item "Tom X" do rodapé. */
+/** Tom na tela ("A", "Bb"…): o símbolo do item "Tom" do rodapé. */
 async function tomAtual(page) {
-  const label = await dockOf(page)
+  const text = await dockOf(page)
     .getByRole('button', { name: /^Tom [A-G]/ })
-    .getAttribute('aria-label');
-  return (label ?? '').replace(/^Tom /, '');
+    .textContent();
+  return (text ?? '').replace(/^\s*Tom\s*/, '').trim();
 }
 
 const poll = async (fn, what, timeout = 8000) => {
