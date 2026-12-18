@@ -774,6 +774,11 @@ de 45 min (limite subido para 120). Se incomodar: uma configuração de teste s�
 Conferir no aparelho: o `:active` dos botões no Safari, o abanar com o teclado aberto, e o rodapé
 com o "elástico" da rolagem e a barra do Safari recolhendo.
 
+### 130. Ouvir em tela estreita: conferir no Android — baixo
+
+Medido no Chromium do PC (320 e 360 px) com o player simulado. Falta o aparelho: player real do
+YouTube recolhido (miniatura de 128 px) e a faixa de tom com áudio de verdade.
+
 ## Resolvidas recentemente
 
 - **100 (privacidade citar o player):** incluído no texto, na versão `2026-12.5`, junto com

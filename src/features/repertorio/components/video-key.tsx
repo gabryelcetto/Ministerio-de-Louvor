@@ -202,12 +202,18 @@ export function VideoKeyToggle({
   onToggle: () => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm">
+    <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
       <span className="inline-flex items-center gap-1.5 font-semibold">
         <Music aria-hidden="true" className="size-4 text-chord" />
         {following ? `Cifra no tom do vídeo (${videoKey})` : `Vídeo em ${videoKey}`}
       </span>
-      <Button type="button" size="sm" variant="outline" onClick={onToggle}>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="h-auto min-h-11 max-w-full py-1 whitespace-normal"
+        onClick={onToggle}
+      >
         {following
           ? `Voltar ao tom do culto${churchKey ? ` (${churchKey})` : ''}`
           : `Mostrar no tom do vídeo (${videoKey})`}

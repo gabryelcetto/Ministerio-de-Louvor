@@ -1,7 +1,8 @@
-import { Captions, Metronome } from 'lucide-react';
+import { Captions, Metronome, Plus } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
-import { ReferenceAudios } from '@/features/audio';
+import { ReferenceAudios, useSongAudio } from '@/features/audio';
 import { Button } from '@/components/ui/button';
+import { parseMedia } from '@/lib/media-embed';
 import type { SongDetail } from '../api';
 import { chartInfo } from '../song-key';
 import { SongLinksSection } from './song-links-section';
@@ -31,8 +32,36 @@ export function SongListenPanel({
   const links = song.links ?? []; // cache salvo antes desta versão não tem a lista
   const canFollow = Boolean(song.chords?.trim() || song.lyrics?.trim());
   const [ensaio, setEnsaio] = useState(false);
+  const audio = useSongAudio();
+  const videoOnly =
+    audio?.ready && audio.references.length === 0 && links.some((l) => parseMedia(l.url) !== null);
+  // Leva aos botões de "Áudios de referência", logo abaixo (gravar ou enviar arquivo).
+  const addAudio = () => {
+    const section = document.getElementById('audios-referencia');
+    section?.scrollIntoView?.({ block: 'start' });
+    section?.querySelector<HTMLButtonElement>('button[data-gravar]')?.focus();
+  };
   return (
     <div className="flex flex-col gap-4">
+      {videoOnly && (
+        <div className="flex flex-col gap-2 rounded-xl border bg-card p-3">
+          <p className="text-sm">
+            O som do vídeo não muda de tom. Para tocar em outro tom, adicione um áudio (gravação do
+            ministério ou arquivo seu).
+          </p>
+          {/* Como em "Áudios de referência": qualquer integrante envia, com internet. */}
+          <Button
+            type="button"
+            variant="outline"
+            className="self-start"
+            needsNetwork
+            onClick={addAudio}
+          >
+            <Plus aria-hidden="true" />
+            Adicionar áudio
+          </Button>
+        </div>
+      )}
       {canFollow && (
         <div className="flex flex-col gap-1">
           <Button type="button" variant="outline" className="self-start" onClick={onFollow}>

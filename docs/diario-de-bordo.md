@@ -2064,3 +2064,14 @@ Ver o PR. O pgTAP (`account-security.test.sql`) e o E2E rodam só no CI. Revisã
   é o rodapé de tom e rolagem. Ele fica com player aberto, áudio, rolagem automática ou faixa de tom.
 - Não há toasts no app; a entrada vale para diálogos, menu ⋯, avisos e erros.
 - Conferido no WebKit do PC em 360×800.
+
+## Fase W — Ouvir: tela estreita e tom do vídeo/áudio (18/12/2026)
+
+- Player recolhido: miniatura de 128 px e coluna `min-w-0` com os botões quebrando linha; a página
+  não fica mais larga que a tela (320 e 360 px, conferido no Chromium; entrou no `e2e/qa.mjs`).
+- Só vídeo: aviso na aba Ouvir, selo "Vídeo em X · cifra em Y" e legenda "muda só a cifra". O app
+  não baixa áudio de ninguém. "Adicionar áudio" aparece para todo integrante, que já pode enviar.
+- Sem tom cadastrado: com áudio, o "Tom" do rodapé mexe no mesmo estado dos "Ajustes do áudio"
+  (notas, se o tom do áudio foi descoberto; senão passos). Só com cifra, sobe e desce a cifra.
+- Com áudio e cifra sem tom, o rodapé muda só o áudio.
+- Cabeçalho: selo "Tom não definido" com "Definir". Sem migration.

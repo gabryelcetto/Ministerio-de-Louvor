@@ -47,6 +47,8 @@ export function SongAudioProvider({
   const value: SongAudioState = {
     songId,
     references: list,
+    ready: references.data !== undefined,
+    audioKey: trusted,
     selected,
     select: setSelectedId,
     speed,

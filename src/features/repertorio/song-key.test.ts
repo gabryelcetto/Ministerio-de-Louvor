@@ -110,4 +110,12 @@ describe('distância do tom oficial (legenda do dock)', () => {
     expect(transposeLegend(-1, 'manual')).toBe('−½ tom · áudio no ajuste manual');
     expect(transposeLegend(0, 'none')).toBe('no tom oficial');
   });
+
+  it('com vídeo e sem áudio: só a cifra muda', () => {
+    expect(transposeLegend(2, 'none', { key: 'F' })).toBe('muda só a cifra · o vídeo toca em F');
+    expect(transposeLegend(0, 'none', { key: null })).toBe(
+      'muda só a cifra · o vídeo toca no tom original',
+    );
+    expect(transposeLegend(2, 'follow', { key: 'F' })).toBe('+1 tom · áudio acompanha');
+  });
 });

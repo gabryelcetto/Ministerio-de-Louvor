@@ -566,6 +566,68 @@ async function edgeCases() {
     });
   }
 
+  // Celular estreito: o player aberto e recolhido não pode deixar a página mais larga que a tela.
+  for (const size of ['320x640', '360x800']) {
+    await edgeCase('Player de vídeo em tela estreita', 'chromium', size, async ({ page }) => {
+      if (!LONG_SONG) return { detail: 'sem a música de textos longos' };
+      const admin = await apiClient(ROLES.admin);
+      const url = 'https://youtu.be/abcdefghijk';
+      await admin
+        .from('song_links')
+        .upsert({ song_id: LONG_SONG, url }, { onConflict: 'song_id,url', ignoreDuplicates: true });
+      const { data: link, error } = await admin
+        .from('song_links')
+        .select('id')
+        .eq('song_id', LONG_SONG)
+        .eq('url', url)
+        .single();
+      if (error) throw new Error(`link de teste: ${error.message}`);
+      await page.route(/youtube(-nocookie)?\.com/, (route) =>
+        route.fulfill({ contentType: 'text/html', body: '<html></html>' }),
+      );
+      const wide = [];
+      const measure = async (state) => {
+        await page.waitForTimeout(300);
+        const result = await overflowCheck(page);
+        if (result.pageScroll || result.offenders.length)
+          wide.push(`${state}: ${result.offenders.join('; ') || 'rolagem lateral'}`);
+      };
+      for (const key of [null, 'F']) {
+        await page.goto(`${BASE}/repertorio/${LONG_SONG}?aba=ouvir`);
+        await page.evaluate(
+          ([id, value]) => {
+            if (value) localStorage.setItem(`louvor.tom-video.${id}`, value);
+          },
+          [link.id, key],
+        );
+        await page.reload();
+        await settle(page);
+        const label = key ? 'com tom do vídeo' : 'sem tom do vídeo';
+        await measure(`fechado, ${label}`);
+        await page.getByRole('button', { name: 'Ouvir', exact: true }).click();
+        await measure(`aberto, ${label}`);
+        await page.getByRole('button', { name: 'Recolher', exact: true }).click();
+        await measure(`recolhido, ${label}`);
+        const back = page.getByRole('button', { name: /Voltar ao tom do culto/ });
+        if (await back.count()) {
+          await back.click();
+          await measure(`recolhido sem seguir o vídeo, ${label}`);
+        }
+      }
+      return wide.length
+        ? {
+            problem: {
+              passos: 'Música → Ouvir → abrir e recolher o player',
+              tipo: 'player deixa a página mais larga que a tela',
+              esperado: 'sem rolagem lateral',
+              obtido: wide.join(' | ').slice(0, 400),
+              gravidade: 'alto',
+            },
+          }
+        : { detail: 'sem rolagem lateral em nenhum estado' };
+    });
+  }
+
   await edgeCase('Internet lenta ao salvar', 'chromium', '390x844', async ({ page }) => {
     await openLyricsEditor(page);
     await lyricsField(page).fill(`Letra QA internet lenta ${Date.now()}`);

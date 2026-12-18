@@ -36,23 +36,50 @@ export function SongBadges({
   shownKey,
   isOfficial,
   originalKey,
+  officialKey = null,
+  onDefine,
 }: {
   shownKey: string | null;
   /** O tom na tela é o tom oficial do culto? */
   isOfficial: boolean;
   originalKey: string | null;
+  officialKey?: string | null;
+  /** Abre a edição do tom (só para quem pode editar). */
+  onDefine?: () => void;
 }) {
   // BPM descoberto no áudio de referência que está no rodapé.
   const bpm = useSongAudio()?.selected?.bpm ?? null;
-  if (!shownKey && !bpm) return null;
   const diff = shortestSemitones(originalKey, shownKey);
   return (
     <ul aria-label="Tom e andamento" className="flex flex-wrap gap-2">
-      {shownKey && (
+      {shownKey ? (
         <li>
           <Badge icon={Music} tone="key">
             {`Tom ${shownKey}${isOfficial ? ' · culto' : ''}`}
           </Badge>
+        </li>
+      ) : officialKey ? (
+        <li>
+          <Badge icon={Music} tone="key">
+            {`Tom ${officialKey} · culto`}
+          </Badge>
+        </li>
+      ) : (
+        <li className="inline-flex items-center gap-1">
+          <Badge icon={Music} tone="plain">
+            Tom não definido
+          </Badge>
+          {onDefine && (
+            // Toque de 44px sem aumentar a linha dos selos.
+            <button
+              type="button"
+              onClick={onDefine}
+              aria-label="Definir o tom da música"
+              className="-my-1.5 min-h-11 rounded-lg px-2 text-[0.8125rem] font-semibold text-brand-text underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              Definir
+            </button>
+          )}
         </li>
       )}
       {originalKey && shownKey && (
