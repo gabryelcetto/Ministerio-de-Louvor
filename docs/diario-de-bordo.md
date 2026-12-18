@@ -2017,3 +2017,30 @@ Criados: `supabase/migrations/20261218090000_key_detection.sql`, `supabase/tests
 `lint`, `check:grants`, `typecheck`, `test`, `build` e `format:check` — ver o PR. **Não rodaram
 aqui:** pgTAP (`key-detection.test.sql`) e os roteiros E2E (`fluxos.mjs`/`qa.mjs`, adaptados à faixa
 de tom) — ver pendência 116.
+
+## Fase U — Conta e segurança (18/12/2026)
+
+### O que foi feito
+
+- Configurações em abas: **Perfil** (foto reduzida no aparelho para 256 px, sem EXIF), **Segurança**
+  (e-mail, senha, 2FA por app autenticador com códigos de recuperação, acessos recentes, sair dos
+  outros ou de todos; para o dono, exigir 2FA e transferir a posse), **Avisos** (o que chega no
+  celular) e **Meus dados** (baixar e excluir).
+- Integrante: último acesso e correção do e-mail por quem administra.
+- Banco: `auth_events` (sem IP, 90 dias), `recovery_codes` (só hash), `notification_prefs`,
+  `data_requests`, `reauth_grants`, bucket privado `avatars`; `has_permission` exige aal2 de
+  admin/dono só com `require_mfa_admins` ligado; desativar integrante encerra as sessões.
+- Política de privacidade `2026-12.6` (todos aceitam de novo).
+
+### Decisões
+
+- **Excluir anonimiza.** Apagar `auth.users` cairia em cascata em `profiles` e no histórico.
+- **Papel de acesso com senha, no banco.** Pedir só na tela não protegeria nada: a função
+  `confirm-password` libera a sessão por 2 minutos e o gatilho de `profiles` confere.
+- `require_mfa_admins` entrou em `app_settings` (chave/valor que já existia), sem tabela nova.
+- Sem SMTP, o e-mail novo vale na hora e não prova posse; a tela avisa.
+
+### Validação
+
+Ver o PR. O pgTAP (`account-security.test.sql`) e o E2E rodam só no CI. Revisão de segurança em
+`docs/seguranca.md`; o que depende do painel está na pendência 123.

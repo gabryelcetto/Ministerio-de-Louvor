@@ -207,15 +207,18 @@ rodada comentada fica em `docs/qa/`.
 
 ## Edge Functions
 
-| Função                  | O que faz                            | Configuração extra                   |
-| ----------------------- | ------------------------------------ | ------------------------------------ |
-| `login`                 | login com espera após senhas erradas | `AUTH_SECRET_KEY` (opcional)         |
-| `change-password`       | troca da própria senha               | `AUTH_SECRET_KEY` (opcional)         |
-| `invite-member`         | cadastra integrante                  | —                                    |
-| `reset-member-password` | admin redefine a senha de alguém     | —                                    |
-| `song-lookup`           | busca de músicas, letra e sugestões  | `YOUTUBE_API_KEY` (opcional)         |
-| `purge-old-recordings`  | apaga gravações de ensaio antigas    | `CRON_SECRET`                        |
-| `send-push`             | avisos no celular (Web Push)         | chaves VAPID e `PUSH_WEBHOOK_SECRET` |
+| Função                                                      | O que faz                            | Configuração extra                   |
+| ----------------------------------------------------------- | ------------------------------------ | ------------------------------------ |
+| `login`                                                     | login com espera após senhas erradas | `AUTH_SECRET_KEY` (opcional)         |
+| `change-password`                                           | troca da própria senha               | `AUTH_SECRET_KEY` (opcional)         |
+| `invite-member`                                             | cadastra integrante                  | —                                    |
+| `change-email`, `admin-change-email`, `confirm-password`    | e-mail e confirmação de senha        | —                                    |
+| `revoke-sessions`, `mfa-recovery`                           | sessões e códigos do 2FA             | —                                    |
+| `export-my-data`, `delete-my-account`, `transfer-ownership` | dados da pessoa e posse              | —                                    |
+| `reset-member-password`                                     | admin redefine a senha de alguém     | —                                    |
+| `song-lookup`                                               | busca de músicas, letra e sugestões  | `YOUTUBE_API_KEY` (opcional)         |
+| `purge-old-recordings`                                      | apaga gravações de ensaio antigas    | `CRON_SECRET`                        |
+| `send-push`                                                 | avisos no celular (Web Push)         | chaves VAPID e `PUSH_WEBHOOK_SECRET` |
 
 ```bash
 npx supabase functions deploy NOME --use-api
