@@ -135,6 +135,46 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"auth_events": {
+                  Row: {
+                    "browser": string,"created_at": string,"id": string,"kind": string,"os": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "browser"?: string,"created_at"?: string,"id"?: string,"kind": string,"os"?: string,"user_id": string
+                  }
+                  Update: {
+                    "browser"?: string,"created_at"?: string,"id"?: string,"kind"?: string,"os"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "auth_events_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"data_requests": {
+                  Row: {
+                    "created_at": string,"id": string,"kind": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"kind": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"kind"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "data_requests_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"event_assignments": {
                   Row: {
                     "created_at": string,"event_id": string,"function_id": number,"id": string,"notes": string | null,"responded_at": string | null,"response": string,"response_note": string | null,"suggested_user_id": string | null,"user_id": string
@@ -239,54 +279,6 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"auth_events": {
-                  Row: {
-                    "browser": string,"created_at": string,"id": string,"kind": string,"os": string,"user_id": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "browser"?: string,"created_at"?: string,"id"?: string,"kind": string,"os"?: string,"user_id": string
-                  }
-                  Update: {
-                    "browser"?: string,"created_at"?: string,"id"?: string,"kind"?: string,"os"?: string,"user_id"?: string
-                  }
-                  Relationships: []
-                },"data_requests": {
-                  Row: {
-                    "created_at": string,"id": string,"kind": string,"user_id": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "created_at"?: string,"id"?: string,"kind": string,"user_id": string
-                  }
-                  Update: {
-                    "created_at"?: string,"id"?: string,"kind"?: string,"user_id"?: string
-                  }
-                  Relationships: []
-                },"notification_prefs": {
-                  Row: {
-                    "comunicados": boolean,"escala": boolean,"lembretes": boolean,"updated_at": string,"user_id": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "comunicados"?: boolean,"escala"?: boolean,"lembretes"?: boolean,"updated_at"?: string,"user_id": string
-                  }
-                  Update: {
-                    "comunicados"?: boolean,"escala"?: boolean,"lembretes"?: boolean,"updated_at"?: string,"user_id"?: string
-                  }
-                  Relationships: []
-                },"recovery_codes": {
-                  Row: {
-                    "code_hash": string,"created_at": string,"id": string,"used_at": string | null,"user_id": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "code_hash": string,"created_at"?: string,"id"?: string,"used_at"?: string | null,"user_id": string
-                  }
-                  Update: {
-                    "code_hash"?: string,"created_at"?: string,"id"?: string,"used_at"?: string | null,"user_id"?: string
-                  }
-                  Relationships: []
                 },"login_attempts": {
                   Row: {
                     "blocks": number,"failures": number,"key_hash": string,"last_failure_at": string | null,"locked_until": string | null,"pending": number,"pending_at": string | null,"updated_at": string
@@ -421,6 +413,26 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"notification_prefs": {
+                  Row: {
+                    "comunicados": boolean,"escala": boolean,"lembretes": boolean,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "comunicados"?: boolean,"escala"?: boolean,"lembretes"?: boolean,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "comunicados"?: boolean,"escala"?: boolean,"lembretes"?: boolean,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "notification_prefs_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"notifications": {
                   Row: {
                     "body": string | null,"created_at": string,"id": string,"link": string | null,"read_at": string | null,"title": string,"type": string,"user_id": string
@@ -483,6 +495,46 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "push_subscriptions_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"reauth_grants": {
+                  Row: {
+                    "expires_at": string,"session_id": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "expires_at": string,"session_id"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "expires_at"?: string,"session_id"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "reauth_grants_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"recovery_codes": {
+                  Row: {
+                    "code_hash": string,"created_at": string,"id": string,"used_at": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code_hash": string,"created_at"?: string,"id"?: string,"used_at"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "code_hash"?: string,"created_at"?: string,"id"?: string,"used_at"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "recovery_codes_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
       referencedRelation: "profiles"
@@ -760,6 +812,9 @@ isOneToOne: false
 "announcement_visible":
 { Args: { "p_id": string }; Returns: boolean
                            },
+"anonymize_account":
+{ Args: { "p_user_id": string }; Returns: undefined
+                           },
 "answer_feedback":
 { Args: { "p_id": string,"p_reply"?: string,"p_status": Database["public"]['Enums']["feedback_status"] }; Returns: undefined
                            },
@@ -858,6 +913,9 @@ isOneToOne: false
 "event_delete_block":
 { Args: { "p_ends_at": string,"p_starts_at": string,"p_status": string }; Returns: string
                            },
+"export_my_data":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "finish_password_change":
 { Args: { "p_user_id": string }; Returns: undefined
                            },
@@ -937,11 +995,20 @@ isOneToOne: false
 "member_has_permission":
 { Args: { "p": string,"p_user_id": string }; Returns: boolean
                            },
+"member_last_access":
+{ Args: { "p_user_id": string }; Returns: string
+                           },
 "move_ministry_function":
 { Args: { "p_delta": number,"p_id": number }; Returns: undefined
                            },
 "my_permissions":
 { Args: Record<PropertyKey, never>; Returns: string[]
+                           },
+"my_recovery_codes_left":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"prepare_member_email_change":
+{ Args: { "p_user_id": string }; Returns: undefined
                            },
 "prepare_password_reset":
 { Args: { "p_user_id": string }; Returns: {
@@ -953,6 +1020,9 @@ isOneToOne: false
                            },
 "publish_due_announcements":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"purge_auth_events":
+{ Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "remind_announcement":
 { Args: { "p_id": string }; Returns: number
@@ -1002,27 +1072,14 @@ isOneToOne: false
 "set_event_songs":
 { Args: { "p_event_id": string,"p_items": Json }; Returns: number
                            },
-"anonymize_account": {
-                           Args: { "p_user_id": string }; Returns: undefined
-                         },"export_my_data": {
-                           Args: never; Returns: Json
-                         },"member_last_access": {
-                           Args: { "p_user_id": string }; Returns: string
-                         },"my_recovery_codes_left": {
-                           Args: never; Returns: number
-                         },"prepare_member_email_change": {
-                           Args: { "p_user_id": string }; Returns: undefined
-                         },"purge_auth_events": {
-                           Args: never; Returns: undefined
-                         },"set_require_mfa": {
-                           Args: { "p_on": boolean }; Returns: undefined
-                         },"transfer_ownership": {
-                           Args: { "p_caller": string, "p_target": string, "p_typed_name": string }; Returns: undefined
-                         },"set_link_key":
+"set_link_key":
 { Args: { "p_key": string,"p_link_id": string,"p_source": string }; Returns: undefined
                            },
 "set_media_key":
 { Args: { "p_bpm"?: number,"p_confidence": number,"p_key": string,"p_media_id": string,"p_source": string }; Returns: undefined
+                           },
+"set_require_mfa":
+{ Args: { "p_on": boolean }; Returns: undefined
                            },
 "setup_new_member":
 { Args: { "p_access_role": Database["public"]['Enums']["access_role"],"p_display_name": string,"p_full_name": string,"p_function_ids": (number)[],"p_user_id": string }; Returns: undefined
@@ -1043,6 +1100,9 @@ isOneToOne: false
                            },
 "swap_assignment":
 { Args: { "p_assignment_id": string,"p_user_id": string }; Returns: string
+                           },
+"transfer_ownership":
+{ Args: { "p_caller": string,"p_target": string,"p_typed_name": string }; Returns: undefined
                            },
 "update_member":
 { Args: { "p_display_name": string,"p_full_name": string,"p_function_ids": (number)[],"p_phone": string,"p_user_id": string }; Returns: undefined
