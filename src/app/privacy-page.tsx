@@ -21,7 +21,9 @@ export function PrivacyPage() {
           dias em que você marcou que não pode (e o motivo, se escrever), as músicas e cifras que
           você edita, as gravações de áudio que você envia e quais tutoriais do app você já viu. Se
           você ligar os avisos no celular, guardamos também o código que permite entregá-los no seu
-          aparelho.
+          aparelho. Guardamos também a sua foto de perfil, se você enviar uma (só os integrantes
+          ativos veem), e um registro das entradas na conta: data, tipo de navegador e de sistema,
+          sem o endereço de internet.
         </Block>
         <Block title="Fale com a gente">
           Guardamos o texto da mensagem que você enviar, quem enviou e a resposta. Se você deixar
@@ -52,13 +54,14 @@ export function PrivacyPage() {
           escalas veem. Os administradores veem o histórico de alterações.
         </Block>
         <Block title="Por quanto tempo">
-          Gravações de ensaio: 90 dias. Cópias de segurança (backup): 30 dias. O resto fica enquanto
-          você faz parte do ministério.
+          Gravações de ensaio: 90 dias. Registro de entradas na conta: 90 dias. Cópias de segurança
+          (backup): 30 dias. O resto fica enquanto você faz parte do ministério.
         </Block>
-        <Block title="Correção ou exclusão">
-          Você mesmo corrige nome, apelido e telefone em Mais → Configurações → Minha conta. Para
-          corrigir outra coisa ou pedir a exclusão dos seus dados, fale com o administrador do
-          ministério.
+        <Block title="Baixar, corrigir ou excluir">
+          Em Mais → Configurações você corrige nome, apelido, telefone, foto e e-mail, baixa um
+          arquivo com os seus dados (aba “Meus dados”) e exclui a sua conta. A exclusão apaga nome,
+          apelido, telefone, foto e avisos e encerra o acesso; o histórico de escalas fica como
+          “Conta excluída”. Para qualquer outra coisa, fale com o administrador do ministério.
         </Block>
         <p>
           <Link to="/" className="font-semibold text-brand-text underline underline-offset-2">

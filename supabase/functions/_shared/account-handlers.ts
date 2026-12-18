@@ -8,6 +8,7 @@ import {
   hashRecoveryCode,
   parseAdminChangeEmail,
   parseChangeEmail,
+  parseCurrentPassword,
   parseDelete,
   parseRecovery,
   parseRevoke,
@@ -45,6 +46,8 @@ export interface AccountContext {
   removeSecondFactor(): Promise<boolean>;
   updateUser(id: string, attributes: Record<string, unknown>): Promise<{ error: DbError | null }>;
   signOut(scope: 'others' | 'global'): Promise<boolean>;
+  /** Libera esta sessão, por 2 minutos, para mudar papel de acesso. */
+  grantReauth(): Promise<boolean>;
   removeAvatar(): Promise<void>;
   addDataRequest(kind: 'export' | 'delete'): Promise<void>;
   recordEvent(userId: string, kind: 'email' | 'mfa' | 'sessoes'): Promise<void>;
@@ -76,6 +79,17 @@ function emailFailure(error: DbError): Reply {
     return fail(409, 'Este e-mail já está em uso.');
   }
   return fail(500, 'Não foi possível trocar o e-mail. Tente de novo.');
+}
+
+export async function confirmPassword(body: unknown, ctx: AccountContext): Promise<Reply> {
+  const input = parseCurrentPassword(body);
+  if (!input.ok) return fail(400, input.error);
+  if (ctx.stepUpNeeded) return fail(403, STEP_UP);
+  const wrong = await ctx.checkPassword(input.value.currentPassword);
+  if (wrong) return wrong;
+  return (await ctx.grantReauth())
+    ? ok()
+    : fail(500, 'Não foi possível confirmar a senha. Tente de novo.');
 }
 
 export async function changeEmail(body: unknown, ctx: AccountContext): Promise<Reply> {

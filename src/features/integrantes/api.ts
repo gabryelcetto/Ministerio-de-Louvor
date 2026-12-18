@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { requireAffected } from '@/lib/errors';
 import { displayName } from '@/features/escalas';
-import { usePermission, useSession } from '@/features/auth';
+import { confirmPassword, usePermission, useSession } from '@/features/auth';
 import { supabase } from '@/services/supabase';
 import type { AccessRole, ProfileStatus } from '@/types/app.types';
 import { sectionsOf, type Section } from './sections';
@@ -166,7 +166,12 @@ export async function updateMember(userId: string, values: MemberEditValues): Pr
   if (error) throw error;
 }
 
-export async function setMemberRole(userId: string, role: 'admin' | 'member'): Promise<void> {
+export async function setMemberRole(
+  userId: string,
+  role: 'admin' | 'member',
+  currentPassword: string,
+): Promise<void> {
+  await confirmPassword(currentPassword);
   const { data, error } = await supabase
     .from('profiles')
     .update({ access_role: role })
@@ -224,7 +229,8 @@ export function useUpdateMember(userId: string) {
 export function useSetMemberRole(userId: string) {
   const invalidate = useInvalidateMembers();
   return useMutation({
-    mutationFn: (role: 'admin' | 'member') => setMemberRole(userId, role),
+    mutationFn: (input: { role: 'admin' | 'member'; password: string }) =>
+      setMemberRole(userId, input.role, input.password),
     onSuccess: invalidate,
   });
 }

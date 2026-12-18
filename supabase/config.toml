@@ -115,6 +115,10 @@ verify_jwt = true
 enabled = true
 verify_jwt = true
 
+[functions.confirm-password]
+enabled = true
+verify_jwt = true
+
 [functions.transfer-ownership]
 enabled = true
 verify_jwt = true

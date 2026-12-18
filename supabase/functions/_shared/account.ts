@@ -30,6 +30,13 @@ function parsePassword(raw: unknown): string | null {
     : null;
 }
 
+/** Só a senha atual (confirmação antes de mudar o papel de acesso de alguém). */
+export function parseCurrentPassword(raw: unknown): Parsed<{ currentPassword: string }> {
+  const currentPassword = parsePassword(record(raw)?.currentPassword);
+  if (!currentPassword) return { ok: false, error: 'Informe a sua senha atual.' };
+  return { ok: true, value: { currentPassword } };
+}
+
 export function parseChangeEmail(raw: unknown): Parsed<{ email: string; currentPassword: string }> {
   const body = record(raw);
   if (!body) return { ok: false, error: 'Dados inválidos.' };
@@ -174,6 +181,19 @@ export function deviceFamily(userAgent: string | null | undefined): Device {
 }
 
 /** Nível da sessão (`aal1`/`aal2`) de um JWT já validado pelo Auth. */
+/** A sessão do token (a confirmação de senha vale só para ela). */
+export function jwtSessionId(token: string): string | null {
+  try {
+    const part = token.split('.')[1] ?? '';
+    const payload = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/'))) as {
+      session_id?: unknown;
+    };
+    return typeof payload.session_id === 'string' ? payload.session_id : null;
+  } catch {
+    return null;
+  }
+}
+
 export function jwtAal(token: string): 'aal1' | 'aal2' {
   try {
     const part = token.split('.')[1] ?? '';

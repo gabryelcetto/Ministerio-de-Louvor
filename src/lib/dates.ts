@@ -69,6 +69,11 @@ export function formatShortDate(value: string | Date): string {
   return shortDateFormat.format(toDate(value));
 }
 
+/** "dom., 23/11 às 19:30" */
+export function formatDateTime(value: string | Date): string {
+  return `${formatShortDate(value)} às ${formatTime(value)}`;
+}
+
 /** "19:30–21:30" ou só "19:30" quando não há término. */
 export function formatTimeRange(startsAt: string, endsAt: string | null): string {
   return endsAt ? `${formatTime(startsAt)}–${formatTime(endsAt)}` : formatTime(startsAt);

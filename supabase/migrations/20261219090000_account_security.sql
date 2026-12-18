@@ -53,6 +53,19 @@ create table if not exists public.data_requests (
 );
 comment on table public.data_requests is 'Pedidos de titular (LGPD): baixar e excluir.';
 
+-- Confirmação de senha recente (função confirm-password): libera, por 2 minutos e só na mesma
+-- sessão, a mudança de papel de acesso. Só o servidor lê e grava.
+-- sem-grant: public.reauth_grants — só a service role (e o gatilho, como dono) acessa.
+create table if not exists public.reauth_grants (
+  user_id uuid primary key references public.profiles (id) on delete cascade,
+  session_id text,
+  expires_at timestamptz not null
+);
+comment on table public.reauth_grants is 'Senha confirmada há pouco, por sessão.';
+alter table public.reauth_grants enable row level security;
+revoke all on public.reauth_grants from anon, authenticated;
+grant select, insert, update, delete on public.reauth_grants to service_role;
+
 alter table public.auth_events enable row level security;
 alter table public.recovery_codes enable row level security;
 alter table public.notification_prefs enable row level security;
@@ -458,3 +471,66 @@ drop policy if exists "avatars: cada um apaga a sua" on storage.objects;
 create policy "avatars: cada um apaga a sua"
   on storage.objects for delete to authenticated
   using (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+-- ----------------------------------------------------------------------------- Papel de acesso
+
+-- Igual à de 20261126140000, mais a confirmação de senha no fim.
+create or replace function public.guard_profile_update()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_me uuid := (select auth.uid());
+begin
+  if v_me is null then
+    return new; -- contexto administrativo (SQL Editor, seed, migrations, service role)
+  end if;
+
+  if new.is_owner is distinct from old.is_owner then
+    raise exception 'Não é permitido alterar o dono do ministério.' using errcode = '42501';
+  end if;
+
+  if new.access_role is distinct from old.access_role or new.status is distinct from old.status then
+    if old.is_owner then
+      raise exception 'O perfil e a situação do dono do ministério não podem ser alterados.'
+        using errcode = '42501';
+    end if;
+    if new.id = v_me and new.status is distinct from old.status then
+      raise exception 'Você não pode desativar a si mesmo.' using errcode = '42501';
+    end if;
+    if new.id = v_me and new.access_role is distinct from old.access_role then
+      raise exception 'Você não pode mudar o seu próprio perfil de acesso.' using errcode = '42501';
+    end if;
+    if new.access_role is distinct from old.access_role
+       and not public.has_permission('permissions.manage') then
+      raise exception 'Só quem gerencia permissões pode mudar o perfil de acesso.'
+        using errcode = '42501';
+    end if;
+    if new.status is distinct from old.status and not public.has_permission('members.manage') then
+      raise exception 'Sem permissão para ativar ou desativar integrantes.' using errcode = '42501';
+    end if;
+    -- O último administrador ativo continua administrador e ativo.
+    if old.access_role = 'admin' and old.status = 'active'
+       and (new.access_role <> 'admin' or new.status <> 'active')
+       and not exists (
+         select 1 from public.profiles p
+         where p.id <> old.id and p.access_role = 'admin' and p.status = 'active'
+       ) then
+      raise exception 'É preciso ter pelo menos um administrador ativo.' using errcode = '42501';
+    end if;
+    -- Papel de acesso pede a senha de novo (função confirm-password), na mesma sessão.
+    if new.access_role is distinct from old.access_role
+       and not exists (
+         select 1 from public.reauth_grants g
+         where g.user_id = v_me
+           and g.session_id is not distinct from (select auth.jwt() ->> 'session_id')
+           and g.expires_at > now()
+       ) then
+      raise exception 'Confirme a sua senha para mudar o perfil de acesso.' using errcode = '42501';
+    end if;
+  end if;
+  return new;
+end;
+$$;

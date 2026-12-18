@@ -1,5 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { useMyProfile, useSession, signOut } from '@/features/auth';
+import { MfaChallenge, useSecondFactor } from '@/features/conta';
 import { Button } from '@/components/ui/button';
 import { FirstAccessPage } from '@/features/auth/components/first-access-page';
 import { needsPrivacyConsent } from '@/lib/privacy';
@@ -14,13 +15,14 @@ function FullScreenMessage({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * Guarda de rota: sem sessão → /login; perfil inativo → aviso; senha provisória → "Defina sua
+ * Guarda de rota: sem sessão → /login; perfil inativo → aviso; 2FA ativo → código; senha provisória → "Defina sua
  * senha" (bloqueia o app inteiro). Proteção real = RLS: no banco a conta também fica sem acesso.
  */
 export function ProtectedRoute() {
   const { session, loading } = useSession();
   const location = useLocation();
   const profile = useMyProfile();
+  const secondFactor = useSecondFactor();
 
   if (loading || (session && profile.isPending)) {
     return (
@@ -51,6 +53,9 @@ export function ProtectedRoute() {
         </Button>
       </FullScreenMessage>
     );
+  }
+  if (secondFactor.pending && secondFactor.factorId) {
+    return <MfaChallenge factorId={secondFactor.factorId} />;
   }
   if (profile.data?.must_change_password) {
     return (

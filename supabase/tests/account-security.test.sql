@@ -7,7 +7,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(45);
+select plan(47);
 
 select set_config('request.jwt.claims', '', true);
 
@@ -229,6 +229,27 @@ select is(
   (select string_agg(full_name, ',') from public.profiles where is_owner),
   'Admin Teste', 'existe um só dono: o novo'
 );
+
+
+-- ---------------------------------------------------------------------------
+-- Papel de acesso só com a senha confirmada há pouco
+-- ---------------------------------------------------------------------------
+set local role authenticated;
+select set_config('request.jwt.claims',
+  '{"sub":"d7000000-0000-4000-8000-000000000002","role":"authenticated","session_id":"s1"}', true);
+select throws_ok(
+  $$update public.profiles set access_role = 'member' where id = 'd7000000-0000-4000-8000-000000000001'$$,
+  '42501', 'Confirme a sua senha para mudar o perfil de acesso.', 'sem confirmar a senha, o papel não muda'
+);
+reset role;
+insert into public.reauth_grants (user_id, session_id, expires_at)
+values ('d7000000-0000-4000-8000-000000000002', 's1', now() + interval '2 minutes');
+set local role authenticated;
+select lives_ok(
+  $$update public.profiles set access_role = 'member' where id = 'd7000000-0000-4000-8000-000000000001'$$,
+  'com a senha confirmada na mesma sessão, muda'
+);
+reset role;
 
 select * from finish();
 rollback;

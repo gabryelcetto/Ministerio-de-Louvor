@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { brand } from '@/config/brand';
+import { confirmPassword } from '@/features/auth';
 import { supabase } from '@/services/supabase';
 import {
   DISPLAY_NAME_MAX,
@@ -110,7 +111,14 @@ export function useMinistryFunctions() {
 export function useInviteMember() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: inviteMember,
+    // Criar um administrador muda o papel de acesso: confirma a senha antes.
+    mutationFn: async ({
+      currentPassword,
+      ...values
+    }: InviteFormValues & { currentPassword?: string }) => {
+      if (values.accessRole === 'admin') await confirmPassword(currentPassword ?? '');
+      return inviteMember(values);
+    },
     onSuccess: () => client.invalidateQueries({ queryKey: ['members'] }),
   });
 }

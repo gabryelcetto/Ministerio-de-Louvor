@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { ErrorState, LoadingState } from '@/components/common/states';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -6,6 +7,17 @@ import { ScreenHeader } from '@/components/layout/screen-header';
 import { ThemeOptions } from '@/components/theme/theme-options';
 import { PasswordForm, useMyProfile, useSession } from '@/features/auth';
 import { StorageUsageCard } from '@/features/audio';
+import {
+  AccessCard,
+  AvatarCard,
+  DeleteAccountCard,
+  EmailCard,
+  ExportDataCard,
+  NotificationPrefsCard,
+  RequireMfaCard,
+  TransferOwnershipCard,
+  TwoFactorCard,
+} from '@/features/conta';
 import { InstallButton } from '@/features/instalar';
 import { ROLE_LABEL, useMyFunctions, useMyPhone } from '@/features/integrantes';
 import { WhatsappSettingCard } from '@/features/suporte';
@@ -14,33 +26,100 @@ import { PlanUsageCard } from './plan-usage-card';
 import { PushSettings } from './push-settings';
 import { useScrollToHash } from '@/hooks/use-scroll-to-hash';
 import { useTheme } from '@/hooks/use-theme';
+import { cn } from '@/lib/utils';
+
+const TABS = [
+  ['perfil', 'Perfil'],
+  ['seguranca', 'Segurança'],
+  ['avisos', 'Avisos'],
+  ['dados', 'Meus dados'],
+] as const;
+type Tab = (typeof TABS)[number][0];
 
 /**
- * Configurações pessoais: aparência (tema), minha conta (perfil e senha), instalação do app e,
- * para a administração, WhatsApp de suporte, espaço dos áudios e uso do plano gratuito. Sair fica
- * só em Mais.
+ * Configurações pessoais em abas (`?aba=`): Perfil (foto, aparência, conta, app e, para a
+ * administração, suporte e uso do plano), Segurança, Avisos e Meus dados. Sair fica só em Mais.
  */
 export function SettingsPage() {
   useScrollToHash();
+  const [params] = useSearchParams();
+  const tab: Tab = TABS.find(([key]) => key === params.get('aba'))?.[0] ?? 'perfil';
+  const { session } = useSession();
+  const profile = useMyProfile();
+  const userId = session?.user.id ?? '';
+  const isOwner = profile.data?.is_owner === true;
+
   return (
     <>
       <ScreenHeader title="Configurações" back="/mais" />
       <section className="mx-auto flex max-w-2xl flex-col gap-5">
-        <ThemeCard />
-        <ProfileCard />
-        <PushSettings />
-        <Section title="Trocar senha">
-          <PasswordForm askCurrent submitLabel="Trocar senha" />
-        </Section>
-        <Section title="Aplicativo">
-          <p className="text-sm text-muted-foreground">
-            Instale para abrir pelo ícone na tela inicial, em tela cheia.
-          </p>
-          <InstallButton variant="outline" className="self-start" />
-        </Section>
-        <WhatsappSettingCard />
-        <StorageUsageCard />
-        <PlanUsageCard />
+        <nav aria-label="Seções das configurações" className="flex gap-1 overflow-x-auto border-b">
+          {TABS.map(([key, label]) => (
+            <Link
+              key={key}
+              to={key === 'perfil' ? '/configuracoes' : `/configuracoes?aba=${key}`}
+              replace
+              aria-current={tab === key ? 'page' : undefined}
+              className={cn(
+                'flex min-h-11 shrink-0 items-center border-b-2 px-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                tab === key
+                  ? 'border-brand text-brand-text'
+                  : 'border-transparent text-muted-foreground',
+              )}
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
+        {tab === 'perfil' && (
+          <>
+            {profile.data && (
+              <AvatarCard
+                userId={userId}
+                name={profile.data.display_name || profile.data.full_name}
+              />
+            )}
+            <ThemeCard />
+            <ProfileCard />
+            <Section title="Aplicativo">
+              <p className="text-sm text-muted-foreground">
+                Instale para abrir pelo ícone na tela inicial, em tela cheia.
+              </p>
+              <InstallButton variant="outline" className="self-start" />
+            </Section>
+            <WhatsappSettingCard />
+            <StorageUsageCard />
+            <PlanUsageCard />
+          </>
+        )}
+        {tab === 'seguranca' && (
+          <>
+            {session?.user.email && <EmailCard email={session.user.email} />}
+            <Section title="Trocar senha">
+              <PasswordForm askCurrent submitLabel="Trocar senha" />
+            </Section>
+            <TwoFactorCard />
+            <AccessCard userId={userId} />
+            {isOwner && (
+              <>
+                <RequireMfaCard />
+                <TransferOwnershipCard userId={userId} />
+              </>
+            )}
+          </>
+        )}
+        {tab === 'avisos' && (
+          <>
+            <PushSettings />
+            <NotificationPrefsCard userId={userId} />
+          </>
+        )}
+        {tab === 'dados' && (
+          <>
+            <ExportDataCard />
+            <DeleteAccountCard isOwner={isOwner} />
+          </>
+        )}
       </section>
     </>
   );

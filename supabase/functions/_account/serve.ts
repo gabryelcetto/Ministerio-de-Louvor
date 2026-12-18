@@ -5,7 +5,7 @@
  */
 import { createClient } from 'npm:@supabase/supabase-js@2.119.1';
 import { createAuthClientFactory } from '../_shared/auth-client.ts';
-import { deviceFamily, jwtAal } from '../_shared/account.ts';
+import { deviceFamily, jwtAal, jwtSessionId } from '../_shared/account.ts';
 import type { AccountContext, Reply } from '../_shared/account-handlers.ts';
 import {
   waitMessage,
@@ -189,6 +189,15 @@ export function serveAccount(
         signOut: async (scope) => {
           const result = await admin.auth.admin.signOut(token, scope);
           warn('signOut', result.error);
+          return !result.error;
+        },
+        grantReauth: async () => {
+          const result = await admin.from('reauth_grants').upsert({
+            user_id: user.id,
+            session_id: jwtSessionId(token),
+            expires_at: new Date(Date.now() + 2 * 60_000).toISOString(),
+          });
+          warn('reauth_grants', result.error);
           return !result.error;
         },
         removeAvatar: async () => {

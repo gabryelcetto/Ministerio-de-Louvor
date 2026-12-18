@@ -927,7 +927,7 @@ await markToursSeen();
     who,
     'Configurações: trocar senha (confere a atual)',
     async () => {
-      await page.goto(`${BASE}/configuracoes`);
+      await page.goto(`${BASE}/configuracoes?aba=seguranca`);
       await page.waitForLoadState('networkidle');
       await page.getByLabel('Senha atual').fill('senhaerrada123');
       await page.getByLabel('Nova senha', { exact: true }).fill(NEXT_PASSWORD);

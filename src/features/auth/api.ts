@@ -56,3 +56,12 @@ export async function changePassword(newPassword: string, currentPassword?: stri
     'Não foi possível trocar a senha. Tente de novo.',
   );
 }
+
+/** Senha de novo antes de mudar papel de acesso (vale 2 minutos, só nesta sessão). */
+export async function confirmPassword(currentPassword: string): Promise<void> {
+  await invokeEdgeFunction(
+    'confirm-password',
+    { currentPassword },
+    'Não foi possível confirmar a senha.',
+  );
+}

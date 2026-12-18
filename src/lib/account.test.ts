@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   adminChangeEmail,
   changeEmail,
+  confirmPassword,
   deleteMyAccount,
   exportMyData,
   mfaRecovery,
@@ -42,6 +43,7 @@ function context(extra: Partial<AccountContext> = {}) {
     removeSecondFactor: log('removeSecondFactor', true),
     updateUser: log('updateUser', { error: null }),
     signOut: log('signOut', true),
+    grantReauth: log('grantReauth', true),
     removeAvatar: log('removeAvatar', undefined),
     addDataRequest: log('addDataRequest', undefined),
     recordEvent: log('recordEvent', undefined),
@@ -181,6 +183,20 @@ describe('excluir a conta', () => {
   });
 });
 
+describe('confirmar a senha (mudar papel de acesso)', () => {
+  it('só libera a sessão com a senha certa e o 2FA confirmado', async () => {
+    const good = context();
+    expect((await confirmPassword({ currentPassword: 'x' }, good.ctx)).status).toBe(200);
+    expect(good.names()).toEqual(['checkPassword', 'grantReauth']);
+    const bad = context({ checkPassword: wrongPassword });
+    expect((await confirmPassword({ currentPassword: 'x' }, bad.ctx)).status).toBe(400);
+    expect(bad.names()).toEqual([]);
+    const stepUp = context({ stepUpNeeded: true });
+    expect((await confirmPassword({ currentPassword: 'x' }, stepUp.ctx)).status).toBe(403);
+    expect((await confirmPassword({}, context().ctx)).status).toBe(400);
+  });
+});
+
 describe('transferir a posse', () => {
   const body = { targetId: OTHER, typedName: 'Maria', currentPassword: 'x' };
 
@@ -204,7 +220,7 @@ describe('códigos de recuperação', () => {
     expect(
       (await mfaRecovery({ action: 'generate', currentPassword: 'x' }, context().ctx)).status,
     ).toBe(403);
-    const replace = vi.fn(async (_hashes: string[]) => true);
+    const replace = vi.fn<AccountContext['replaceRecoveryCodes']>(async () => true);
     const { ctx } = context({ aal: 'aal2', replaceRecoveryCodes: replace });
     const reply = await mfaRecovery({ action: 'generate', currentPassword: 'x' }, ctx);
     const codes = reply.body.codes as string[];

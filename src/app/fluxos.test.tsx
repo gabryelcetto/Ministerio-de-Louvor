@@ -105,7 +105,7 @@ describe('primeiro acesso e troca de senha', () => {
   });
 
   it('Configurações: confere a senha atual e troca a senha', async () => {
-    const { user } = renderApp('/configuracoes', {
+    const { user } = renderApp('/configuracoes?aba=seguranca', {
       as: 'member',
       setup: (s) => {
         s.passwords = { 'isa@teste.local': 'SenhaAtual2026' };
