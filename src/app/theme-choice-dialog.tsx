@@ -41,7 +41,7 @@ export function ThemeChoiceDialog() {
         close('system');
       }}
       onClick={(e) => e.target === e.currentTarget && close('system')}
-      className="fixed inset-x-0 top-auto bottom-0 m-0 w-full max-w-none rounded-t-2xl border bg-card p-0 text-card-foreground backdrop:bg-overlay sm:inset-0 sm:m-auto sm:h-fit sm:max-w-md sm:rounded-2xl"
+      className="entra fixed inset-x-0 top-auto bottom-0 m-0 w-full max-w-none rounded-t-2xl border bg-card p-0 text-card-foreground backdrop:bg-overlay sm:inset-0 sm:m-auto sm:h-fit sm:max-w-md sm:rounded-2xl"
     >
       <div className="flex flex-col gap-5 p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
         <span aria-hidden="true" className="mx-auto h-1.5 w-10 rounded-full bg-line sm:hidden" />

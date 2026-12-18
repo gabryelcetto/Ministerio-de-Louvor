@@ -34,7 +34,7 @@ export function UpdateBanner() {
       className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+4rem)] z-40 flex justify-center px-4"
     >
       {apply && (
-        <Card className="pointer-events-auto flex w-full max-w-md items-center gap-2 py-2 pr-2 pl-4 shadow-lg">
+        <Card className="entra pointer-events-auto flex w-full max-w-md items-center gap-2 py-2 pr-2 pl-4 shadow-lg">
           <RefreshCw aria-hidden="true" className="size-4 shrink-0 text-brand-text" />
           <p className="min-w-0 flex-1 text-sm font-semibold">Nova versão disponível</p>
           <Button type="button" size="sm" onClick={apply}>

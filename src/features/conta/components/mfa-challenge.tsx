@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { signOut } from '@/features/auth';
+import { shake } from '@/lib/motion';
 import { recoverSecondFactor, verifyTotp } from '../api';
 import { Field, hint, Problem } from './parts';
 
@@ -13,9 +14,10 @@ export function MfaChallenge({ factorId }: { factorId: string }) {
     mutationFn: (value: string) =>
       recovery ? recoverSecondFactor(value) : verifyTotp(factorId, value),
   });
-  const submit = (event: FormEvent) => {
+  const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    check.mutate(code);
+    const form = event.currentTarget;
+    check.mutate(code, { onError: () => shake(form) });
   };
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-4 p-4">

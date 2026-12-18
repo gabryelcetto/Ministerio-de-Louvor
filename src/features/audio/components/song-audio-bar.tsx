@@ -55,7 +55,7 @@ function AudioBarInner({
     <button
       type="button"
       onClick={() => void toggle()}
-      className={`flex ${size} shrink-0 items-center justify-center rounded-full bg-brand text-brand-ink transition-transform duration-150 ease-out active:scale-95 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none`}
+      className={`flex ${size} shrink-0 items-center justify-center rounded-full bg-brand text-brand-ink transition-transform duration-150 ease-out motion-safe:active:scale-[.97] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none`}
     >
       {playing ? (
         <Pause aria-hidden="true" className={compact ? 'size-5' : 'size-7'} />
@@ -104,7 +104,7 @@ function AudioBarInner({
             <button
               type="button"
               onClick={() => seekBy(-5)}
-              className="flex size-12 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="flex size-12 items-center justify-center rounded-full transition-transform duration-150 ease-out motion-safe:active:scale-[.97] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               <RotateCcw aria-hidden="true" className="size-6" />
               <span className="sr-only">Voltar 5 segundos</span>
@@ -113,7 +113,7 @@ function AudioBarInner({
             <button
               type="button"
               onClick={() => seekBy(5)}
-              className="flex size-12 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="flex size-12 items-center justify-center rounded-full transition-transform duration-150 ease-out motion-safe:active:scale-[.97] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               <RotateCw aria-hidden="true" className="size-6" />
               <span className="sr-only">Avançar 5 segundos</span>

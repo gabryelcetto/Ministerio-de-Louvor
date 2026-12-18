@@ -19,6 +19,7 @@ export function DockTool({
 } & Omit<ComponentProps<'button'>, 'children'>) {
   return (
     <button
+      data-active={active || undefined}
       type="button"
       {...props}
       className={cn(

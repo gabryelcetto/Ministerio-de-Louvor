@@ -446,6 +446,7 @@ function SongView({ song }: { song: SongDetail }) {
 
       {editing === null && (
         <SongPlayDock
+          hideOnScroll={tab === 'cifra'}
           baseKey={baseKey}
           originalKey={song.original_key}
           semitones={semitones}

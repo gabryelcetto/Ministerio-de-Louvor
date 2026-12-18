@@ -236,6 +236,52 @@
 }
 
 /* "Reduzir movimento" vale para o app inteiro: sem animações, sem transições e sem rolagem suave. */
+/* Polimento de toque: só transform/opacity, e só com movimento permitido. */
+@media (prefers-reduced-motion: no-preference) {
+  /* Reforço do erro (a mensagem em texto continua). Reaplicada por shake() em lib/motion.ts. */
+  .shake {
+    animation: shake 300ms ease-in-out;
+  }
+  /* Entrada de painéis e avisos. */
+  .entra {
+    animation: entra 170ms ease-out;
+  }
+}
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  16.7% {
+    transform: translateX(-10px);
+  }
+  33.3% {
+    transform: translateX(10px);
+  }
+  50% {
+    transform: translateX(-6px);
+  }
+  66.7% {
+    transform: translateX(6px);
+  }
+  83.3% {
+    transform: translateX(-3px);
+  }
+}
+@keyframes entra {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+/* Troca de tema: tudo muda junto, sem cada cor no seu tempo (lib/theme.ts). */
+.sem-transicao,
+.sem-transicao *,
+.sem-transicao *::before,
+.sem-transicao *::after {
+  transition: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

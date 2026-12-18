@@ -242,7 +242,7 @@ export function FollowMode({
         <div
           role="alertdialog"
           aria-label="Tempos sem salvar"
-          className="flex flex-col gap-2 border-b bg-accent p-3 text-accent-foreground"
+          className="entra flex flex-col gap-2 border-b bg-accent p-3 text-accent-foreground"
         >
           <p className="text-sm font-semibold">Há tempos ainda não salvos. Descartar e sair?</p>
           <div className="flex gap-2">

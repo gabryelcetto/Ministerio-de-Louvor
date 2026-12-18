@@ -87,9 +87,22 @@ export function resolveTheme(pref: ThemePref, systemDark: boolean): ResolvedThem
   return pref;
 }
 
+/** Desliga as transições até o quadro seguinte ao da troca de cores. */
+function suspendTransitions(doc: Document): void {
+  const win = doc.defaultView;
+  if (!win?.requestAnimationFrame) return;
+  const root = doc.documentElement;
+  root.classList.add('sem-transicao');
+  // Duas vezes: o primeiro quadro ainda é o que pinta o tema novo.
+  win.requestAnimationFrame(() =>
+    win.requestAnimationFrame(() => root.classList.remove('sem-transicao')),
+  );
+}
+
 /** Aplica no <html>: classe .dark, color-scheme e a cor da barra do sistema. */
 export function applyTheme(theme: ResolvedTheme, doc: Document = document): void {
   const root = doc.documentElement;
+  if (root.classList.contains('dark') !== (theme === 'dark')) suspendTransitions(doc);
   root.classList.toggle('dark', theme === 'dark');
   root.style.colorScheme = theme;
   doc.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLOR[theme]);

@@ -111,7 +111,10 @@ describe('tema: resolver e aplicar', () => {
     const classes = new Set<string>();
     const meta = { content: '', setAttribute: (_: string, v: string) => (meta.content = v) };
     const root = {
-      classList: { toggle: (c: string, on: boolean) => (on ? classes.add(c) : classes.delete(c)) },
+      classList: {
+        toggle: (c: string, on: boolean) => (on ? classes.add(c) : classes.delete(c)),
+        contains: (c: string) => classes.has(c),
+      },
       style: { colorScheme: '' },
     };
     const doc = {
@@ -131,5 +134,33 @@ describe('tema: resolver e aplicar', () => {
 
     // Sem a meta theme-color, não quebra.
     applyTheme('dark', { ...doc, querySelector: () => null } as unknown as Document);
+  });
+
+  it('a troca de tema desliga as transições até o quadro seguinte; sem troca, não mexe', () => {
+    const classes = new Set<string>();
+    const frames: (() => void)[] = [];
+    const doc = {
+      documentElement: {
+        classList: {
+          toggle: (c: string, on: boolean) => (on ? classes.add(c) : classes.delete(c)),
+          contains: (c: string) => classes.has(c),
+          add: (c: string) => classes.add(c),
+          remove: (c: string) => classes.delete(c),
+        },
+        style: {},
+      },
+      defaultView: { requestAnimationFrame: (run: () => void) => frames.push(run) },
+      querySelector: () => null,
+    } as unknown as Document;
+
+    applyTheme('light', doc); // já é claro
+    expect(classes.has('sem-transicao')).toBe(false);
+    applyTheme('dark', doc);
+    expect(classes.has('sem-transicao')).toBe(true);
+    frames.shift()!();
+    expect(classes.has('sem-transicao')).toBe(true); // este quadro ainda pinta o tema novo
+    frames.shift()!();
+    expect(classes.has('sem-transicao')).toBe(false);
+    expect(classes.has('dark')).toBe(true);
   });
 });
