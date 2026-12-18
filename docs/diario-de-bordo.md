@@ -1934,3 +1934,86 @@ Criados: `supabase/migrations/20261215090000_song_timings.sql`, `supabase/tests/
 `lint`, `check:grants`, `typecheck`, `test` e `build` — ver o PR. **Não rodaram aqui:** pgTAP
 (`song-timings.test.sql`, `privileges.test.sql`) e o E2E com dados reais (sem Docker) e qualquer
 teste com o YouTube de verdade — ver pendências 112 e 113.
+
+## Fase T — Novo visual, tom automático e ferramentas de ensaio (18/12/2026)
+
+Branch `feat/visual-tom-ensaio`, a partir da `main` com o modo Acompanhar (PR 41). Cinco commits:
+CI, visual, tom, ensaio e docs.
+
+### O que foi feito
+
+- **CI enxuto:** todo `upload-artifact` com `retention-days: 3`; artefatos pesados (`e2e-output`,
+  `qa-output`, cobertura, mutação) só se o job falhar; capturas de design só no disparo manual; o E2E
+  sempre envia o artefato pequeno **`tipos`** (só `database.types.ts` gerado). `paths-ignore` de
+  `docs/**` e `*.md` no CI e no E2E — conferido por `gh api`: **não há** ruleset nem proteção de
+  branch com check obrigatório na `main`, então não trava merge de PR só de docs.
+- **Visual (design "Louvor ADVOP — novo visual"):** acordes dourados (`#e8b04b` no escuro, `#855400`
+  no claro, ≥ 4,5:1 — o teste de contraste cobre acorde sobre chip/superfície), bordas em alfa,
+  superfície `--ds-raised` para profundidade no escuro, textos de apoio ≥ 13 px, sem `backdrop-filter`.
+  Tela da música com abas Cifra | Letra | Ouvir | Detalhes, selos "Tom A · culto", "Original G +2" e
+  BPM (sempre ícone + texto) e rodapé com progresso, Play de 64 px e cinco itens com rótulo (Tom ·
+  Velocidade · Rolar · Acompanhar · Texto). **Tom sem modal:** tocar em "Tom" troca o conteúdo do
+  rodapé por uma faixa de rolagem lateral (`scroll-snap`, −5 a +6, centro destacado, diferença para o
+  oficial embaixo, −/+ e "Oficial (X)"); a cifra muda ao vivo, `?tom=` continua na URL e há uma
+  vibração de 10 ms por passo só se existir e o movimento não estiver reduzido. Repertório com cartões
+  (caixa do tom, ícones de cifra/áudio/vídeo, selo do dia do próximo culto), chips, busca embaixo no
+  celular, barra inferior em pílula com indicador deslizante (transform), esqueleto e entrada
+  escalonada (40 ms, só nos 8 primeiros). `prefers-reduced-motion` desliga tudo. "Segurar para
+  confirmar" só em apagar música e apagar áudio, com alternativa por toque (dois toques).
+- **Tom automático:** `lib/audio/key-detect.ts` em TS puro (FFT própria; sem dependência nova —
+  Essentia é AGPL): cromagrama de ~60 s do meio, correlação com o perfil das notas da cifra nas 12
+  rotações (sem cifra, Krumhansl-Schmuckler) e BPM por autocorrelação do fluxo espectral, tudo num
+  Web Worker cancelável, com limite de tempo (45 s) e de tamanho (45 MB). Migration
+  `20261218090000_key_detection.sql`: colunas em `media_files` e `song_links`, CHECKs e RPCs
+  `set_media_key` (dono do áudio ou `songs.manage`) e `set_link_key` (`songs.manage`) — a gravação
+  vai por RPC, então os GRANTs de coluna e o `privileges.test.sql` não mudam. Interface: "Analisando
+  tom…", selo "Tom G detectado", "Parece estar em Bb · Confirmar / Corrigir", "Descobrir tom" nos
+  áudios antigos (um de cada vez) e o áudio transpõe a partir do **tom dele**. Vídeos: o player do
+  YouTube não muda de tom e o app não acessa o som; o botão "Descobrir tom ouvindo" abre o microfone
+  só depois do toque (sem eco/ruído/ganho automáticos, 20 s, sem gravar em arquivo) e a cifra segue o
+  tom do vídeo com um toque para voltar ao tom do culto. Quem não edita links guarda o tom só no
+  aparelho.
+- **Ensaio** (aba Ouvir → "Ferramentas de ensaio", carregadas sob demanda): metrônomo com
+  pré-contagem de 1 a 4, cliques agendados no relógio do `AudioContext` com antecedência (nada de
+  `setInterval` no som), BPM do áudio, ±1, tap tempo e pisca; repetir trecho A–B pelas marcas do
+  Acompanhar ou à mão (A/B com ajuste de 0,1 s), no áudio do app e no relógio do YouTube; afinador YIN
+  em TS puro (nota, cents, Lá ajustável de 415 a 466), sem gravar nem enviar nada.
+
+### Decisões
+
+- **Tom automático é sugestão:** com confiança baixa (< 0,6) a tela pergunta; o tom confirmado ou
+  corrigido à mão vale como certo. O áudio só transpõe a partir do tom detectado se for confiável.
+- **Decodificar no thread principal, analisar no Worker:** `decodeAudioData` não existe no Worker.
+- **Escrita por RPC `SECURITY DEFINER`** (não por GRANT de coluna): a regra "dono ou `songs.manage`"
+  fica no banco e o teste de privilégios continua igual.
+- **Ensaio fora do pacote inicial:** `React.lazy` na aba Ouvir (18,8 kB à parte).
+- **Q3 (letra sincronizada da LRCLIB) não foi feita:** o Passo 0 achou só **5/10** músicas
+  sincronizadas (< 6) — ver pendência 115.
+
+### Números (celular simulado: 360×800, CPU 4× mais lenta, Chromium; sem emulador Android)
+
+- Pacote inicial JS: `main` 1.202,9 kB (347,6 kB gzip) → agora 1.229,2 kB (356,0 kB gzip), **+26 kB
+  (+2,2 %)** por causa da tela nova; o Worker (6,3 kB) e o painel de ensaio (18,8 kB) são arquivos à
+  parte. CSS 45,9 → 48,9 kB.
+- Tela de entrada, 3 rodadas, mediana, cache desligado: rede "4G" (9 Mbps, 170 ms) FCP 1,23 s · LCP
+  1,40 s · bloqueio da thread 254 ms; rede "3G" (1,6 Mbps, 300 ms) FCP 3,00 s · LCP 3,16 s · bloqueio
+  249 ms; ~1,3 MB transferidos.
+- **Limite honesto:** só a tela de entrada foi medida; as telas de dentro exigem login e banco (sem
+  Docker aqui), então a faixa de tom, o dock e a lista **não** foram medidos com a CPU lenta
+  (pendência 117).
+
+### Arquivos
+
+Criados: `supabase/migrations/20261218090000_key_detection.sql`, `supabase/tests/key-detection.test.sql`,
+`src/lib/audio/{key-detect,key-detect.worker,key-detect-client,microphone,metronome,yin}.ts`,
+`src/lib/{ab-loop,motion,video-keys}.ts`, `src/components/common/hold-to-confirm.tsx`,
+`features/audio/{use-key-analysis.ts,components/key-row.tsx}`,
+`features/repertorio/{video-key.ts,ensaio/*,follow/use-clock-state.ts}` e em `components/`:
+`key-strip`, `dock-tool`, `song-badges`, `video-key`. Reescritos: `song-play-dock`,
+`song-audio-bar`, `songs-page`, `app-shell` (barra em pílula), `index.css`. Testes de cada peça.
+
+### Validação
+
+`lint`, `check:grants`, `typecheck`, `test`, `build` e `format:check` — ver o PR. **Não rodaram
+aqui:** pgTAP (`key-detection.test.sql`) e os roteiros E2E (`fluxos.mjs`/`qa.mjs`, adaptados à faixa
+de tom) — ver pendência 116.

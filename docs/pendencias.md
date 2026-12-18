@@ -663,6 +663,57 @@ são por fonte (cada vídeo/áudio tem os seus).
 Ficou **de fora** de propósito: letra sincronizada (LRCLIB; `origin = 'lrclib'` já é aceito pela
 tabela), Spotify e Deezer (não informam o tempo). Os tempos ainda não vêm de nenhuma fonte externa.
 
+**Sondagem de 18/12/2026 (Fase T, 10 músicas do repertório de teste, só a existência, sem guardar
+letra):** 8/10 com letra simples e **5/10** com letra sincronizada. Como ficou abaixo de 6/10, a
+importação como sugestão para o modo Acompanhar **não** foi feita. Músicas gospel em português e
+hinos antigos são os que mais faltam. Vale refazer a sondagem se o repertório mudar muito.
+
+### 116. Fase T: só o CI confere o banco e os roteiros E2E; tipos feitos à mão — médio
+
+Sem Docker, o pgTAP `key-detection.test.sql` (34 asserções) não rodou aqui: confira no job `db` do
+PR. `database.types.ts` ganhou as colunas novas e as RPCs `set_media_key`/`set_link_key` **à mão**:
+baixe o artefato **`tipos`** do E2E e troque pelo gerado (há um commit extra no PR para isso; se o
+artefato tiver diferença, vale o gerado). Os roteiros `e2e/fluxos.mjs` e `e2e/qa.mjs` foram
+adaptados à faixa de tom (abrir "Tom", rolar, "Oficial") mas **não foram executados** aqui.
+
+### 117. Fase T: sem emulador Android; telas de dentro sem medir com CPU lenta — médio
+
+Esta máquina não tem emulador Android (só `platform-tools` e `cmdline-tools`, sem imagem de
+sistema). A conferência foi no Chromium com tela 360×800, CPU 4× mais lenta e rede lenta, e só da
+tela de entrada (números no diário). Falta, num celular de verdade ou no emulador: fluidez da faixa
+de tom (`scroll-snap`), do dock e da lista de músicas, a barra em pílula com a área segura do
+iPhone/Android, a vibração de 10 ms e a leitura dos contrastes ao sol. Para medir as telas de dentro
+no CI, o E2E teria de ligar o throttling por CDP (`Emulation.setCPUThrottlingRate`).
+
+### 118. Fase T: limites da detecção de tom e do BPM — baixo
+
+É uma sugestão (ver 35). Músicas com modulação, só voz, áudio muito ruidoso ou arranjos modais
+podem dar o tom relativo; o BPM pode sair no dobro ou na metade (há um viés para ~110 BPM). Arquivos
+acima de 45 MB não são analisados (a pessoa informa o tom). A decodificação (`decodeAudioData`) roda
+no thread principal e, em celulares fracos, pode travar a tela por instantes com arquivos grandes.
+Não há mais de uma análise ao mesmo tempo (fila de uma).
+
+### 119. Fase T: BPM nos cartões da lista — baixo
+
+O design previa o BPM no cartão do repertório. O BPM não é coluna de `songs`: vem do áudio de
+referência escolhido (`media_files.bpm`), então o cartão não o mostra (só a tela da música). Para
+mostrar, falta uma consulta leve com o BPM do áudio mais recente de cada música, ou uma coluna.
+
+### 120. Fase T: "Descobrir tom ouvindo" e o microfone — dono / médio
+
+Testado só com sinais sintéticos e microfone falso. Falta conferir num aparelho: a permissão do
+navegador (e o texto quando negada), o eco do alto-falante do celular (com o vídeo tocando perto do
+microfone o resultado é bom; com fone de ouvido não escuta nada) e o `Permissions-Policy`
+(`microphone=(self)` já está em `public/_headers`; o CSP ainda é só "Report-Only").
+
+### 121. Fase T: ensaio em aparelhos de verdade — dono / baixo
+
+Metrônomo e afinador usam `AudioContext`: conferir no iPhone (Safari só liga o som após um toque; o
+app já liga no toque do botão), a latência com fone Bluetooth (o pisca visual não compensa o atraso
+do som) e o afinador com instrumentos reais. O repetir trecho no YouTube depende do `seekTo` do
+player (pode haver um pequeno corte ao voltar ao A e, sem buffer, uma pausa); o player da aba Ouvir
+(iframe) continua à parte e pode tocar junto (ver 113).
+
 ## Resolvidas recentemente
 
 - **100 (privacidade citar o player):** incluído no texto, na versão `2026-12.5`, junto com

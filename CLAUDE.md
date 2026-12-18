@@ -44,7 +44,8 @@ npm run format:check
   README. Nome da igreja/app: `src/config/brand.ts`.
 - Em `profiles`, sempre liste as colunas no `select` (a coluna `phone` não é legível pela API).
 - `src/types/database.types.ts` é **gerado** (`npx supabase gen types typescript --local`; não
-  edite à mão). O artefato `e2e-output` do workflow E2E traz o arquivo gerado de cada PR.
+  edite à mão). O artefato **`tipos`** do workflow E2E traz o arquivo gerado de cada PR (só ele, sempre; o
+  `e2e-output` pesado só é enviado se o E2E falhar).
   Tipos de domínio, o estreitamento das colunas com CHECK e o formato do `get_dashboard` ficam
   em `src/types/app.types.ts`; o cliente usa `AppDatabase`. Importe tipos de
   `@/types/app.types`. Strings de `select` devem ser um literal único (sem `${}` ou `+`), senão o

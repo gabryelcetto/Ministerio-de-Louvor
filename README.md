@@ -113,8 +113,8 @@ O workflow **E2E (dados reais)** (`.github/workflows/e2e.yml`) roda em todo PR: 
 local no runner, roda o pgTAP, gera os tipos, cria os usuários demo (senha aleatória),
 executa `supabase/demo-users.sql`, confere as permissões chamando a API direto
 (`e2e/api-checks.mjs`) e percorre o app com Playwright com os usuários demo, no celular e no
-computador (`e2e/varredura.mjs` e `e2e/fluxos.mjs`). As capturas de tela e o relatório ficam no
-artefato **e2e-output** da execução.
+computador (`e2e/varredura.mjs` e `e2e/fluxos.mjs`). O artefato pequeno **tipos** (o `database.types.ts` gerado) sai sempre; as capturas de tela e o
+relatório ficam no artefato **e2e-output**, enviado só se o E2E falhar (guardado por 3 dias).
 
 Para rodar na sua máquina (com o Supabase local no ar e `npm run dev`):
 
