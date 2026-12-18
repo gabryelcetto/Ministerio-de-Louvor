@@ -9,7 +9,8 @@ import { ScreenHeader } from '@/components/layout/screen-header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { usePermission, useSession } from '@/features/auth';
+import { useMyProfile, usePermission, useSession } from '@/features/auth';
+import { MemberAccountCard } from '@/features/conta';
 import { initials } from '@/features/escalas';
 import { useSingleFlight } from '@/hooks/use-single-flight';
 import { whatsappChatUrl } from '@/lib/share';
@@ -75,6 +76,7 @@ function MemberView({ member, canViewContacts }: { member: Member; canViewContac
   const { session } = useSession();
   const canManage = usePermission('members.manage');
   const canPermissions = usePermission('permissions.manage');
+  const iAmOwner = useMyProfile().data?.is_owner === true;
   const [editing, setEditing] = useState(false);
   const [confirmStatus, setConfirmStatus] = useState(false);
   const status = useSetMemberActive(member.id);
@@ -214,6 +216,14 @@ function MemberView({ member, canViewContacts }: { member: Member; canViewContac
         )}
 
         {canPermissions && !self && !member.isOwner && <RoleForm member={member} />}
+
+        {canManage && !self && (
+          <MemberAccountCard
+            memberId={member.id}
+            name={member.name}
+            canChangeEmail={!member.isOwner && (member.role !== 'admin' || iAmOwner)}
+          />
+        )}
 
         <FormError error={status.error} fallback="Não foi possível mudar a situação." />
       </section>
@@ -355,41 +365,81 @@ function EditMember({
 
 function RoleForm({ member }: { member: Member }) {
   const name = useId();
+  const passwordId = useId();
   const setRole = useSetMemberRole(member.id);
   const current = member.role === 'admin' ? 'admin' : 'member';
+  // A mudança só acontece depois de confirmar a senha.
+  const [next, setNext] = useState<'admin' | 'member' | null>(null);
+  const [password, setPassword] = useState('');
+  const chosen = next ?? current;
+  const cancel = () => {
+    setNext(null);
+    setPassword('');
+    setRole.reset();
+  };
   return (
-    <fieldset className="flex flex-col gap-2 rounded-2xl border bg-card p-4">
-      <legend className="section-label px-1">Perfil de acesso</legend>
-      <div className="grid grid-cols-2 gap-2">
-        {(
-          [
-            ['member', 'Integrante'],
-            ['admin', 'Administração'],
-          ] as const
-        ).map(([value, label]) => (
-          <label
-            key={value}
-            className={cn(
-              'flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm font-semibold',
-              current === value && 'border-brand bg-brand-soft text-brand-text',
-            )}
-          >
-            <input
-              type="radio"
-              name={name}
-              checked={current === value}
-              disabled={setRole.isPending}
-              onChange={() => setRole.mutate(value)}
-              className="size-4 accent-[var(--primary)]"
+    <form
+      aria-label="Mudar o perfil de acesso"
+      className="flex flex-col gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (next) setRole.mutate({ role: next, password }, { onSuccess: cancel });
+      }}
+    >
+      <fieldset className="flex flex-col gap-2 rounded-2xl border bg-card p-4">
+        <legend className="section-label px-1">Perfil de acesso</legend>
+        <div className="grid grid-cols-2 gap-2">
+          {(
+            [
+              ['member', 'Integrante'],
+              ['admin', 'Administração'],
+            ] as const
+          ).map(([value, label]) => (
+            <label
+              key={value}
+              className={cn(
+                'flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm font-semibold',
+                chosen === value && 'border-brand bg-brand-soft text-brand-text',
+              )}
+            >
+              <input
+                type="radio"
+                name={name}
+                checked={chosen === value}
+                disabled={setRole.isPending}
+                onChange={() => (value === current ? cancel() : setNext(value))}
+                className="size-4 accent-[var(--primary)]"
+              />
+              {label}
+            </label>
+          ))}
+        </div>
+        <p className="text-caption text-muted-foreground">
+          Administração vê e gerencia tudo. A mudança vale na hora.
+        </p>
+        {next && (
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={passwordId}>Sua senha, para confirmar a mudança</Label>
+            <Input
+              id={passwordId}
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
             />
-            {label}
-          </label>
-        ))}
-      </div>
-      <p className="text-caption text-muted-foreground">
-        Administração vê e gerencia tudo. A mudança vale na hora.
-      </p>
-      <FormError error={setRole.error} fallback="Não foi possível mudar o perfil." />
-    </fieldset>
+            <div className="flex gap-2">
+              <Button type="submit" disabled={setRole.isPending}>
+                {setRole.isPending ? 'Mudando…' : 'Confirmar mudança'}
+              </Button>
+              <Button type="button" variant="ghost" onClick={cancel}>
+                Cancelar
+              </Button>
+            </div>
+          </div>
+        )}
+        <FormError error={setRole.error} fallback="Não foi possível mudar o perfil." />
+      </fieldset>
+    </form>
   );
 }

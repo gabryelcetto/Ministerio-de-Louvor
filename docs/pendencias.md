@@ -723,6 +723,37 @@ player (pode haver um pequeno corte ao voltar ao A e, sem buffer, uma pausa); o 
   como **médio**: com o app offline o botão de salvar/enviar fica desligado (`needsNetwork`), então
   o clique do roteiro espera até o tempo esgotar. É o roteiro que está desatualizado, não o app.
 
+### 123. Conta e segurança: publicar e configurar o painel — dono / alto
+
+- Publicar **antes** do merge: `db push --dry-run`, `db push` e `functions deploy <nome> --use-api`
+  de `change-email`, `admin-change-email`, `revoke-sessions`, `export-my-data`,
+  `delete-my-account`, `transfer-ownership`, `mfa-recovery`, `confirm-password`, `login`,
+  `change-password` e `send-push`. Entre o `db push` e o merge, o app antigo não consegue mudar
+  papel de acesso (o banco já pede a senha).
+- Painel do Supabase: conferir _Authentication → Multi-Factor_ (TOTP ligado), senha mínima 10 e
+  "Refresh token rotation". O `config.toml` vale só para o ambiente local.
+- **Tempo máximo de sessão e encerramento por inatividade são do plano pago:** não configurados.
+- Depois de publicado, testar na nuvem: ativar o 2FA, gerar códigos, usar um, trocar e-mail,
+  baixar e excluir uma conta de teste.
+
+### 124. 2FA no banco para quem não é admin — baixo
+
+Para integrante com 2FA ligado, o código é pedido pela tela e pelas funções sensíveis; o RLS não
+exige aal2. Exigir de todos que têm fator seria uma migration em `has_permission`.
+
+### 125. Funções antigas sem o código do 2FA — médio
+
+`change-password`, `reset-member-password` e `invite-member` (cadastro de integrante) não conferem
+o 2FA da sessão. Com "Exigir 2FA de admin e dono" ligado, as duas de administração já ficam
+cobertas pelo `has_permission`.
+
+### 126. Conta e segurança: o que ficou por conferir — baixo
+
+- pgTAP (`account-security.test.sql`) só roda no CI.
+- A foto de perfil aparece só em Configurações; mostrar nas listas de integrantes é outra entrega.
+- Fotos de quem é anonimizado por `delete-my-account` são apagadas pela função; se a chamada ao
+  Storage falhar, sobra o arquivo (fica registrado no log da função).
+
 ## Resolvidas recentemente
 
 - **100 (privacidade citar o player):** incluído no texto, na versão `2026-12.5`, junto com

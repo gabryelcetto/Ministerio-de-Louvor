@@ -12,6 +12,7 @@
  * senha nem IP em log.
  */
 import { createClient } from 'npm:@supabase/supabase-js@2.119.1';
+import { deviceFamily } from '../_shared/account.ts';
 import { createAuthClientFactory } from '../_shared/auth-client.ts';
 import {
   loginKey,
@@ -75,9 +76,11 @@ Deno.serve(async (req) => {
     const auth = authClientFor(url, env('SUPABASE_ANON_KEY'), req);
 
     let tokens: { access_token: string; refresh_token: string } | null = null;
+    let userId: string | null = null;
     const result = await withLoginThrottle(admin, await loginKey(email), WRONG_LOGIN, async () => {
       const { data, error } = await auth.auth.signInWithPassword({ email, password });
       if (error) return { code: error.code };
+      userId = data.session.user.id;
       tokens = {
         access_token: data.session.access_token,
         refresh_token: data.session.refresh_token,
@@ -86,8 +89,17 @@ Deno.serve(async (req) => {
     });
 
     switch (result.kind) {
-      case 'ok':
+      case 'ok': {
+        // Acesso recente (sem IP, só a família do navegador e do sistema). Falhar aqui nunca
+        // impede a pessoa de entrar.
+        const recorded = await admin.from('auth_events').insert({
+          user_id: userId,
+          kind: 'login',
+          ...deviceFamily(req.headers.get('User-Agent')),
+        });
+        if (recorded.error) console.warn('login: auth_events', recorded.error.code);
         return json(200, tokens);
+      }
       case 'blocked':
         return json(
           429,

@@ -20,11 +20,13 @@ import {
   isGoneStatus,
   parseDispatchBody,
   pushPayload,
+  allowsPush,
   isAllowedPushEndpoint,
   MAX_PUSH_DEVICES,
   PUSH_SEND_TIMEOUT_MS,
   safeEqual,
   type NotificationRow,
+  type PushPrefs,
 } from '../_shared/push.ts';
 
 /** Parte da biblioteca web-push usada aqui (o pacote não traz tipos). */
@@ -89,6 +91,15 @@ Deno.serve(async (req) => {
     .maybeSingle<NotificationRow>();
   if (error) return json(500, { error: 'Não foi possível ler a notificação.' });
   if (!notification) return json(404, { error: 'Notificação não encontrada.' });
+
+  // A pessoa pode desligar um grupo de avisos no celular (a notificação do app continua).
+  const { data: prefs, error: prefsError } = await admin
+    .from('notification_prefs')
+    .select('escala, comunicados, lembretes')
+    .eq('user_id', notification.user_id)
+    .maybeSingle<PushPrefs>();
+  if (prefsError) console.warn('send-push: notification_prefs', prefsError.code);
+  if (!allowsPush(notification.type, prefs)) return json(200, { sent: 0, muted: true });
 
   const { data: subs, error: subsError } = await admin
     .from('push_subscriptions')

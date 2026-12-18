@@ -11,6 +11,7 @@
  *    executa (o usuário não consegue se liberar sem trocar a senha de verdade).
  */
 import { createClient } from 'npm:@supabase/supabase-js@2.119.1';
+import { deviceFamily } from '../_shared/account.ts';
 import { createAuthClientFactory } from '../_shared/auth-client.ts';
 import {
   changeRequirement,
@@ -155,6 +156,12 @@ Deno.serve(async (req) => {
       );
       return fail(500, 'A senha foi trocada, mas não foi possível liberar a conta. Tente de novo.');
     }
+    const recorded = await admin.from('auth_events').insert({
+      user_id: user.id,
+      kind: 'senha',
+      ...deviceFamily(req.headers.get('User-Agent')),
+    });
+    if (recorded.error) console.warn('change-password: auth_events', recorded.error.code);
     return json(200, { ok: true });
   } catch (error) {
     console.error(

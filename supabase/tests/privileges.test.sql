@@ -54,6 +54,11 @@ select table_privs_are(
     when 'login_attempts' then array[]::text[] -- só a service_role (limite de login)
     when 'lookup_cache' then array[]::text[] -- só a service_role (sugestões de links)
     when 'lookup_usage' then array[]::text[] -- só a service_role (limite diário de buscas)
+    when 'auth_events' then array['SELECT'] -- gravada só pelas Edge Functions
+    when 'recovery_codes' then array[]::text[] -- só a service_role
+    when 'reauth_grants' then array[]::text[] -- só a service_role
+    when 'notification_prefs' then array['INSERT', 'SELECT', 'UPDATE']
+    when 'data_requests' then array['SELECT']
     else array['DELETE', 'INSERT', 'SELECT', 'UPDATE']
   end::name[],
   format('authenticated: privilégios de tabela em %s', t.tablename)

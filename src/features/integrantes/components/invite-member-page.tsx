@@ -66,6 +66,7 @@ function InviteForm({
   const id = useId();
   const functions = useMinistryFunctions();
   const invite = useInviteMember();
+  const [currentPassword, setCurrentPassword] = useState('');
   const {
     register,
     handleSubmit,
@@ -122,7 +123,9 @@ function InviteForm({
       <CardContent className="pt-5">
         <form
           noValidate
-          onSubmit={handleSubmit((values) => invite.mutate(values, { onSuccess: onDone }))}
+          onSubmit={handleSubmit((values) =>
+            invite.mutate({ ...values, currentPassword }, { onSuccess: onDone }),
+          )}
           className="flex flex-col gap-5"
         >
           {text('fullName', 'Nome completo', { autoComplete: 'off' })}
@@ -194,6 +197,21 @@ function InviteForm({
               </p>
             )}
           </fieldset>
+
+          {role === 'admin' && (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor={`${id}-senha`}>Confirme com a sua senha</Label>
+              <Input
+                id={`${id}-senha`}
+                type="password"
+                autoComplete="current-password"
+                required
+                className="h-11 text-base"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+              />
+            </div>
+          )}
 
           <FormError error={invite.error} />
           <div className="flex flex-wrap gap-2">

@@ -32,6 +32,10 @@ update public.profiles set phone = '(11) 90000-0003' where id = 'a2000000-0000-4
 -- gestor: integrante com members.manage (sem permissions.manage)
 insert into public.user_permissions (user_id, permission_key, effect)
 values ('a2000000-0000-4000-8000-000000000004', 'members.manage', 'grant');
+-- Senha confirmada há pouco (os testes daqui são sobre as outras regras).
+insert into public.reauth_grants (user_id, expires_at) values
+  ('a2000000-0000-4000-8000-000000000002', now() + interval '1 hour'),
+  ('a2000000-0000-4000-8000-000000000004', now() + interval '1 hour');
 
 set local role authenticated;
 

@@ -254,10 +254,30 @@ export function createFakeSupabase() {
       async updateUser() {
         return { data: { user: state.session?.user ?? null }, error: null };
       },
+      async refreshSession() {
+        return { data: { session: state.session }, error: null };
+      },
+      // 2FA: os fatores vêm do usuário da sessão; o código certo é sempre 123456.
+      mfa: {
+        async listFactors() {
+          const all = state.session?.user.factors ?? [];
+          return { data: { all, totp: all }, error: null };
+        },
+        async challengeAndVerify({ code }: { factorId: string; code: string }) {
+          if (code !== '123456' || !state.session) return { error: { message: 'invalid' } };
+          const token = `x.${btoa(JSON.stringify({ aal: 'aal2' }))}.x`;
+          state.session = { ...state.session, access_token: token };
+          for (const cb of authListeners) cb('MFA_CHALLENGE_VERIFIED', state.session);
+          return { error: null };
+        },
+      },
     },
     storage: {
       from(bucket: string) {
         return {
+          async list() {
+            return { data: [], error: null };
+          },
           async createSignedUrls(paths: string[]) {
             return {
               data: paths.map((p) => ({

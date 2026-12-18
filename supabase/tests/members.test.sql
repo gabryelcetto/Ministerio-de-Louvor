@@ -37,6 +37,9 @@ update public.profiles set access_role = 'admin' where id = 'dddddddd-0000-4000-
 -- gestor: integrante comum com exceção individual members.manage (sem permissions.manage)
 insert into public.user_permissions (user_id, permission_key, effect)
 values ('dddddddd-0000-4000-8000-000000000003', 'members.manage', 'grant');
+-- O admin acabou de confirmar a senha (criar administrador muda o papel de acesso).
+insert into public.reauth_grants (user_id, expires_at)
+values ('dddddddd-0000-4000-8000-000000000001', now() + interval '1 hour');
 
 insert into public.songs (id, title) values ('ffffffff-0000-4000-8000-000000000001', 'Música de teste');
 

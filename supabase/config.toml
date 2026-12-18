@@ -40,6 +40,10 @@ enable_anonymous_sign_ins = false
 minimum_password_length = 10
 password_requirements = "letters_digits"
 
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
 [auth.email]
 double_confirm_changes = true
 enable_confirmations = false
@@ -90,3 +94,35 @@ CRON_SECRET = "env(CRON_SECRET)"
 [functions.send-push]
 enabled = true
 verify_jwt = false
+
+[functions.change-email]
+enabled = true
+verify_jwt = true
+
+[functions.admin-change-email]
+enabled = true
+verify_jwt = true
+
+[functions.revoke-sessions]
+enabled = true
+verify_jwt = true
+
+[functions.export-my-data]
+enabled = true
+verify_jwt = true
+
+[functions.delete-my-account]
+enabled = true
+verify_jwt = true
+
+[functions.confirm-password]
+enabled = true
+verify_jwt = true
+
+[functions.transfer-ownership]
+enabled = true
+verify_jwt = true
+
+[functions.mfa-recovery]
+enabled = true
+verify_jwt = true

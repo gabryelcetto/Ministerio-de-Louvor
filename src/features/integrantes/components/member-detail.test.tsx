@@ -77,6 +77,16 @@ describe('integrantes: lista, detalhe e edição', () => {
     await findHeading('Isa');
     const role = await screen.findByRole('group', { name: 'Perfil de acesso' });
     await user.click(within(role).getByRole('radio', { name: 'Administração' }));
+    // Só muda depois de confirmar a senha.
+    expect(fake.writes('profiles', 'update')).toEqual([]);
+    const invoked: string[] = [];
+    fake.onInvoke(async (name) => {
+      invoked.push(name);
+      return { data: { ok: true }, error: null };
+    });
+    await user.type(screen.getByLabelText('Sua senha, para confirmar a mudança'), 'SenhaAtual2026');
+    await user.click(screen.getByRole('button', { name: 'Confirmar mudança' }));
+    await waitFor(() => expect(invoked).toEqual(['confirm-password']));
     await waitFor(() =>
       expect(fake.writes('profiles', 'update')).toEqual([{ access_role: 'admin' }]),
     );
