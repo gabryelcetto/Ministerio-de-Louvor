@@ -109,7 +109,7 @@ describe('<SongPlayer>', () => {
     const frame = iframes()[0]!;
     fireEvent.click(screen.getByRole('button', { name: 'Recolher' }));
     expect(iframes()[0]).toBe(frame);
-    expect(frame.className).toContain('w-40');
+    expect(frame.className).toContain('w-32');
     fireEvent.click(screen.getByRole('button', { name: 'Expandir' }));
     expect(frame.className).toContain('w-full');
     fireEvent.click(screen.getByRole('button', { name: 'Fechar player' }));

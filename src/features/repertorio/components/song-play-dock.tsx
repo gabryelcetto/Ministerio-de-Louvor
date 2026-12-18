@@ -1,7 +1,7 @@
 import { Captions, Minus, Plus } from 'lucide-react';
 import { useRef, useState, type ReactNode, type RefObject } from 'react';
 import { SongAudioBar, useSongAudio } from '@/features/audio';
-import { formatSpeed } from '@/lib/audio/semitones';
+import { formatSemitoneShift, formatSpeed } from '@/lib/audio/semitones';
 import { useHideOnScroll } from '@/hooks/use-hide-on-scroll';
 import { TEXT_SIZES, type TextSizeIndex } from '@/lib/reading-prefs';
 import { tick } from '@/lib/motion';
@@ -37,6 +37,8 @@ export function SongPlayDock({
   onFollow,
   canFollow,
   hideOnScroll = false,
+  hasChords = false,
+  video = null,
 }: {
   baseKey: string | null;
   /** Tom original da música (a faixa mostra a diferença para ele). */
@@ -56,6 +58,10 @@ export function SongPlayDock({
   canFollow: boolean;
   /** Na aba Cifra: sai da frente ao rolar para baixo. */
   hideOnScroll?: boolean;
+  /** Há cifra? Sem tom definido, ela ainda pode subir e descer em passos. */
+  hasChords?: boolean;
+  /** Música com vídeo: o tom em que ele toca (null: tom desconhecido). */
+  video?: { key: string | null } | null;
 }) {
   const audio = useSongAudio();
   const hasAudio = Boolean(audio?.selected?.url);
@@ -63,34 +69,72 @@ export function SongPlayDock({
   const dockRef = useRef<HTMLDivElement>(null);
   const hidden = useHideOnScroll(dockRef, hideOnScroll);
 
-  // Sem tom-base (música só com letra) não há faixa de tons: "Tom" fica sem função.
-  const reference = originalKey ?? baseKey;
-  const originOffset = semitonesTo(baseKey, reference);
-  const strip: StripItem[] =
-    baseKey && reference
-      ? Array.from({ length: 12 }, (_, i) => {
-          const offset = i - 5;
-          return {
-            key: transposeKey(reference, offset),
-            diff: diffLabel(offset),
-            semitones: normalizeSemitones(originOffset + offset),
-          };
-        })
-      : [];
+  // Com tom-base, a faixa mexe na cifra (e o áudio acompanha). Sem tom-base: com áudio, mexe só
+  // nele (o mesmo estado de "Ajustes do áudio"); só com cifra, sobe e desce a cifra em passos.
+  const mode = baseKey ? 'key' : audio && hasAudio ? 'audio' : hasChords ? 'steps' : 'none';
+  const value =
+    mode === 'audio' ? audio!.pitch : mode === 'steps' ? normalizeSemitones(semitones) : 0;
+  // Nome do tom a `offset` semitons de `from`; sem referência, o próprio número de passos.
+  const nameAt = (from: string | null, offset: number) =>
+    from ? transposeKey(from, offset) : formatSemitoneShift(offset);
+
+  let strip: StripItem[] = [];
+  if (baseKey) {
+    const reference = originalKey ?? baseKey;
+    const originOffset = semitonesTo(baseKey, reference);
+    strip = Array.from({ length: 12 }, (_, i) => {
+      const offset = i - 5;
+      return {
+        key: transposeKey(reference, offset),
+        diff: diffLabel(offset),
+        semitones: normalizeSemitones(originOffset + offset),
+      };
+    });
+  } else if (mode !== 'none') {
+    const from = mode === 'audio' ? audio!.audioKey : null;
+    const first = mode === 'audio' ? -6 : -5;
+    strip = Array.from({ length: 7 - first }, (_, i) => {
+      const offset = first + i;
+      return {
+        key: nameAt(from, offset),
+        diff: from ? diffLabel(offset) : offset === 0 ? 'orig.' : '',
+        semitones: offset,
+      };
+    });
+  }
+  const current = mode === 'key' ? normalizeSemitones(semitones) : value;
   const selected = Math.max(
     0,
-    strip.findIndex((item) => item.semitones === normalizeSemitones(semitones)),
+    strip.findIndex((item) => item.semitones === current),
   );
   const isOfficial = Boolean(officialKey) && semitones === officialSemitones;
+  const videoOnly = !audio?.selected ? video : null;
   const legend = transposeLegend(
     normalizeSemitones(semitones - officialSemitones),
     !audio?.selected ? 'none' : audio.follow ? 'follow' : 'manual',
+    videoOnly,
   );
+  const note = videoOnly
+    ? legend
+    : mode === 'audio'
+      ? 'Tom do áudio · a música não tem tom definido'
+      : mode === 'steps'
+        ? 'a música não tem tom definido'
+        : officialKey
+          ? legend
+          : 'sem tom oficial definido';
+  const apply = (next: number) => (mode === 'audio' ? audio!.setManualPitch(next) : onChange(next));
   const select = (index: number) => {
     const item = strip[index];
-    if (item) onChange(item.semitones);
+    if (item) apply(item.semitones);
   };
   const hasKey = strip.length > 0;
+  const keyName =
+    mode === 'key'
+      ? shownKey
+      : mode === 'none'
+        ? null
+        : nameAt(mode === 'audio' ? audio!.audioKey : null, value);
 
   const tools = (
     <div className="flex items-stretch gap-1">
@@ -102,7 +146,7 @@ export function SongPlayDock({
         onClick={() => setTomOpen((v) => !v)}
         data-tour="musica-tom"
         symbol={
-          <span className="font-mono text-[1.0625rem] font-bold text-chord">{shownKey ?? '—'}</span>
+          <span className="font-mono text-[1.0625rem] font-bold text-chord">{keyName ?? '—'}</span>
         }
       />
       <DockTool
@@ -156,31 +200,34 @@ export function SongPlayDock({
             <>
               <div className="min-w-0 flex-1 leading-tight">
                 <div className="text-[0.9375rem] font-bold">
-                  Tom {shownKey}{' '}
+                  Tom {keyName}{' '}
                   <span className="font-mono text-[0.8125rem] font-semibold text-muted-foreground">
                     {strip[selected]?.diff}
                   </span>
                 </div>
-                <div className="truncate text-[0.8125rem] text-muted-foreground">
-                  {officialKey ? legend : 'sem tom oficial definido'}
-                </div>
               </div>
               <button
                 type="button"
-                onClick={() => onChange(officialSemitones)}
-                disabled={!officialKey || isOfficial}
+                onClick={() => (mode === 'key' ? onChange(officialSemitones) : apply(0))}
+                disabled={mode === 'key' ? !officialKey || isOfficial : value === 0}
                 title={
-                  officialKey
-                    ? `Voltar ao tom oficial (${officialKey})`
-                    : 'Sem tom oficial definido'
+                  mode !== 'key'
+                    ? 'Voltar ao original'
+                    : officialKey
+                      ? `Voltar ao tom oficial (${officialKey})`
+                      : 'Sem tom oficial definido'
                 }
                 className="h-11 shrink-0 rounded-full border px-3.5 text-[0.8125rem] font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
               >
-                Oficial{officialKey ? ` (${officialKey})` : ''}
+                {mode !== 'key' ? 'Original' : `Oficial${officialKey ? ` (${officialKey})` : ''}`}
               </button>
             </>
           )}
         </div>
+        {/* Linha própria: ao lado do play não sobra largura em tela estreita. */}
+        {tomOpen && hasKey && (
+          <div className="text-[0.8125rem] leading-tight text-muted-foreground">{note}</div>
+        )}
         {tomOpen && hasKey && (
           <div className="flex items-center gap-2">
             <StepButton

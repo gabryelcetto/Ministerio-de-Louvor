@@ -93,13 +93,18 @@ export function formatTones(semitones: number): string {
 }
 
 /**
- * Legenda do tom no dock: "+1 tom · áudio acompanha". Sem áudio, só a distância do oficial;
- * com o tom do áudio ajustado à mão, avisa.
+ * Legenda do tom no dock: "+1 tom · áudio acompanha". Sem áudio, só a distância do oficial (ou,
+ * havendo vídeo, que o som dele não muda); com o tom do áudio ajustado à mão, avisa.
  */
 export function transposeLegend(
   semitonesFromOfficial: number,
   audio: 'none' | 'follow' | 'manual',
+  video: { key: string | null } | null = null,
 ): string {
+  if (audio === 'none' && video) {
+    const at = video.key ? `em ${video.key}` : 'no tom original';
+    return `muda só a cifra · o vídeo toca ${at}`;
+  }
   const tones = formatTones(semitonesFromOfficial);
   if (audio === 'follow') return `${tones} · áudio acompanha`;
   if (audio === 'manual') return `${tones} · áudio no ajuste manual`;

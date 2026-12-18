@@ -9,6 +9,10 @@ import type { MediaItem } from './api';
 export interface SongAudioState {
   songId: string;
   references: MediaItem[];
+  /** A lista de áudios já chegou (antes disso "vazia" não quer dizer "sem áudio"). */
+  ready: boolean;
+  /** Tom do áudio escolhido, quando dá para confiar (confirmado ou com boa certeza). */
+  audioKey: string | null;
   selected: MediaItem | null;
   select: (id: string) => void;
   speed: number;

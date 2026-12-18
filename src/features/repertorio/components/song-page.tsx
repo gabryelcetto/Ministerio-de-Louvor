@@ -14,6 +14,7 @@ import {
 import { TourHelpButton } from '@/features/tour';
 import { useWakeLock } from '@/hooks/use-wake-lock';
 import { shortestSemitones } from '@/lib/audio/semitones';
+import { parseMedia } from '@/lib/media-embed';
 import { LABELS } from '@/lib/messages';
 import { cn } from '@/lib/utils';
 import {
@@ -148,6 +149,9 @@ function SongView({ song }: { song: SongDetail }) {
   const followVideo = videoKey !== null && offFor !== videoKey;
   const sheetSemitones =
     videoKey && followVideo && baseKey ? semitonesTo(baseKey, videoKey) : semitones;
+  // Tom do link escolhido no player, mesmo fechado (legenda "o vídeo toca em…").
+  const [linkKey, setLinkKey] = useState<string | null>(null);
+  const hasVideo = (song.links ?? []).some((l) => parseMedia(l.url) !== null);
   const onVideoKey = (key: string | null) => {
     setVideoKey(key);
     if (key === null) setOffFor(null);
@@ -370,6 +374,14 @@ function SongView({ song }: { song: SongDetail }) {
                   shownKey={shownKey}
                   isOfficial={Boolean(song.official_key) && semitones === officialSemitones}
                   originalKey={song.original_key}
+                  officialKey={song.official_key}
+                  onDefine={
+                    canManageSongs
+                      ? () => startEditing('dados')
+                      : canSetKey
+                        ? () => startEditing('tom')
+                        : undefined
+                  }
                 />
                 <SongPlayer
                   links={links}
@@ -381,6 +393,7 @@ function SongView({ song }: { song: SongDetail }) {
                   churchKey={shownKey}
                   followVideo={followVideo}
                   onVideoKey={onVideoKey}
+                  onLinkKey={setLinkKey}
                   onToggleFollowVideo={() => setOffFor(followVideo ? videoKey : null)}
                 />
               </>
@@ -459,6 +472,8 @@ function SongView({ song }: { song: SongDetail }) {
           endRef={sheetRef}
           onFollow={openFollow}
           canFollow={Boolean(song.chords?.trim() || song.lyrics?.trim())}
+          hasChords={Boolean(song.chords?.trim())}
+          video={hasVideo ? { key: linkKey ?? song.original_key } : null}
         />
       )}
     </SongAudioProvider>

@@ -1,7 +1,8 @@
-import { ChevronDown, ChevronUp, ExternalLink, Play, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, ExternalLink, Music, Play, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import type { ChartInfo } from '@/lib/audio/key-detect';
+import { formatSemitoneShift, shortestSemitones } from '@/lib/audio/semitones';
 import { parseMedia, type EmbeddableMedia } from '@/lib/media-embed';
 import { PLATFORM_NAME, PLATFORMS, type LinkPlatform } from '@/lib/song-links';
 import { cn } from '@/lib/utils';
@@ -12,10 +13,13 @@ import { ListenForKey, VideoKeyToggle } from './video-key';
 
 /** Aberto e recolhido: recolhido continua visível (não toca escondido). */
 const SIZE: Record<EmbeddableMedia['provider'], { open: string; small: string }> = {
-  youtube: { open: 'aspect-video w-full', small: 'aspect-video w-40' },
+  youtube: { open: 'aspect-video w-full', small: 'aspect-video w-32 shrink-0' },
   spotify: { open: 'h-[152px] w-full', small: 'h-20 w-full' },
   deezer: { open: 'h-[150px] w-full', small: 'h-[92px] w-full' },
 };
+
+/** Em tela estreita o rótulo quebra a linha em vez de empurrar a página. */
+const PLAYER_BUTTON = 'h-auto min-h-11 max-w-full whitespace-normal';
 
 /**
  * "Onde ouvir": uma aba por plataforma. O player (iframe de terceiro) só carrega depois do toque em
@@ -32,6 +36,7 @@ export function SongPlayer({
   churchKey = null,
   followVideo = true,
   onVideoKey,
+  onLinkKey,
   onToggleFollowVideo,
 }: {
   links: SongLink[];
@@ -45,6 +50,8 @@ export function SongPlayer({
   followVideo?: boolean;
   /** Tom do vídeo aberto (null: nenhum vídeo com tom conhecido tocando). */
   onVideoKey?: (key: string | null) => void;
+  /** Tom conhecido do link escolhido, tocando ou não. */
+  onLinkKey?: (key: string | null) => void;
   onToggleFollowVideo?: () => void;
   /**
    * Abas de plataforma, botão "Ouvir" e "Abrir em". Fora da aba "Ouvir" da música fica `false`:
@@ -72,9 +79,19 @@ export function SongPlayer({
   useEffect(() => {
     onVideoKey?.(videoKey);
   }, [videoKey, keyVersion, onVideoKey]);
+  // Tom do link escolhido, com o player aberto ou não (a legenda do rodapé usa).
+  const linkKey = videoKeyOf(link);
+  useEffect(() => {
+    onLinkKey?.(linkKey);
+  }, [linkKey, onLinkKey]);
   if (!tab || !link) return null;
 
   const small = open && collapsed;
+  // Recolhido, o vídeo vira miniatura com os botões ao lado.
+  const thumb = small && media.provider === 'youtube';
+  // O tom na cifra é o do vídeo enquanto ela o acompanha; fora disso, o do culto.
+  const sheetKey = videoKey && followVideo ? videoKey : churchKey;
+  const shift = shortestSemitones(linkKey, sheetKey);
   const name = PLATFORM_NAME[tab];
   // Fora da aba "Ouvir" só o player aberto aparece; fechado, não há nada para mostrar.
   if (!showPicker && !open) return null;
@@ -144,6 +161,12 @@ export function SongPlayer({
               ))}
             </div>
           )}
+          {linkKey && sheetKey && shift ? (
+            <p className="inline-flex min-h-8 items-center gap-1.5 self-start rounded-full border bg-card px-3 text-[0.8125rem] font-semibold">
+              <Music aria-hidden="true" className="size-3.5 text-chord" />
+              {`Vídeo em ${linkKey} · cifra em ${sheetKey} (${formatSemitoneShift(shift)})`}
+            </p>
+          ) : null}
         </div>
       )}
 
@@ -153,6 +176,7 @@ export function SongPlayer({
         data-player-open={open || undefined}
         className={cn(
           !media && 'hidden',
+          'min-w-0',
           open && 'sticky top-14 z-20 rounded-xl border bg-card p-2 shadow-md',
         )}
       >
@@ -160,10 +184,7 @@ export function SongPlayer({
           role={showPicker ? 'tabpanel' : undefined}
           id={`${baseId}-painel`}
           aria-labelledby={showPicker ? `${baseId}-${tab}` : undefined}
-          className={cn(
-            'flex gap-2',
-            small && media.provider === 'youtube' ? 'items-center' : 'flex-col',
-          )}
+          className={cn('flex min-w-0 gap-2', thumb ? 'items-center' : 'flex-col')}
         >
           {media && !open && (
             <Button
@@ -193,38 +214,41 @@ export function SongPlayer({
                   SIZE[media.provider][small ? 'small' : 'open'],
                 )}
               />
-              {videoKey && onToggleFollowVideo && (
-                <VideoKeyToggle
-                  videoKey={videoKey}
-                  churchKey={churchKey}
-                  following={followVideo}
-                  onToggle={onToggleFollowVideo}
-                />
-              )}
-              <div className="flex flex-wrap gap-1">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="h-11"
-                  aria-expanded={!collapsed}
-                  onClick={() => setCollapsed((v) => !v)}
-                >
-                  {collapsed ? (
-                    <ChevronDown aria-hidden="true" />
-                  ) : (
-                    <ChevronUp aria-hidden="true" />
-                  )}
-                  {collapsed ? 'Expandir' : 'Recolher'}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="h-11"
-                  onClick={() => setPlaying(null)}
-                >
-                  <X aria-hidden="true" />
-                  Fechar player
-                </Button>
+              {/* Sempre no mesmo lugar: recolher não pode recarregar o iframe. */}
+              <div className={cn('flex min-w-0 flex-col', thumb ? 'flex-1 gap-1' : 'gap-2')}>
+                {videoKey && onToggleFollowVideo && (
+                  <VideoKeyToggle
+                    videoKey={videoKey}
+                    churchKey={churchKey}
+                    following={followVideo}
+                    onToggle={onToggleFollowVideo}
+                  />
+                )}
+                <div className="flex flex-wrap gap-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className={PLAYER_BUTTON}
+                    aria-expanded={!collapsed}
+                    onClick={() => setCollapsed((v) => !v)}
+                  >
+                    {collapsed ? (
+                      <ChevronDown aria-hidden="true" />
+                    ) : (
+                      <ChevronUp aria-hidden="true" />
+                    )}
+                    {collapsed ? 'Expandir' : 'Recolher'}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className={PLAYER_BUTTON}
+                    onClick={() => setPlaying(null)}
+                  >
+                    <X aria-hidden="true" />
+                    Fechar player
+                  </Button>
+                </div>
               </div>
             </>
           )}

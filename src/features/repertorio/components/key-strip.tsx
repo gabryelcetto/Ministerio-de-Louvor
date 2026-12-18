@@ -83,11 +83,13 @@ export function KeyStrip({
           const on = index === selected;
           return (
             <button
-              key={item.key}
+              key={item.semitones}
               type="button"
               role="radio"
               aria-checked={on}
-              aria-label={`Tom ${item.key}, ${item.diff === 'orig.' ? 'original' : item.diff}`}
+              aria-label={[`Tom ${item.key}`, item.diff === 'orig.' ? 'original' : item.diff]
+                .filter(Boolean)
+                .join(', ')}
               tabIndex={on ? 0 : -1}
               onClick={() => pick(index)}
               className="relative z-10 flex h-14 w-14 shrink-0 snap-center flex-col items-center justify-center rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
