@@ -22,6 +22,8 @@ import {
 } from '@/lib/chords';
 import { useSongCategories } from '../api';
 import { chordSheetWarnings } from '../editor-checks';
+import { baseKeyDoubt } from '../tone/base-key';
+import { BaseKeyDialog } from './tone-dialogs';
 import { readDraft, useDraftSaver } from '../new-song-draft';
 import { newSongSchema, useCreateSong } from '../song-data';
 import { chordSearchUrl } from '../song-lookup';
@@ -151,6 +153,9 @@ function NewSongForm({ canSetKey }: { canSetKey: boolean }) {
     [converted.chordpro],
   );
   const chosenKey = keyTouched ? (fields.originalKey ?? '') : (suggestedKey ?? '');
+  // Os acordes apontam outro tom que não o escolhido: pergunta ao salvar.
+  const doubt = converted.chordpro ? baseKeyDoubt(converted.chordpro, chosenKey || null) : null;
+  const [asking, setAsking] = useState<Intent | null>(null);
   const chordpro = converted.chordpro
     ? chosenKey
       ? withDeclaredKey(converted.chordpro, chosenKey)
@@ -267,9 +272,14 @@ function NewSongForm({ canSetKey }: { canSetKey: boolean }) {
     setSearchKey((key) => key + 1);
   };
 
-  const submit = (intent: Intent) =>
+  /** `sheetKey`: resposta da pergunta sobre o tom em que a cifra está escrita. */
+  const submit = (intent: Intent, sheetKey?: string) =>
     handleSubmit((values) => {
       if (leaving.current) return;
+      if (doubt && !sheetKey) {
+        setAsking(intent);
+        return;
+      }
       // Link digitado e não adicionado também vale, se der.
       const pending = checkNewLink(linkDraft, links);
       // Duplo toque: o segundo não grava de novo (a trava vale já no instante do clique).
@@ -280,7 +290,7 @@ function NewSongForm({ canSetKey }: { canSetKey: boolean }) {
           officialKey: canSetKey ? officialKey : '',
           // Texto sem acordes no campo da cifra, com a letra vazia, é a letra.
           lyrics: lyrics.trim() || (converted.format === 'lyrics-only' ? chords.trim() : ''),
-          chords: chordpro,
+          chords: sheetKey ? withDeclaredKey(converted.chordpro, sheetKey) : chordpro,
           links: 'url' in pending ? [...links, pending.url] : links,
         });
         // Travado antes de a trava do duplo toque soltar: nada grava de novo até abrir a música.
@@ -581,6 +591,17 @@ function NewSongForm({ canSetKey }: { canSetKey: boolean }) {
       </details>
 
       <FormError error={create.error} fallback="Não foi possível cadastrar a música." />
+      {asking && doubt && (
+        <BaseKeyDialog
+          guess={doubt}
+          original={chosenKey}
+          onCancel={() => setAsking(null)}
+          onPick={(key) => {
+            setAsking(null);
+            void submit(asking, key)();
+          }}
+        />
+      )}
       {/* Espaço para a barra fixa não cobrir o fim do formulário. */}
       <div aria-hidden="true" className="h-24" />
       <NewSongActionBar

@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
-import { attachSoundTouch, isSoundTouchSupported, type PitchChain } from '@/lib/audio/soundtouch';
+import {
+  attachSoundTouch,
+  isSoundTouchSupported,
+  preloadSoundTouch,
+  unlockAudioContext,
+  type PitchChain,
+} from '@/lib/audio/soundtouch';
 
 export type AudioEngine = 'soundtouch' | 'nativo' | 'parado';
 
@@ -26,6 +32,14 @@ export function useAudioEngine({
   const [engine, setEngine] = useState<AudioEngine>('parado');
   const [error, setError] = useState<string | null>(null);
 
+  // Valores de agora, para quando o SoundTouch terminar de ligar (depois do toque).
+  const latest = useRef({ speed, pitch });
+  useEffect(() => {
+    latest.current = { speed, pitch };
+  }, [speed, pitch]);
+  // Baixa o módulo com a página ociosa: no primeiro toque ele já está aqui.
+  useEffect(() => preloadSoundTouch(), []);
+
   // Aplica tom e velocidade sempre que mudarem.
   useEffect(() => {
     const audio = audioRef.current;
@@ -49,8 +63,8 @@ export function useAudioEngine({
     }
     try {
       chainRef.current = await attachSoundTouch(audio);
-      chainRef.current.setSpeed(speed);
-      chainRef.current.setSemitones(pitch);
+      chainRef.current.setSpeed(latest.current.speed);
+      chainRef.current.setSemitones(latest.current.pitch);
       setEngine('soundtouch');
     } catch {
       setEngine('nativo');
@@ -61,15 +75,19 @@ export function useAudioEngine({
   const toggle = async () => {
     const audio = audioRef.current;
     if (!audio) return;
-    if (audio.paused) {
-      await ensureEngine();
-      try {
-        await audio.play();
-      } catch {
-        setError('Não foi possível tocar este áudio.');
-      }
-    } else {
+    if (!audio.paused) {
       audio.pause();
+      return;
+    }
+    // iPhone: o play() e o AudioContext têm de sair do próprio toque, sem nenhum await antes.
+    unlockAudioContext();
+    const playing = audio.play();
+    // O SoundTouch entra em seguida; se falhar, o som continua (sem mudar o tom), com aviso.
+    void ensureEngine();
+    try {
+      await playing;
+    } catch {
+      setError('Não foi possível tocar este áudio.');
     }
   };
 

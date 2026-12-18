@@ -18,14 +18,10 @@ const EnsaioPanel = lazy(() => import('../ensaio/ensaio-panel'));
 export function SongListenPanel({
   song,
   canManageSongs,
-  followSemitones,
-  shownKey,
   onFollow,
 }: {
   song: SongDetail;
   canManageSongs: boolean;
-  followSemitones: number | null;
-  shownKey: string | null;
   /** Abre o modo Acompanhar (tela cheia que segue a letra com o vídeo ou o áudio). */
   onFollow: () => void;
 }) {
@@ -83,8 +79,6 @@ export function SongListenPanel({
       <ReferenceAudios
         songId={song.id}
         songTitle={song.title}
-        followSemitones={followSemitones}
-        shownKey={shownKey}
         chart={chartInfo(song.chords, song.original_key)}
       />
       <div className="flex flex-col gap-3">

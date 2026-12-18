@@ -1182,17 +1182,15 @@ const skipNaming = async (page) => {
       async () => Number(await attr(player, 'data-pitch')) === before + 1,
       'tom do áudio não acompanhou a cifra',
     );
-    // Ajustes do áudio (abaixo dos áudios de referência).
-    await page.getByRole('button', { name: 'Descer meio tom do áudio' }).click();
-    await page.getByRole('button', { name: 'Descer meio tom do áudio' }).click();
+    // Ajustes do áudio (abaixo dos áudios de referência): o ajuste fino soma, sem desligar nada.
+    await page.getByRole('button', { name: /^Ajuste fino/ }).click();
+    await page.getByRole('button', { name: 'Subir meio tom no ajuste fino' }).click();
     await poll(
-      async () => Number(await attr(player, 'data-pitch')) === before - 1,
-      'ajuste manual não funcionou',
+      async () => Number(await attr(player, 'data-pitch')) === before + 2,
+      'ajuste fino não somou ao tom',
     );
-    const follow = page.getByRole('checkbox', { name: /Acompanhar o tom da cifra/ });
-    if (await follow.isChecked()) throw new Error('ajuste manual deveria desligar o acompanhar');
     await player.getByRole('button', { name: /^Pausar/ }).click();
-    return `pitch ${before} → ${before - 1}`;
+    return `pitch ${before} → ${before + 2}`;
   });
 
   await step(page, who, 'Gravar na música: grava com o microfone e dá nome', async () => {
@@ -1568,8 +1566,9 @@ const CELEBRACAO = '10000000-0000-4000-8000-000000000002';
       await links.nth(1).click();
       await page.waitForURL(/\/repertorio\/[0-9a-f-]{36}/);
       await abrirFaixaTom(page);
+      const antes = await tomAtual(page);
       await page.getByRole('button', { name: 'Subir meio tom' }).click();
-      await page.getByText('+½ tom').waitFor();
+      await poll(async () => (await tomAtual(page)) !== antes, 'tom não mudou sem internet');
       await context.setOffline(false);
     },
   );

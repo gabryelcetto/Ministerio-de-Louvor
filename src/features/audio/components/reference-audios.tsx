@@ -29,16 +29,17 @@ import { MediaList } from './media-list';
  */
 export function ReferenceAudios({
   songId,
-  followSemitones,
-  shownKey,
+  followSemitones = null,
+  shownKey = null,
   songTitle,
   chart = null,
 }: {
   songId: string;
   /** Título da música: começo do nome dos arquivos baixados. */
   songTitle?: string;
-  followSemitones: number | null;
-  shownKey: string | null;
+  /** Só fora da tela da música: lá o tom vem do contexto do áudio. */
+  followSemitones?: number | null;
+  shownKey?: string | null;
   /** Cifra da música: com ela o tom do áudio sai bem mais certo. */
   chart?: ChartInfo | null;
 }) {
@@ -94,10 +95,14 @@ export function ReferenceAudios({
     );
   };
 
-  const shift =
-    followSemitones !== null && shownKey
-      ? `${shownKey}: ${formatSemitoneShift(followSemitones)}`
+  const following = songAudio
+    ? songAudio.audioKey && songAudio.playKey
+      ? { key: songAudio.playKey, semitones: songAudio.pitch }
+      : null
+    : followSemitones !== null && shownKey
+      ? { key: shownKey, semitones: followSemitones }
       : null;
+  const shift = following ? `${following.key}: ${formatSemitoneShift(following.semitones)}` : null;
 
   return (
     <section
@@ -215,7 +220,12 @@ export function ReferenceAudios({
           )}
         />
       )}
-      {songAudio?.selected && <AudioSettingsPanel state={songAudio} />}
+      {songAudio?.selected && (
+        <AudioSettingsPanel
+          state={songAudio}
+          canCorrect={canManageSongs || songAudio.selected.createdBy === session?.user.id}
+        />
+      )}
       {naming.dialog}
     </section>
   );

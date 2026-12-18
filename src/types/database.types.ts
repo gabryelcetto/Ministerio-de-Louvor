@@ -379,6 +379,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"member_song_keys": {
+                  Row: {
+                    "key": string,"song_id": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "key": string,"song_id": string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "key"?: string,"song_id"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "member_song_keys_song_id_fkey"
+      columns: ["song_id"]
+isOneToOne: false
+      referencedRelation: "songs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "member_song_keys_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"member_unavailability": {
                   Row: {
                     "created_at": string,"ends_on": string,"id": string,"note": string | null,"starts_on": string,"user_id": string

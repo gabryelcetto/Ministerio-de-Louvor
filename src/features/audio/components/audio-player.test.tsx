@@ -9,6 +9,8 @@ const soundtouch = vi.hoisted(() => ({
   attach: vi.fn(),
 }));
 vi.mock('@/lib/audio/soundtouch', () => ({
+  preloadSoundTouch: () => () => undefined,
+  unlockAudioContext: () => undefined,
   isSoundTouchSupported: () => soundtouch.supported,
   attachSoundTouch: soundtouch.attach,
 }));

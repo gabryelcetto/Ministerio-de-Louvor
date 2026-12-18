@@ -1,15 +1,16 @@
-import { ChevronDown, ChevronUp, ExternalLink, Music, Play, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, ExternalLink, Play, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { Button } from '@/components/ui/button';
+import { useSongAudio } from '@/features/audio';
 import type { ChartInfo } from '@/lib/audio/key-detect';
-import { formatSemitoneShift, shortestSemitones } from '@/lib/audio/semitones';
 import { parseMedia, type EmbeddableMedia } from '@/lib/media-embed';
 import { PLATFORM_NAME, PLATFORMS, type LinkPlatform } from '@/lib/song-links';
 import { cn } from '@/lib/utils';
 import type { SongLink } from '../song-links';
 import { mediaHost, safeMediaUrl } from '../song-key';
 import { videoKeyOf } from '../video-key';
-import { ListenForKey, VideoKeyToggle } from './video-key';
+import { ListenForKey, VideoKeyBadge } from './video-key';
+import { YouTubeFrame } from './youtube-frame';
 
 /** Aberto e recolhido: recolhido continua visível (não toca escondido). */
 const SIZE: Record<EmbeddableMedia['provider'], { open: string; small: string }> = {
@@ -33,11 +34,10 @@ export function SongPlayer({
   showPicker = true,
   songId,
   chart = null,
-  churchKey = null,
-  followVideo = true,
-  onVideoKey,
+  playKey = null,
+  onPlayVideoKey,
   onLinkKey,
-  onToggleFollowVideo,
+  onOpenProvider,
 }: {
   links: SongLink[];
   title: string;
@@ -45,14 +45,13 @@ export function SongPlayer({
   /** Para gravar o tom do vídeo (descobrir ouvindo). */
   songId?: string;
   chart?: ChartInfo | null;
-  /** Tom do culto na tela (para o botão "Voltar ao tom do culto"). */
-  churchKey?: string | null;
-  followVideo?: boolean;
-  /** Tom do vídeo aberto (null: nenhum vídeo com tom conhecido tocando). */
-  onVideoKey?: (key: string | null) => void;
+  /** Tom de tocar (o vídeo não muda a cifra: o selo oferece mudar). */
+  playKey?: string | null;
+  onPlayVideoKey?: (key: string) => void;
   /** Tom conhecido do link escolhido, tocando ou não. */
   onLinkKey?: (key: string | null) => void;
-  onToggleFollowVideo?: () => void;
+  /** Player aberto agora (null: nenhum). */
+  onOpenProvider?: (provider: EmbeddableMedia['provider'] | null) => void;
   /**
    * Abas de plataforma, botão "Ouvir" e "Abrir em". Fora da aba "Ouvir" da música fica `false`:
    * o player já aberto continua visível (e tocando), mas a escolha do link só aparece na aba.
@@ -75,23 +74,25 @@ export function SongPlayer({
   const media = link ? parseMedia(link.url) : null;
   const open = media !== null && playing === media.src;
   // `keyVersion` muda quando o tom do aparelho é salvo (o localStorage não avisa a tela).
-  const videoKey = open && media.provider === 'youtube' ? videoKeyOf(link) : null;
-  useEffect(() => {
-    onVideoKey?.(videoKey);
-  }, [videoKey, keyVersion, onVideoKey]);
-  // Tom do link escolhido, com o player aberto ou não (a legenda do rodapé usa).
+  // Tom do link escolhido, com o player aberto ou não.
   const linkKey = videoKeyOf(link);
   useEffect(() => {
     onLinkKey?.(linkKey);
-  }, [linkKey, onLinkKey]);
+  }, [linkKey, keyVersion, onLinkKey]);
+  const provider = open ? media.provider : null;
+  useEffect(() => {
+    onOpenProvider?.(provider);
+  }, [provider, onOpenProvider]);
+  const speed = useSongAudio()?.speed ?? 1;
   if (!tab || !link) return null;
 
   const small = open && collapsed;
   // Recolhido, o vídeo vira miniatura com os botões ao lado.
   const thumb = small && media.provider === 'youtube';
-  // O tom na cifra é o do vídeo enquanto ela o acompanha; fora disso, o do culto.
-  const sheetKey = videoKey && followVideo ? videoKey : churchKey;
-  const shift = shortestSemitones(linkKey, sheetKey);
+  const keyBadge =
+    linkKey && onPlayVideoKey ? (
+      <VideoKeyBadge videoKey={linkKey} playKey={playKey} onPlay={onPlayVideoKey} />
+    ) : null;
   const name = PLATFORM_NAME[tab];
   // Fora da aba "Ouvir" só o player aberto aparece; fechado, não há nada para mostrar.
   if (!showPicker && !open) return null;
@@ -161,12 +162,7 @@ export function SongPlayer({
               ))}
             </div>
           )}
-          {linkKey && sheetKey && shift ? (
-            <p className="inline-flex min-h-8 items-center gap-1.5 self-start rounded-full border bg-card px-3 text-[0.8125rem] font-semibold">
-              <Music aria-hidden="true" className="size-3.5 text-chord" />
-              {`Vídeo em ${linkKey} · cifra em ${sheetKey} (${formatSemitoneShift(shift)})`}
-            </p>
-          ) : null}
+          {!open && keyBadge}
         </div>
       )}
 
@@ -200,29 +196,38 @@ export function SongPlayer({
           )}
           {media && open && (
             <>
-              <iframe
-                key={media.src}
-                src={media.src}
-                title={`Player do ${name}: ${title}`}
-                loading="lazy"
-                referrerPolicy="strict-origin-when-cross-origin"
-                sandbox="allow-scripts allow-same-origin allow-presentation"
-                allow="autoplay; encrypted-media"
-                tabIndex={0}
-                className={cn(
-                  'rounded-lg border-0',
-                  SIZE[media.provider][small ? 'small' : 'open'],
-                )}
-              />
+              {media.provider === 'youtube' ? (
+                <YouTubeFrame
+                  key={media.src}
+                  videoId={media.src.split('/').pop()!}
+                  title={`Player do ${name}: ${title}`}
+                  speed={speed}
+                  className={cn(
+                    'overflow-hidden rounded-lg',
+                    SIZE.youtube[small ? 'small' : 'open'],
+                  )}
+                />
+              ) : (
+                <iframe
+                  key={media.src}
+                  src={media.src}
+                  title={`Player do ${name}: ${title}`}
+                  loading="lazy"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  sandbox="allow-scripts allow-same-origin allow-presentation"
+                  allow="autoplay; encrypted-media"
+                  tabIndex={0}
+                  className={cn(
+                    'rounded-lg border-0',
+                    SIZE[media.provider][small ? 'small' : 'open'],
+                  )}
+                />
+              )}
               {/* Sempre no mesmo lugar: recolher não pode recarregar o iframe. */}
               <div className={cn('flex min-w-0 flex-col', thumb ? 'flex-1 gap-1' : 'gap-2')}>
-                {videoKey && onToggleFollowVideo && (
-                  <VideoKeyToggle
-                    videoKey={videoKey}
-                    churchKey={churchKey}
-                    following={followVideo}
-                    onToggle={onToggleFollowVideo}
-                  />
+                {keyBadge}
+                {media.provider === 'youtube' && speed !== 1 && (
+                  <p className="text-[0.8125rem] text-muted-foreground">o tom do vídeo não muda</p>
                 )}
                 <div className="flex flex-wrap gap-1">
                   <Button

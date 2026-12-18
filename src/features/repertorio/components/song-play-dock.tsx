@@ -1,53 +1,81 @@
 import { Captions, Minus, Plus } from 'lucide-react';
 import { useRef, useState, type ReactNode, type RefObject } from 'react';
-import { SongAudioBar, useSongAudio } from '@/features/audio';
-import { formatSemitoneShift, formatSpeed } from '@/lib/audio/semitones';
+import { nextSpeed, SongAudioBar, useSongAudio } from '@/features/audio';
 import { useHideOnScroll } from '@/hooks/use-hide-on-scroll';
-import { TEXT_SIZES, type TextSizeIndex } from '@/lib/reading-prefs';
+import { formatSpeed } from '@/lib/audio/semitones';
 import { tick } from '@/lib/motion';
+import { TEXT_SIZES, type TextSizeIndex } from '@/lib/reading-prefs';
 import { cn } from '@/lib/utils';
-import { nextSpeed } from '@/features/audio';
-import { transposeKey } from '@/lib/chords';
-import { normalizeSemitones, semitonesTo, transposeLegend } from '../song-key';
+import {
+  ARTIFICIAL_MESSAGE,
+  isArtificial,
+  keyOrigin,
+  keyStrip,
+  originLabel,
+  sameKey,
+  stepStrip,
+} from '../tone/play-key';
 import { AutoScroll } from './auto-scroll';
 import { DockTool } from './dock-tool';
-import { KeyStrip, type StripItem } from './key-strip';
+import { KeyStrip } from './key-strip';
 
-/** "orig.", "+2", "−3": diferença de um tom para o original. */
-function diffLabel(offset: number): string {
-  return offset === 0 ? 'orig.' : offset > 0 ? `+${offset}` : `−${Math.abs(offset)}`;
+const PILL =
+  'h-11 shrink-0 rounded-full border px-3.5 text-[0.8125rem] font-semibold whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50';
+
+/** Os tons de onde sai tudo o que o rodapé mostra. */
+export interface DockTone {
+  /** Tom de tocar (null = a música não tem tom). */
+  playKey: string | null;
+  /** Tom em que a cifra está escrita. */
+  baseKey: string | null;
+  originalKey: string | null;
+  officialKey: string | null;
+  eventKey: string | null;
+  eventTitle: string | null;
+  myKey: string | null;
+  /** Tom conhecido do link escolhido no player. */
+  videoKey: string | null;
+  /** Passos escolhidos quando não há tom de referência. */
+  steps: number;
 }
 
 /**
  * Rodapé fixo da música. Fechado: progresso, Play de 64 px e 5 itens com rótulo
  * (Tom · Velocidade · Rolar · Acompanhar · Texto). Tocar em "Tom" troca o conteúdo do próprio
  * rodapé por uma faixa de tons de rolagem lateral (sem modal, sem overlay): a cifra muda ao vivo.
+ * É o ÚNICO controle de tom da música: a cifra e o áudio seguem o que for escolhido aqui.
  */
 export function SongPlayDock({
-  baseKey,
-  originalKey,
-  semitones,
-  shownKey,
-  officialKey,
-  officialSemitones,
-  onChange,
+  tone,
+  hasChords,
+  hasVideo,
+  onSelectKey,
+  onSteps,
+  actions,
+  onDefineAudioKey,
+  speedOnVideo,
+  speedReason,
   size,
   onSize,
   endRef,
   onFollow,
   canFollow,
   hideOnScroll = false,
-  hasChords = false,
-  video = null,
 }: {
-  baseKey: string | null;
-  /** Tom original da música (a faixa mostra a diferença para ele). */
-  originalKey: string | null;
-  semitones: number;
-  shownKey: string | null;
-  officialKey: string | null;
-  officialSemitones: number;
-  onChange: (semitones: number) => void;
+  tone: DockTone;
+  hasChords: boolean;
+  /** Há link com player (YouTube, Spotify ou Deezer)? */
+  hasVideo: boolean;
+  onSelectKey: (key: string) => void;
+  onSteps: (steps: number) => void;
+  /** "Salvar como meu tom", "Definir como oficial"… só os que mudam algo. */
+  actions: { label: string; onClick: () => void }[];
+  /** Leva ao tom do áudio (quando ele é desconhecido). */
+  onDefineAudioKey: () => void;
+  /** O vídeo aberto muda de velocidade (YouTube). */
+  speedOnVideo: boolean;
+  /** Por que a velocidade está desativada. */
+  speedReason: string;
   size: TextSizeIndex;
   onSize: () => void;
   /** Fim da letra/cifra, onde a rolagem automática para. */
@@ -58,83 +86,70 @@ export function SongPlayDock({
   canFollow: boolean;
   /** Na aba Cifra: sai da frente ao rolar para baixo. */
   hideOnScroll?: boolean;
-  /** Há cifra? Sem tom definido, ela ainda pode subir e descer em passos. */
-  hasChords?: boolean;
-  /** Música com vídeo: o tom em que ele toca (null: tom desconhecido). */
-  video?: { key: string | null } | null;
 }) {
   const audio = useSongAudio();
   const hasAudio = Boolean(audio?.selected?.url);
+  const hasSpeed = hasAudio || speedOnVideo;
   const [tomOpen, setTomOpen] = useState(false);
   const dockRef = useRef<HTMLDivElement>(null);
   const hidden = useHideOnScroll(dockRef, hideOnScroll);
 
-  // Com tom-base, a faixa mexe na cifra (e o áudio acompanha). Sem tom-base: com áudio, mexe só
-  // nele (o mesmo estado de "Ajustes do áudio"); só com cifra, sobe e desce a cifra em passos.
-  const mode = baseKey ? 'key' : audio && hasAudio ? 'audio' : hasChords ? 'steps' : 'none';
-  const value =
-    mode === 'audio' ? audio!.pitch : mode === 'steps' ? normalizeSemitones(semitones) : 0;
-  // Nome do tom a `offset` semitons de `from`; sem referência, o próprio número de passos.
-  const nameAt = (from: string | null, offset: number) =>
-    from ? transposeKey(from, offset) : formatSemitoneShift(offset);
-
-  let strip: StripItem[] = [];
-  if (baseKey) {
-    const reference = originalKey ?? baseKey;
-    const originOffset = semitonesTo(baseKey, reference);
-    strip = Array.from({ length: 12 }, (_, i) => {
-      const offset = i - 5;
-      return {
-        key: transposeKey(reference, offset),
-        diff: diffLabel(offset),
-        semitones: normalizeSemitones(originOffset + offset),
-      };
-    });
-  } else if (mode !== 'none') {
-    const from = mode === 'audio' ? audio!.audioKey : null;
-    const first = mode === 'audio' ? -6 : -5;
-    strip = Array.from({ length: 7 - first }, (_, i) => {
-      const offset = first + i;
-      return {
-        key: nameAt(from, offset),
-        diff: from ? diffLabel(offset) : offset === 0 ? 'orig.' : '',
-        semitones: offset,
-      };
-    });
-  }
-  const current = mode === 'key' ? normalizeSemitones(semitones) : value;
+  const { playKey, baseKey, originalKey, officialKey, steps } = tone;
+  // A faixa é de tons quando há um tom de referência; com cifra sem tom escrito (ou só um áudio
+  // de tom desconhecido), é de passos.
+  const reference = originalKey ?? baseKey ?? officialKey ?? audio?.audioKey ?? playKey;
+  const mode =
+    hasChords && !baseKey ? 'steps' : reference ? 'key' : audio?.selected ? 'steps' : 'none';
+  const strip =
+    mode === 'key'
+      ? keyStrip(originalKey ?? baseKey ?? reference!, {
+          culto: tone.eventKey,
+          meu: tone.myKey,
+          oficial: officialKey,
+          video: tone.videoKey,
+          audio: audio?.selected && audio.audioKeySource !== 'cifra' ? audio.audioKey : null,
+        })
+      : mode === 'steps'
+        ? // O nome das notas só quando os passos são mesmo o que move o áudio.
+          stepStrip(playKey ? null : (audio?.audioKey ?? null))
+        : [];
   const selected = Math.max(
     0,
-    strip.findIndex((item) => item.semitones === current),
+    strip.findIndex((item) =>
+      mode === 'key' ? sameKey(item.key, playKey ?? reference) : item.semitones === steps,
+    ),
   );
-  const isOfficial = Boolean(officialKey) && semitones === officialSemitones;
-  const videoOnly = !audio?.selected ? video : null;
-  const legend = transposeLegend(
-    normalizeSemitones(semitones - officialSemitones),
-    !audio?.selected ? 'none' : audio.follow ? 'follow' : 'manual',
-    videoOnly,
-  );
-  const note = videoOnly
-    ? legend
-    : mode === 'audio'
-      ? 'Tom do áudio · a música não tem tom definido'
-      : mode === 'steps'
-        ? 'a música não tem tom definido'
-        : officialKey
-          ? legend
-          : 'sem tom oficial definido';
-  const apply = (next: number) => (mode === 'audio' ? audio!.setManualPitch(next) : onChange(next));
+  const current = strip[selected];
+  const symbol = mode === 'key' ? (playKey ?? reference) : (current?.key ?? null);
   const select = (index: number) => {
     const item = strip[index];
-    if (item) apply(item.semitones);
+    if (!item) return;
+    if (mode === 'key') onSelectKey(item.key);
+    else onSteps(item.semitones);
   };
   const hasKey = strip.length > 0;
-  const keyName =
-    mode === 'key'
-      ? shownKey
-      : mode === 'none'
-        ? null
-        : nameAt(mode === 'audio' ? audio!.audioKey : null, value);
+
+  const audioUnknown = Boolean(audio?.selected && !audio.audioKey);
+  const source =
+    mode !== 'key'
+      ? null
+      : playKey
+        ? originLabel(keyOrigin(playKey, tone), tone.eventTitle)
+        : 'sem tom definido';
+  const videoAt = tone.videoKey ?? originalKey;
+  const note =
+    hasVideo && !audio?.selected
+      ? `muda só a cifra · o vídeo toca ${videoAt ? `em ${videoAt}` : 'no tom original'}`
+      : audioUnknown
+        ? 'Defina o tom do áudio para ele acompanhar a cifra'
+        : audio?.selected
+          ? playKey
+            ? 'áudio acompanha'
+            : 'Tom do áudio · a música não tem tom definido'
+          : mode === 'steps'
+            ? 'a música não tem tom definido'
+            : null;
+  const legend = [source, note].filter(Boolean).join(' · ');
 
   const tools = (
     <div className="flex items-stretch gap-1">
@@ -146,13 +161,14 @@ export function SongPlayDock({
         onClick={() => setTomOpen((v) => !v)}
         data-tour="musica-tom"
         symbol={
-          <span className="font-mono text-[1.0625rem] font-bold text-chord">{keyName ?? '—'}</span>
+          <span className="font-mono text-[1.0625rem] font-bold text-chord">{symbol ?? '—'}</span>
         }
       />
       <DockTool
         label="Velocidade"
-        disabled={!hasAudio}
-        title={hasAudio ? undefined : 'Sem áudio de referência'}
+        disabled={!hasSpeed}
+        title={hasSpeed ? undefined : speedReason}
+        aria-description={hasSpeed ? undefined : speedReason}
         onClick={() => audio && audio.setSpeed(nextSpeed(audio.speed))}
         symbol={
           <span className="font-mono text-sm font-bold">{formatSpeed(audio?.speed ?? 1)}</span>
@@ -198,18 +214,18 @@ export function SongPlayDock({
           <SongAudioBar compact={hasKey && tomOpen} />
           {tomOpen && hasKey && (
             <>
-              <div className="min-w-0 flex-1 leading-tight">
-                <div className="text-[0.9375rem] font-bold">
-                  Tom {keyName}{' '}
-                  <span className="font-mono text-[0.8125rem] font-semibold text-muted-foreground">
-                    {strip[selected]?.diff}
-                  </span>
-                </div>
+              <div className="min-w-0 flex-1 text-[0.9375rem] leading-tight font-bold">
+                Tom {symbol}{' '}
+                <span className="font-mono text-[0.8125rem] font-semibold text-muted-foreground">
+                  {current?.diff}
+                </span>
               </div>
               <button
                 type="button"
-                onClick={() => (mode === 'key' ? onChange(officialSemitones) : apply(0))}
-                disabled={mode === 'key' ? !officialKey || isOfficial : value === 0}
+                onClick={() => (mode === 'key' ? onSelectKey(officialKey!) : onSteps(0))}
+                disabled={
+                  mode === 'key' ? !officialKey || sameKey(playKey, officialKey) : steps === 0
+                }
                 title={
                   mode !== 'key'
                     ? 'Voltar ao original'
@@ -217,16 +233,39 @@ export function SongPlayDock({
                       ? `Voltar ao tom oficial (${officialKey})`
                       : 'Sem tom oficial definido'
                 }
-                className="h-11 shrink-0 rounded-full border px-3.5 text-[0.8125rem] font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+                className={PILL}
               >
                 {mode !== 'key' ? 'Original' : `Oficial${officialKey ? ` (${officialKey})` : ''}`}
               </button>
             </>
           )}
         </div>
-        {/* Linha própria: ao lado do play não sobra largura em tela estreita. */}
+        {/* Linhas próprias: ao lado do play não sobra largura em tela estreita. */}
         {tomOpen && hasKey && (
-          <div className="text-[0.8125rem] leading-tight text-muted-foreground">{note}</div>
+          <div className="flex flex-col gap-1 text-[0.8125rem] leading-tight text-muted-foreground">
+            <p>
+              <span>{legend}</span>
+              {audioUnknown && (
+                <button
+                  type="button"
+                  onClick={onDefineAudioKey}
+                  className="-my-3 min-h-11 px-2 font-semibold text-brand-text underline underline-offset-2"
+                >
+                  Definir
+                </button>
+              )}
+            </p>
+            {audio?.selected && isArtificial(audio.pitch) && <p>{ARTIFICIAL_MESSAGE}</p>}
+          </div>
+        )}
+        {tomOpen && mode === 'key' && actions.length > 0 && (
+          <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
+            {actions.map((action) => (
+              <button key={action.label} type="button" onClick={action.onClick} className={PILL}>
+                {action.label}
+              </button>
+            ))}
+          </div>
         )}
         {tomOpen && hasKey && (
           <div className="flex items-center gap-2">

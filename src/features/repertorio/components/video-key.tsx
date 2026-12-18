@@ -10,6 +10,7 @@ import { MICROPHONE_MESSAGES, MicrophoneError, recordMicrophone } from '@/lib/au
 import { saveLocalVideoKey } from '@/lib/video-keys';
 import type { SongLink } from '../song-links';
 import { useSetLinkKey } from '../song-links';
+import { sameKey } from '../tone/play-key';
 import { LISTEN_SECONDS, videoKeyOf } from '../video-key';
 
 type Phase =
@@ -189,35 +190,34 @@ export function ListenForKey({
   );
 }
 
-/** Enquanto o vídeo toca, a cifra mostra o tom do vídeo; um toque volta ao tom do culto. */
-export function VideoKeyToggle({
+/** Tom do vídeo ao lado do tom de tocar. Abrir o vídeo nunca muda a cifra: quem muda é o botão. */
+export function VideoKeyBadge({
   videoKey,
-  churchKey,
-  following,
-  onToggle,
+  playKey,
+  onPlay,
 }: {
   videoKey: string;
-  churchKey: string | null;
-  following: boolean;
-  onToggle: () => void;
+  playKey: string | null;
+  onPlay: (key: string) => void;
 }) {
+  const same = sameKey(videoKey, playKey);
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
       <span className="inline-flex items-center gap-1.5 font-semibold">
         <Music aria-hidden="true" className="size-4 text-chord" />
-        {following ? `Cifra no tom do vídeo (${videoKey})` : `Vídeo em ${videoKey}`}
+        {`Vídeo em ${videoKey}${same ? ' ✓' : ''}`}
       </span>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        className="h-auto min-h-11 max-w-full py-1 whitespace-normal"
-        onClick={onToggle}
-      >
-        {following
-          ? `Voltar ao tom do culto${churchKey ? ` (${churchKey})` : ''}`
-          : `Mostrar no tom do vídeo (${videoKey})`}
-      </Button>
+      {!same && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="h-auto min-h-11 max-w-full py-1 whitespace-normal"
+          onClick={() => onPlay(videoKey)}
+        >
+          Tocar em {videoKey}
+        </Button>
+      )}
     </div>
   );
 }

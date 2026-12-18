@@ -567,6 +567,22 @@ async function edgeCases() {
   }
 
   // Celular estreito: o player aberto e recolhido não pode deixar a página mais larga que a tela.
+  const FAKE_YOUTUBE_API = `
+    window.YT = {
+      Player: function (element, options) {
+        const frame = document.createElement('iframe');
+        frame.width = options.width;
+        frame.height = options.height;
+        frame.src = options.host + '/embed/' + options.videoId;
+        element.replaceWith(frame);
+        this.setPlaybackRate = () => {};
+        this.playVideo = this.pauseVideo = this.seekTo = () => {};
+        this.getCurrentTime = this.getDuration = () => 0;
+        this.destroy = () => frame.remove();
+        setTimeout(() => options.events.onReady(), 0);
+      },
+    };
+    window.onYouTubeIframeAPIReady?.();`;
   for (const size of ['320x640', '360x800']) {
     await edgeCase('Player de vídeo em tela estreita', 'chromium', size, async ({ page }) => {
       if (!LONG_SONG) return { detail: 'sem a música de textos longos' };
@@ -582,8 +598,11 @@ async function edgeCases() {
         .eq('url', url)
         .single();
       if (error) throw new Error(`link de teste: ${error.message}`);
+      // Nada sai para o YouTube: a IFrame API é de mentira (o "player" é um iframe vazio).
       await page.route(/youtube(-nocookie)?\.com/, (route) =>
-        route.fulfill({ contentType: 'text/html', body: '<html></html>' }),
+        route.request().url().endsWith('/iframe_api')
+          ? route.fulfill({ contentType: 'text/javascript', body: FAKE_YOUTUBE_API })
+          : route.fulfill({ contentType: 'text/html', body: '<html></html>' }),
       );
       const wide = [];
       const measure = async (state) => {
@@ -608,10 +627,10 @@ async function edgeCases() {
         await measure(`aberto, ${label}`);
         await page.getByRole('button', { name: 'Recolher', exact: true }).click();
         await measure(`recolhido, ${label}`);
-        const back = page.getByRole('button', { name: /Voltar ao tom do culto/ });
-        if (await back.count()) {
-          await back.click();
-          await measure(`recolhido sem seguir o vídeo, ${label}`);
+        const tocar = page.getByRole('button', { name: /^Tocar em / });
+        if (await tocar.count()) {
+          await tocar.click();
+          await measure(`recolhido no tom do vídeo, ${label}`);
         }
       }
       return wide.length

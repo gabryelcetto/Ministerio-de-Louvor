@@ -2075,3 +2075,20 @@ Ver o PR. O pgTAP (`account-security.test.sql`) e o E2E rodam só no CI. Revisã
   (notas, se o tom do áudio foi descoberto; senão passos). Só com cifra, sobe e desce a cifra.
 - Com áudio e cifra sem tom, o rodapé muda só o áudio.
 - Cabeçalho: selo "Tom não definido" com "Definir". Sem migration.
+
+## Fase X — Um tom só (18/12/2026)
+
+- `features/repertorio/tone/` (puro, testado) decide o tom de tocar: `?tom=`/culto → meu tom →
+  oficial → original. Cifra, legenda, áudio, Acompanhar e Ensaio derivam dele.
+- O vídeo não trava mais a cifra: selo "Vídeo em F" com "Tocar em F". A faixa mede a partir do
+  original, com marcadores (ícone + texto) em original, oficial, culto, vídeo, áudio e meu tom.
+- "Meu tom": tabela `member_song_keys` (migration `20261220090000`), cada um só vê o seu; entra em
+  "Exportar meus dados" e é apagado ao excluir a conta.
+- Cifra sem `{key:}` que cabe melhor em outro tom que o original: o app pergunta antes de gravar.
+  Empate (cifra curta, tom relativo) não pergunta.
+- Capotraste só na visualização, guardado no aparelho.
+- Áudio enviado acompanha o tom sozinho; ficou um "Ajuste fino" de −2 a +2.
+- YouTube na aba Ouvir pela IFrame API, com 50/75/100%. Spotify e Deezer seguem sem velocidade.
+- iPhone: `audio.play()` e o `AudioContext` saem direto do toque; o SoundTouch entra depois.
+- Emulador: só vídeo, áudio sem tom, áudio com tom, cifra sem áudio e vindo de escala, em 360×800
+  e 320×640, sem rolagem lateral. O WebKit do Windows não toca áudio: o play fica para o iPhone.

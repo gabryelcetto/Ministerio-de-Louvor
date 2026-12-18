@@ -1,6 +1,13 @@
+import { useState } from 'react';
+import { FormError } from '@/components/common/form-error';
+import { Button } from '@/components/ui/button';
+import { withDeclaredKey } from '@/lib/chords';
 import { LABELS } from '@/lib/messages';
 import type { SongDetail } from '../api';
+import { useSaveChords } from '../editing';
 import { chordProToLyrics } from '../editor-checks';
+import { baseKeyDoubt } from '../tone/base-key';
+import { BaseKeyDialog } from './tone-dialogs';
 import { ChordSheet } from './chord-sheet';
 import { ChordsEditor, LyricsEditor } from './song-editors';
 
@@ -12,6 +19,7 @@ export function ChordsPanel({
   baseKey,
   fontPx,
   onDone,
+  canEdit = false,
 }: {
   song: SongDetail;
   editing: boolean;
@@ -19,6 +27,8 @@ export function ChordsPanel({
   baseKey: string | null;
   fontPx: number;
   onDone: (saved: boolean) => void;
+  /** Quem edita cifra confirma o tom em que ela está escrita. */
+  canEdit?: boolean;
 }) {
   if (editing) {
     return (
@@ -26,6 +36,7 @@ export function ChordsPanel({
         songId={song.id}
         title={song.title}
         artist={song.artist ?? ''}
+        originalKey={song.original_key}
         initial={
           song.chords ??
           (song.lyrics
@@ -40,6 +51,7 @@ export function ChordsPanel({
     return <p className="text-muted-foreground">Esta música ainda não tem cifra.</p>;
   return (
     <div className="flex flex-col gap-3">
+      {canEdit && <ConfirmBaseKey song={song} />}
       {song.chordsStatus === 'pending' && (
         <p role="note" className="rounded-lg bg-accent p-3 text-sm text-accent-foreground">
           Cifra enviada por um integrante · <strong>{LABELS.pending}</strong>.
@@ -51,6 +63,39 @@ export function ChordsPanel({
         fromKey={baseKey}
         style={{ fontSize: `${fontPx}px` }}
       />
+    </div>
+  );
+}
+
+/** Cifra salva sem {key:} que parece estar em outro tom: aviso discreto para quem edita. */
+function ConfirmBaseKey({ song }: { song: SongDetail }) {
+  const [asking, setAsking] = useState(false);
+  const save = useSaveChords(song.id);
+  const chords = song.chords ?? '';
+  const guess = baseKeyDoubt(chords, song.original_key);
+  if (!guess || !song.original_key) return null;
+  return (
+    <div className="flex flex-col gap-1">
+      <Button
+        type="button"
+        variant="link"
+        className="self-start px-0"
+        onClick={() => setAsking(true)}
+      >
+        Confirmar o tom desta cifra
+      </Button>
+      <FormError error={save.error} fallback="Não foi possível salvar o tom da cifra." />
+      {asking && (
+        <BaseKeyDialog
+          guess={guess}
+          original={song.original_key}
+          onCancel={() => setAsking(false)}
+          onPick={(key) => {
+            setAsking(false);
+            save.mutate(withDeclaredKey(chords, key));
+          }}
+        />
+      )}
     </div>
   );
 }

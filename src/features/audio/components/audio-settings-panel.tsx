@@ -1,5 +1,5 @@
 import { Minus, Plus } from 'lucide-react';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   clampSpeed,
@@ -9,16 +9,31 @@ import {
   SPEED_MIN,
   SPEED_STEP,
 } from '@/lib/audio/semitones';
-import { cn } from '@/lib/utils';
-import type { SongAudioState } from '../song-audio';
+import { FINE_MAX, type SongAudioState } from '../song-audio';
 
 /**
- * Ajustes finos do áudio que está no dock: velocidade (50–100%, sem mudar o tom) e tom
- * (acompanha a cifra ou ajuste manual de −6 a +6 semitons).
+ * Ajustes do áudio que está no dock: velocidade (50–100%, sem mudar o tom), o tom em que a
+ * gravação está e um ajuste fino. O tom em que ele TOCA é o da música, escolhido no rodapé.
  */
-export function AudioSettingsPanel({ state }: { state: SongAudioState }) {
+export function AudioSettingsPanel({
+  state,
+  canCorrect = false,
+}: {
+  state: SongAudioState;
+  /** Dono do áudio ou songs.manage (o banco confere). */
+  canCorrect?: boolean;
+}) {
   const id = useId();
-  const canFollow = state.followSemitones !== null;
+  const [fineOpen, setFineOpen] = useState(state.fine !== 0);
+  // Abre a correção na linha do próprio áudio, logo acima.
+  const correct = () => {
+    const button = document.querySelector<HTMLButtonElement>(
+      `[data-corrigir-tom="${state.selected?.id}"]`,
+    );
+    button?.scrollIntoView?.({ block: 'center' });
+    button?.focus();
+    button?.click();
+  };
   return (
     <section
       aria-labelledby={`${id}-titulo`}
@@ -72,53 +87,66 @@ export function AudioSettingsPanel({ state }: { state: SongAudioState }) {
         ))}
       </fieldset>
 
-      <fieldset className="flex flex-wrap items-center gap-2">
-        <legend className="sr-only">Tom do áudio</legend>
-        <span className="w-24 text-sm font-semibold" id={`${id}-tom`}>
-          Tom
+      <p className="flex flex-wrap items-center gap-x-2 text-sm">
+        <span className="font-semibold">
+          {state.audioKey
+            ? `Tom do áudio: ${state.audioKey} (${
+                state.audioKeySource === 'cifra' ? 'o da cifra' : state.audioKeySource
+              })`
+            : 'Tom do áudio: desconhecido'}
         </span>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          onClick={() => state.setManualPitch(state.pitch - 1)}
-          aria-label="Descer meio tom do áudio"
-        >
-          <Minus aria-hidden="true" />
-        </Button>
-        <output
-          aria-labelledby={`${id}-tom`}
-          aria-live="polite"
-          className="w-14 text-center text-lg font-bold tabular-nums"
-        >
-          {formatSemitoneShift(state.pitch)}
-        </output>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          onClick={() => state.setManualPitch(state.pitch + 1)}
-          aria-label="Subir meio tom do áudio"
-        >
-          <Plus aria-hidden="true" />
-        </Button>
-        {canFollow && (
-          <label
-            className={cn(
-              'flex min-h-11 items-center gap-2 text-sm',
-              !state.follow && 'opacity-90',
-            )}
-          >
-            <input
-              type="checkbox"
-              checked={state.follow}
-              onChange={(e) => state.setFollow(e.target.checked)}
-              className="size-5 accent-[var(--ds-accent)]"
-            />
-            Acompanhar o tom da cifra{state.followLabel ? ` (${state.followLabel})` : ''}
-          </label>
+        {canCorrect && (
+          <Button type="button" variant="link" className="h-11 px-1" onClick={correct}>
+            {state.audioKey ? 'Corrigir' : 'Definir'}
+          </Button>
         )}
-      </fieldset>
+      </p>
+
+      <div className="flex flex-col gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          className="self-start"
+          aria-expanded={fineOpen}
+          onClick={() => setFineOpen(!fineOpen)}
+        >
+          Ajuste fino{state.fine ? ` (${formatSemitoneShift(state.fine)})` : ''}
+        </Button>
+        {fineOpen && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              disabled={state.fine <= -FINE_MAX}
+              onClick={() => state.setFine(state.fine - 1)}
+              aria-label="Descer meio tom no ajuste fino"
+            >
+              <Minus aria-hidden="true" />
+            </Button>
+            <output
+              aria-label="Ajuste fino"
+              aria-live="polite"
+              className="w-14 text-center text-lg font-bold tabular-nums"
+            >
+              {formatSemitoneShift(state.fine)}
+            </output>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              disabled={state.fine >= FINE_MAX}
+              onClick={() => state.setFine(state.fine + 1)}
+              aria-label="Subir meio tom no ajuste fino"
+            >
+              <Plus aria-hidden="true" />
+            </Button>
+            <span className="text-[0.8125rem] text-muted-foreground">
+              Para gravação levemente desafinada.
+            </span>
+          </div>
+        )}
+      </div>
     </section>
   );
 }

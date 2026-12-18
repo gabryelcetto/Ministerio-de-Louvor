@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SCROLL_SPEED_STORAGE_KEY } from '@/lib/reading-prefs';
 import { linkPlatform } from '@/lib/song-links';
 import { fake } from '@/test/fake-supabase';
+import { installFakeYouTube } from '@/test/fake-youtube';
 import { SONG_ID } from '@/test/fixtures';
 import { findHeading, renderApp } from '@/test/render-app';
 import type { SongLink } from '../song-links';
@@ -14,15 +15,13 @@ vi.mock('@/services/supabase', async () => ({
   supabase: (await import('@/test/fake-supabase')).fake.client,
 }));
 vi.mock('@/lib/audio/soundtouch', () => ({
+  preloadSoundTouch: () => () => undefined,
+  unlockAudioContext: () => undefined,
   isSoundTouchSupported: () => false,
   attachSoundTouch: vi.fn(),
 }));
 
-// Sem carregar a página de fora no DOM de teste (e sem avisar no console).
-const { settings } = (window as unknown as { happyDOM: { settings: Record<string, boolean> } })
-  .happyDOM;
-settings.disableIframePageLoading = true;
-settings.handleDisabledFileLoadingAsSuccess = true;
+installFakeYouTube();
 
 const YOUTUBE = 'https://youtu.be/abcdefghijk';
 const YOUTUBE_2 = 'https://youtu.be/ZZZZZZZZZZZ';
@@ -41,7 +40,11 @@ const player = (urls: string[], canManage = false) =>
   render(<SongPlayer links={urls.map(link)} title="Hino de teste" canManage={canManage} />);
 
 const iframes = () => [...document.querySelectorAll('iframe')];
-const listen = () => fireEvent.click(screen.getByRole('button', { name: 'Ouvir' }));
+// O player do YouTube entra depois de a API responder (uma microtarefa).
+const listen = () =>
+  act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvir' }));
+  });
 const tab = (name: string) => screen.getByRole('tab', { name });
 const tabs = () => screen.queryAllByRole('tab').map((t) => t.textContent);
 
@@ -54,28 +57,32 @@ describe('<SongPlayer>', () => {
     expect(tab('YouTube').getAttribute('aria-selected')).toBe('true');
   });
 
-  it('nenhum terceiro carrega antes do "Ouvir"', () => {
+  it('nenhum terceiro carrega antes do "Ouvir"', async () => {
     player([YOUTUBE, SPOTIFY]);
     expect(iframes()).toHaveLength(0);
-    listen();
+    await listen();
     const [frame] = iframes();
     expect(iframes()).toHaveLength(1);
     expect(frame!.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/abcdefghijk');
     expect(frame!.getAttribute('title')).toBe('Player do YouTube: Hino de teste');
-    expect(frame!.getAttribute('loading')).toBe('lazy');
-    expect(frame!.getAttribute('referrerpolicy')).toBe('strict-origin-when-cross-origin');
-    expect(frame!.getAttribute('sandbox')).toBe(
+    // Os outros players continuam num iframe simples, com as mesmas travas.
+    fireEvent.click(tab('Spotify'));
+    await listen();
+    const [other] = iframes();
+    expect(other!.getAttribute('loading')).toBe('lazy');
+    expect(other!.getAttribute('referrerpolicy')).toBe('strict-origin-when-cross-origin');
+    expect(other!.getAttribute('sandbox')).toBe(
       'allow-scripts allow-same-origin allow-presentation',
     );
-    expect(frame!.getAttribute('allow')).toBe('autoplay; encrypted-media');
+    expect(other!.getAttribute('allow')).toBe('autoplay; encrypted-media');
   });
 
-  it('trocar de aba fecha o player: um de cada vez', () => {
+  it('trocar de aba fecha o player: um de cada vez', async () => {
     player([YOUTUBE, SPOTIFY, DEEZER]);
-    listen();
+    await listen();
     fireEvent.click(tab('Spotify'));
     expect(iframes()).toHaveLength(0);
-    listen();
+    await listen();
     expect(iframes().map((f) => f.getAttribute('src'))).toEqual([
       'https://open.spotify.com/embed/track/4uLU6hMCjMI75M1A2tKUQC',
     ]);
@@ -86,22 +93,22 @@ describe('<SongPlayer>', () => {
     expect(iframes()).toHaveLength(0);
   });
 
-  it('dois links da mesma plataforma: escolhe qual', () => {
+  it('dois links da mesma plataforma: escolhe qual', async () => {
     player([YOUTUBE, YOUTUBE_2]);
-    listen();
+    await listen();
     fireEvent.click(screen.getByRole('button', { name: 'Link 2' }));
     expect(iframes()).toHaveLength(0);
-    listen();
+    await listen();
     expect(iframes()[0]!.getAttribute('src')).toBe(
       'https://www.youtube-nocookie.com/embed/ZZZZZZZZZZZ',
     );
   });
 
-  it('com o player aberto fica fixo e recolhe sem recarregar nem esconder o iframe', () => {
+  it('com o player aberto fica fixo e recolhe sem recarregar nem esconder o iframe', async () => {
     player([YOUTUBE]);
     const region = screen.getByRole('region', { name: 'Onde ouvir' });
     expect(region.className).not.toContain('sticky');
-    listen();
+    await listen();
     expect(region.className).toContain('sticky top-14');
     // Abas, ajuda e "Abrir em" rolam com a página, para o bloco preso não cobrir a cifra.
     expect(region.contains(screen.getByRole('tablist'))).toBe(false);
@@ -109,9 +116,9 @@ describe('<SongPlayer>', () => {
     const frame = iframes()[0]!;
     fireEvent.click(screen.getByRole('button', { name: 'Recolher' }));
     expect(iframes()[0]).toBe(frame);
-    expect(frame.className).toContain('w-32');
+    expect(frame.parentElement!.className).toContain('w-32');
     fireEvent.click(screen.getByRole('button', { name: 'Expandir' }));
-    expect(frame.className).toContain('w-full');
+    expect(frame.parentElement!.className).toContain('w-full');
     fireEvent.click(screen.getByRole('button', { name: 'Fechar player' }));
     expect(iframes()).toHaveLength(0);
     expect(region.className).not.toContain('sticky');
