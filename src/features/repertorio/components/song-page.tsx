@@ -15,6 +15,7 @@ import { TourHelpButton } from '@/features/tour';
 import { useWakeLock } from '@/hooks/use-wake-lock';
 import { shortestSemitones } from '@/lib/audio/semitones';
 import { LABELS } from '@/lib/messages';
+import { cn } from '@/lib/utils';
 import {
   isSongTab,
   nextTextSize,
@@ -28,7 +29,7 @@ import {
   type TextSizeIndex,
 } from '@/lib/reading-prefs';
 import { useFavorites, useSong, type SongDetail } from '../api';
-import { currentKey, normalizeSemitones, semitonesTo, sheetBaseKey } from '../song-key';
+import { chartInfo, currentKey, normalizeSemitones, semitonesTo, sheetBaseKey } from '../song-key';
 import { FollowMode } from '../follow/follow-mode';
 import { FavoriteToggle } from './favorite-toggle';
 import { DeleteSongDialog } from './delete-song-dialog';
@@ -37,6 +38,7 @@ import { SongDetailsPanel } from './song-details-panel';
 import { SongListenPanel } from './song-listen-panel';
 import { buildSongMenu, type SongEditing } from './song-menu';
 import { SongPlayer } from './song-player';
+import { SongBadges } from './song-badges';
 import { SongPlayDock } from './song-play-dock';
 import { SongSequenceNav } from './song-sequence-nav';
 import { ChordsPanel, LyricsPanel } from './song-sheet';
@@ -139,6 +141,17 @@ function SongView({ song }: { song: SongDetail }) {
       : officialSemitones
     : normalizeSemitones(Number(params.get('st')) || 0);
   const shownKey = currentKey(baseKey, semitones);
+  // Vídeo aberto com tom conhecido: a cifra mostra o tom do vídeo; um toque volta ao do culto.
+  const [videoKey, setVideoKey] = useState<string | null>(null);
+  // "Voltar ao tom do culto" vale para este vídeo até ele fechar.
+  const [offFor, setOffFor] = useState<string | null>(null);
+  const followVideo = videoKey !== null && offFor !== videoKey;
+  const sheetSemitones =
+    videoKey && followVideo && baseKey ? semitonesTo(baseKey, videoKey) : semitones;
+  const onVideoKey = (key: string | null) => {
+    setVideoKey(key);
+    if (key === null) setOffFor(null);
+  };
   const followSemitones = shortestSemitones(song.original_key ?? baseKey, shownKey);
 
   const update = (changes: Record<string, string | null>) =>
@@ -334,7 +347,12 @@ function SongView({ song }: { song: SongDetail }) {
         <p
           role="status"
           aria-live="polite"
-          className="text-sm font-semibold text-brand-text empty:hidden"
+          className={cn(
+            'text-sm font-semibold text-brand-text empty:hidden',
+            // Pulso único ao salvar (a chave faz a animação rodar de novo a cada aviso).
+            notice && 'save-pulse',
+          )}
+          key={notice ?? 'sem-aviso'}
         >
           {notice}
         </p>
@@ -347,19 +365,32 @@ function SongView({ song }: { song: SongDetail }) {
             // O player aberto continua à vista (e tocando) nas outras abas; a escolha do link
             // só aparece em "Ouvir".
             above={
-              <SongPlayer
-                links={links}
-                title={song.title}
-                canManage={canManageSongs}
-                showPicker={tab === 'ouvir'}
-              />
+              <>
+                <SongBadges
+                  shownKey={shownKey}
+                  isOfficial={Boolean(song.official_key) && semitones === officialSemitones}
+                  originalKey={song.original_key}
+                />
+                <SongPlayer
+                  links={links}
+                  title={song.title}
+                  canManage={canManageSongs}
+                  showPicker={tab === 'ouvir'}
+                  songId={song.id}
+                  chart={chartInfo(song.chords, song.original_key)}
+                  churchKey={shownKey}
+                  followVideo={followVideo}
+                  onVideoKey={onVideoKey}
+                  onToggleFollowVideo={() => setOffFor(followVideo ? videoKey : null)}
+                />
+              </>
             }
             panels={{
               cifra: (
                 <ChordsPanel
                   song={song}
                   editing={editing === 'cifra'}
-                  semitones={semitones}
+                  semitones={sheetSemitones}
                   baseKey={baseKey}
                   fontPx={fontPx}
                   onDone={finishEditing}
@@ -398,14 +429,14 @@ function SongView({ song }: { song: SongDetail }) {
         </div>
 
         {/* Espaço para o dock fixo não cobrir o fim da página. */}
-        {editing === null && <div aria-hidden="true" className="h-48" />}
+        {editing === null && <div aria-hidden="true" className="h-72" />}
       </section>
 
       {following && (
         <FollowMode
           song={song}
           links={links}
-          semitones={semitones}
+          semitones={sheetSemitones}
           baseKey={baseKey}
           fontPx={fontPx}
           canMark={canManageSongs}
@@ -416,6 +447,7 @@ function SongView({ song }: { song: SongDetail }) {
       {editing === null && (
         <SongPlayDock
           baseKey={baseKey}
+          originalKey={song.original_key}
           semitones={semitones}
           shownKey={shownKey}
           officialKey={song.official_key}
@@ -424,6 +456,8 @@ function SongView({ song }: { song: SongDetail }) {
           size={size}
           onSize={cycleSize}
           endRef={sheetRef}
+          onFollow={openFollow}
+          canFollow={Boolean(song.chords?.trim() || song.lyrics?.trim())}
         />
       )}
     </SongAudioProvider>

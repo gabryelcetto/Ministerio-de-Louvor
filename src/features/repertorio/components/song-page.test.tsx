@@ -43,7 +43,7 @@ describe('música: modo tocar', () => {
     // Nada de botões de edição soltos na tela: ficam no ⋯.
     expect(screen.queryByRole('button', { name: 'Editar letra' })).toBeNull();
     // Acordes na cor do acorde, sobre a sílaba.
-    expect(document.querySelector('.text-chord')?.textContent).toBeTruthy();
+    expect(document.querySelector('span.text-chord')?.textContent).toBeTruthy();
   });
 
   it('vindo de uma escala com a música no repertório: posição e tom do dia no cabeçalho', async () => {
@@ -66,6 +66,10 @@ describe('música: modo tocar', () => {
     const { user, router } = open();
     await findHeading('Grande é o Senhor');
     const dock = screen.getByRole('region', { name: 'Controles da música' });
+    // Tocar em "Tom" troca o conteúdo do próprio rodapé pela faixa de tons (sem modal).
+    expect(within(dock).queryByRole('radiogroup', { name: 'Escolher tom' })).toBeNull();
+    await user.click(within(dock).getByRole('button', { name: 'Tom A' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(within(dock).getByText(/no tom oficial/)).toBeTruthy();
     await user.click(within(dock).getByRole('button', { name: 'Subir meio tom' }));
     expect(router.state.location.search).toBe('?tom=Bb');
@@ -78,12 +82,21 @@ describe('música: modo tocar', () => {
     expect(router.state.location.search).toMatch(/tom=(G%23|Ab)/);
     await user.click(within(dock).getByRole('button', { name: /Oficial/ }));
     expect(router.state.location.search).toContain('tom=A');
+    // A faixa vai de −5 a +6 do tom original (G): nas pontas, − e + ficam desligados.
     for (let i = 0; i < 15; i++) {
-      await user.click(within(dock).getByRole('button', { name: 'Subir meio tom' }));
+      const up = within(dock).getByRole('button', { name: 'Subir meio tom' }) as HTMLButtonElement;
+      if (up.disabled) break;
+      await user.click(up);
     }
-    expect(router.state.location.search).toMatch(/tom=/);
-    await user.selectOptions(within(dock).getByRole('combobox', { name: 'Tom' }), 'C');
+    expect(router.state.location.search).toMatch(/tom=Db/);
+    expect(
+      (within(dock).getByRole('button', { name: 'Subir meio tom' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    await user.click(within(dock).getByRole('radio', { name: 'Tom C, +5' }));
     expect(router.state.location.search).toBe('?tom=C');
+    // Tocar em "Tom" de novo devolve o rodapé de antes.
+    await user.click(within(dock).getByRole('button', { name: 'Tom C' }));
+    expect(within(dock).queryByRole('radiogroup', { name: 'Escolher tom' })).toBeNull();
   });
 
   it('Aa alterna 3 tamanhos e lembra; a aba escolhida também fica guardada', async () => {
@@ -117,15 +130,34 @@ describe('música: modo tocar', () => {
     const player = await screen.findByTestId('audio-player');
     expect(player.dataset.pitch).toBe('2'); // original G, na tela A
     await user.click(within(player).getByRole('button', { name: 'Tocar Voz guia' }));
-    await user.click(within(player).getByRole('button', { name: 'Velocidade 100%' }));
+    const dock = screen.getByRole('region', { name: 'Controles da música' });
+    await user.click(within(dock).getByRole('button', { name: 'Velocidade 100%' }));
     expect(player.dataset.speed).toBe('0.75');
-    await user.click(within(player).getByRole('button', { name: 'Velocidade 75%' }));
+    await user.click(within(dock).getByRole('button', { name: 'Velocidade 75%' }));
     expect(player.dataset.speed).toBe('0.5');
-    await user.click(within(player).getByRole('button', { name: 'Velocidade 50%' }));
+    await user.click(within(dock).getByRole('button', { name: 'Velocidade 50%' }));
     expect(player.dataset.speed).toBe('1');
     fireEvent.change(within(player).getByRole('slider', { name: 'Posição em Voz guia' }), {
       target: { value: '30' },
     });
+  });
+
+  it('abrir e fechar a faixa de tom NÃO remonta o áudio (o som não é cortado)', async () => {
+    const { user } = open('member');
+    await findHeading('Grande é o Senhor');
+    const player = await screen.findByTestId('audio-player');
+    const element = player.querySelector('audio');
+    expect(element).not.toBeNull();
+    const dock = screen.getByRole('region', { name: 'Controles da música' });
+    await user.click(within(dock).getByRole('button', { name: 'Tom A' }));
+    expect(within(dock).getByRole('radiogroup', { name: 'Escolher tom' })).toBeTruthy();
+    expect(screen.getByTestId('audio-player')).toBe(player);
+    expect(player.querySelector('audio')).toBe(element);
+    await user.click(within(dock).getByRole('button', { name: 'Subir meio tom' }));
+    await user.click(within(dock).getByRole('button', { name: /^Tom Bb/ }));
+    expect(within(dock).queryByRole('radiogroup', { name: 'Escolher tom' })).toBeNull();
+    expect(screen.getByTestId('audio-player')).toBe(player);
+    expect(player.querySelector('audio')).toBe(element);
   });
 
   it('ajustes do áudio: tom manual desliga o "acompanhar"; o áudio escolhido fica marcado', async () => {
@@ -136,6 +168,11 @@ describe('música: modo tocar', () => {
     expect(screen.getByTestId('audio-player').dataset.pitch).toBe('3');
     const follow = screen.getByRole('checkbox', { name: /Acompanhar o tom da cifra/ });
     expect((follow as HTMLInputElement).checked).toBe(false);
+    await user.click(
+      within(screen.getByRole('region', { name: 'Controles da música' })).getByRole('button', {
+        name: 'Tom A',
+      }),
+    );
     expect(screen.getByText(/áudio no ajuste manual/)).toBeTruthy();
     await user.click(follow);
     expect(screen.getByTestId('audio-player').dataset.pitch).toBe('2');
@@ -193,9 +230,7 @@ describe('música: modo tocar', () => {
     expect(router.state.location.search).toContain('tom=B');
     expect(router.state.location.search).toContain('aba=detalhes');
     const dock = screen.getByRole('region', { name: 'Controles da música' });
-    expect((within(dock).getByRole('combobox', { name: 'Tom' }) as HTMLSelectElement).value).toBe(
-      'B',
-    );
+    expect(within(dock).getByRole('button', { name: 'Tom B' })).toBeTruthy();
 
     screen.getByRole('tab', { name: 'Detalhes' }).focus();
     await user.keyboard('{ArrowRight}');
@@ -209,20 +244,33 @@ describe('música: modo tocar', () => {
     expect(router.state.location.search).toContain('tom=B');
   });
 
-  it('dock em duas linhas: reprodução + "Rolar" e tom − / + / "Oficial" / "Aa"', async () => {
-    open('member');
+  it('rodapé: progresso, Play de 64 px e 5 itens com rótulo; "Tom" abre a faixa no próprio rodapé', async () => {
+    const { user } = open('member');
     await findHeading('Grande é o Senhor');
     const dock = await screen.findByRole('region', { name: 'Controles da música' });
     await screen.findByTestId('audio-player');
-    const rows = [...dock.firstElementChild!.children] as HTMLElement[];
-    expect(rows).toHaveLength(2);
-    const [first, second] = rows as [HTMLElement, HTMLElement];
-    expect(within(first).getByRole('button', { name: /Tocar Voz guia/ })).toBeTruthy();
-    expect(within(first).getByRole('button', { name: 'Rolar' })).toBeTruthy();
-    expect(within(second).getByRole('button', { name: 'Descer meio tom' })).toBeTruthy();
-    expect(within(second).getByRole('button', { name: 'Subir meio tom' })).toBeTruthy();
-    expect(within(second).getByRole('button', { name: /Oficial/ })).toBeTruthy();
-    expect(within(second).getByRole('button', { name: /Tamanho da letra/ })).toBeTruthy();
+    expect(within(dock).getByRole('slider', { name: 'Posição em Voz guia' })).toBeTruthy();
+    const play = within(dock).getByRole('button', { name: /Tocar Voz guia/ });
+    expect(play.className).toContain('size-16'); // 64 px
+    for (const label of ['Velocidade', 'Rolar', 'Acompanhar', 'Texto']) {
+      expect(within(dock).getByText(label)).toBeTruthy();
+    }
+    expect(within(dock).getByRole('button', { name: 'Tom A' })).toBeTruthy();
+    expect(within(dock).queryByRole('button', { name: 'Subir meio tom' })).toBeNull();
+
+    await user.click(within(dock).getByRole('button', { name: 'Tom A' }));
+    expect(within(dock).getByRole('button', { name: 'Descer meio tom' })).toBeTruthy();
+    expect(within(dock).getByRole('button', { name: 'Subir meio tom' })).toBeTruthy();
+    expect(within(dock).getByRole('button', { name: 'Oficial (A)' })).toBeTruthy();
+    expect(within(dock).getAllByRole('radio')).toHaveLength(12);
+    // O tom escolhido (A = G +2) é o do centro; cada tom mostra a diferença para o original.
+    const current = within(dock).getByRole('radio', { checked: true });
+    expect(current.getAttribute('aria-label')).toBe('Tom A, +2');
+    expect(within(dock).getByRole('radio', { name: 'Tom G, original' })).toBeTruthy();
+    // O áudio continua à mão (Play de 44 px) enquanto a faixa está aberta.
+    expect(within(dock).getByRole('button', { name: /Tocar Voz guia/ }).className).toContain(
+      'size-11',
+    );
   });
 
   it('editar dados e tom oficial abrem em Detalhes e o texto digitado sobrevive à troca de aba', async () => {
@@ -250,6 +298,21 @@ describe('música: modo tocar', () => {
     open('member');
     await findHeading('Grande é o Senhor');
     await waitFor(() => expect(wakeLock.request).toHaveBeenCalledWith('screen'));
+  });
+
+  it('Ouvir: as ferramentas de ensaio só carregam quando a pessoa abre', async () => {
+    const { user } = open('member', `/repertorio/${SONG_ID}?aba=ouvir`);
+    await findHeading('Grande é o Senhor');
+    const toggle = await screen.findByRole('button', { name: 'Ferramentas de ensaio' });
+    expect(screen.queryByRole('heading', { name: 'Metrônomo' })).toBeNull();
+    await user.click(toggle);
+    expect(await screen.findByRole('heading', { name: 'Metrônomo' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Repetir trecho' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Afinador' })).toBeTruthy();
+    // O microfone só abre num toque no afinador.
+    expect(screen.getByRole('button', { name: 'Ligar afinador' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Fechar ferramentas de ensaio' }));
+    expect(screen.queryByRole('heading', { name: 'Metrônomo' })).toBeNull();
   });
 });
 

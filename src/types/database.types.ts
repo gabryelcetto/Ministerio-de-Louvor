@@ -255,14 +255,14 @@ isOneToOne: false
                   ]
                 },"lookup_cache": {
                   Row: {
-                    "expires_at": string,"key": string,"payload": Json
+                    "expires_at": string,"key": string,"payload": NonNullable<Json>
                   }
                   ComputedFields: never
                   Insert: {
-                    "expires_at": string,"key": string,"payload": Json
+                    "expires_at": string,"key": string,"payload": NonNullable<Json>
                   }
                   Update: {
-                    "expires_at"?: string,"key"?: string,"payload"?: Json
+                    "expires_at"?: string,"key"?: string,"payload"?: NonNullable<Json>
                   }
                   Relationships: [
                     
@@ -283,14 +283,14 @@ isOneToOne: false
                   ]
                 },"media_files": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"duration_seconds": number | null,"event_id": string | null,"id": string,"kind": string,"label": string | null,"mime_type": string,"size_bytes": number,"song_id": string | null,"storage_path": string
+                    "bpm": number | null,"created_at": string,"created_by": string | null,"detected_key": string | null,"duration_seconds": number | null,"event_id": string | null,"id": string,"key_confidence": number | null,"key_source": string | null,"kind": string,"label": string | null,"mime_type": string,"size_bytes": number,"song_id": string | null,"storage_path": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"duration_seconds"?: number | null,"event_id"?: string | null,"id"?: string,"kind": string,"label"?: string | null,"mime_type": string,"size_bytes": number,"song_id"?: string | null,"storage_path": string
+                    "bpm"?: number | null,"created_at"?: string,"created_by"?: string | null,"detected_key"?: string | null,"duration_seconds"?: number | null,"event_id"?: string | null,"id"?: string,"key_confidence"?: number | null,"key_source"?: string | null,"kind": string,"label"?: string | null,"mime_type": string,"size_bytes": number,"song_id"?: string | null,"storage_path": string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"duration_seconds"?: number | null,"event_id"?: string | null,"id"?: string,"kind"?: string,"label"?: string | null,"mime_type"?: string,"size_bytes"?: number,"song_id"?: string | null,"storage_path"?: string
+                    "bpm"?: number | null,"created_at"?: string,"created_by"?: string | null,"detected_key"?: string | null,"duration_seconds"?: number | null,"event_id"?: string | null,"id"?: string,"key_confidence"?: number | null,"key_source"?: string | null,"kind"?: string,"label"?: string | null,"mime_type"?: string,"size_bytes"?: number,"song_id"?: string | null,"storage_path"?: string
                   }
                   Relationships: [
                     {
@@ -515,14 +515,14 @@ isOneToOne: false
                   ]
                 },"song_links": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"id": string,"platform": string,"position": number,"song_id": string,"url": string
+                    "created_at": string,"created_by": string | null,"detected_key": string | null,"id": string,"key_source": string | null,"platform": string,"position": number,"song_id": string,"url": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"platform"?: string,"position"?: number,"song_id": string,"url": string
+                    "created_at"?: string,"created_by"?: string | null,"detected_key"?: string | null,"id"?: string,"key_source"?: string | null,"platform"?: string,"position"?: number,"song_id": string,"url": string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"platform"?: string,"position"?: number,"song_id"?: string,"url"?: string
+                    "created_at"?: string,"created_by"?: string | null,"detected_key"?: string | null,"id"?: string,"key_source"?: string | null,"platform"?: string,"position"?: number,"song_id"?: string,"url"?: string
                   }
                   Relationships: [
                     {
@@ -567,14 +567,14 @@ isOneToOne: false
                   ]
                 },"song_timings": {
                   Row: {
-                    "chords_fp": string | null,"created_by": string | null,"id": string,"marks": Json,"offset_ms": number,"origin": string,"song_id": string,"source_id": string,"source_kind": string,"updated_at": string
+                    "chords_fp": string | null,"created_by": string | null,"id": string,"marks": NonNullable<Json>,"offset_ms": number,"origin": string,"song_id": string,"source_id": string,"source_kind": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "chords_fp"?: string | null,"created_by"?: string | null,"id"?: string,"marks"?: Json,"offset_ms"?: number,"origin"?: string,"song_id": string,"source_id": string,"source_kind": string,"updated_at"?: string
+                    "chords_fp"?: string | null,"created_by"?: string | null,"id"?: string,"marks"?: NonNullable<Json>,"offset_ms"?: number,"origin"?: string,"song_id": string,"source_id": string,"source_kind": string,"updated_at"?: string
                   }
                   Update: {
-                    "chords_fp"?: string | null,"created_by"?: string | null,"id"?: string,"marks"?: Json,"offset_ms"?: number,"origin"?: string,"song_id"?: string,"source_id"?: string,"source_kind"?: string,"updated_at"?: string
+                    "chords_fp"?: string | null,"created_by"?: string | null,"id"?: string,"marks"?: NonNullable<Json>,"offset_ms"?: number,"origin"?: string,"song_id"?: string,"source_id"?: string,"source_kind"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -875,10 +875,10 @@ isOneToOne: false
 { Args: { "p_key": string }; Returns: Json
                            },
 "lookup_cache_put":
-{ Args: { "p_key": string; "p_payload": Json }; Returns: undefined
+{ Args: { "p_key": string,"p_payload": Json }; Returns: undefined
                            },
 "lookup_usage_take":
-{ Args: { "p_cap"?: number; "p_user": string }; Returns: boolean
+{ Args: { "p_cap"?: number,"p_user": string }; Returns: boolean
                            },
 "mark_announcement_read":
 { Args: { "p_id": string }; Returns: undefined
@@ -954,6 +954,12 @@ isOneToOne: false
 "set_event_songs":
 { Args: { "p_event_id": string,"p_items": Json }; Returns: number
                            },
+"set_link_key":
+{ Args: { "p_key": string,"p_link_id": string,"p_source": string }; Returns: undefined
+                           },
+"set_media_key":
+{ Args: { "p_bpm"?: number,"p_confidence": number,"p_key": string,"p_media_id": string,"p_source": string }; Returns: undefined
+                           },
 "setup_new_member":
 { Args: { "p_access_role": Database["public"]['Enums']["access_role"],"p_display_name": string,"p_full_name": string,"p_function_ids": (number)[],"p_user_id": string }; Returns: undefined
                            },
@@ -964,6 +970,9 @@ isOneToOne: false
                            },
 "song_link_platform":
 { Args: { "p_url": string }; Returns: string
+                           },
+"song_timings_marks_valid":
+{ Args: { "p_marks": Json }; Returns: boolean
                            },
 "submit_feedback":
 { Args: { "p_body": string,"p_context"?: Json,"p_kind": Database["public"]['Enums']["feedback_kind"] }; Returns: string

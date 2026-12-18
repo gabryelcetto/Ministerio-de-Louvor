@@ -77,7 +77,7 @@ describe('Excluir música definitivamente', () => {
     await user.type(input, '  grande é o senhor ');
     expect(confirmButton(dialog).disabled).toBe(false);
 
-    await user.click(confirmButton(dialog));
+    await user.dblClick(confirmButton(dialog));
     await waitFor(() => expect(router.state.location.pathname).toBe('/repertorio'));
     expect(router.state.location.search).toContain('filtro=arquivadas');
     expect(await screen.findByText(`“${TITLE}” foi excluída definitivamente.`)).toBeTruthy();
@@ -142,7 +142,7 @@ describe('Excluir música definitivamente', () => {
       code: 'P0001',
       message: 'Não é possível excluir: a música está no repertório de Culto (08/03/2099).',
     });
-    await user.click(confirmButton(dialog));
+    await user.dblClick(confirmButton(dialog));
     expect(
       await within(dialog).findByText(
         'Não é possível excluir: a música está no repertório de Culto (08/03/2099).',
@@ -159,7 +159,7 @@ describe('Excluir música definitivamente', () => {
       remove: async () => ({ data: [], error: null }),
       createSignedUrls: async () => ({ data: [], error: null }),
     } as never);
-    await user.click(confirmButton(dialog));
+    await user.dblClick(confirmButton(dialog));
     const list = await screen.findByRole('list', { name: 'Arquivos que ficaram' });
     expect(within(list).getByText(`reference/${SONG_ID}/voz.mp3`)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Fechar aviso' }));
@@ -177,7 +177,7 @@ describe('Excluir música definitivamente', () => {
     );
     const dialog = screen.getByRole('dialog', { name: 'Excluir definitivamente?' });
     await user.type(await within(dialog).findByRole('textbox'), TITLE);
-    await user.click(confirmButton(dialog));
+    await user.dblClick(confirmButton(dialog));
     expect(await screen.findByText(`“${TITLE}” foi excluída definitivamente.`)).toBeTruthy();
     expect(rpcCalls('delete_song_permanently')[0]!.ops[0]!.args[0]).toEqual({
       p_song_id: SONG_ID,

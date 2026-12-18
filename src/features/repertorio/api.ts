@@ -47,7 +47,7 @@ export async function fetchSong(songId: string): Promise<SongDetail | null> {
   const { data, error } = await supabase
     .from('songs')
     .select(
-      'id, title, artist, category, original_key, official_key, notes, created_by, archived_at, created_at, updated_at, song_lyrics(content), song_chords(content, review_status), song_links(id, platform, url, position, created_at)',
+      'id, title, artist, category, original_key, official_key, notes, created_by, archived_at, created_at, updated_at, song_lyrics(content), song_chords(content, review_status), song_links(id, platform, url, position, created_at, detected_key, key_source)',
     )
     .eq('id', songId)
     .maybeSingle();
@@ -58,7 +58,14 @@ export async function fetchSong(songId: string): Promise<SongDetail | null> {
     ...song,
     links: [...(song_links ?? [])]
       .sort((a, b) => a.position - b.position || a.created_at.localeCompare(b.created_at))
-      .map(({ id, platform, url, position }) => ({ id, platform, url, position })),
+      .map(({ id, platform, url, position, detected_key, key_source }) => ({
+        id,
+        platform,
+        url,
+        position,
+        detectedKey: detected_key,
+        keySource: key_source === 'auto' || key_source === 'manual' ? key_source : null,
+      })),
     lyrics: song_lyrics?.content.trim() ? song_lyrics.content : null,
     chords: song_chords?.content.trim() ? song_chords.content : null,
     chordsStatus: song_chords?.review_status ?? null,
@@ -105,6 +112,64 @@ export function useSongsWithAudio() {
   return useQuery({
     queryKey: ['media', 'songs-with-audio'],
     queryFn: fetchSongsWithAudio,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/**
+ * Dados leves para os cartões da lista (ícones de cifra/vídeo e selo do próximo culto), em 3
+ * consultas pequenas para a lista inteira, em vez de uma por música.
+ */
+export interface SongListExtras {
+  withChords: ReadonlySet<string>;
+  withVideo: ReadonlySet<string>;
+  /** Músicas do próximo culto agendado e o dia da semana dele ("Domingo"); null se não houver. */
+  nextService: { songIds: ReadonlySet<string>; weekday: string } | null;
+}
+
+function weekdayLabel(iso: string): string {
+  const name = new Intl.DateTimeFormat('pt-BR', {
+    weekday: 'long',
+    timeZone: 'America/Sao_Paulo',
+  }).format(new Date(iso));
+  return name.charAt(0).toUpperCase() + name.slice(1).replace(/-feira$/, '');
+}
+
+export async function fetchSongListExtras(): Promise<SongListExtras> {
+  const [chords, links, next] = await Promise.all([
+    supabase.from('song_chords').select('song_id'),
+    supabase.from('song_links').select('song_id, platform'),
+    supabase
+      .from('events')
+      .select('starts_at, event_songs(song_id)')
+      .eq('type', 'culto')
+      .eq('status', 'scheduled')
+      .gte('starts_at', new Date().toISOString())
+      .order('starts_at')
+      .limit(1),
+  ]);
+  if (chords.error) throw chords.error;
+  if (links.error) throw links.error;
+  if (next.error) throw next.error;
+  const event = next.data[0];
+  return {
+    withChords: new Set(chords.data.map((r) => r.song_id)),
+    withVideo: new Set(links.data.filter((r) => r.platform === 'youtube').map((r) => r.song_id)),
+    nextService: event
+      ? {
+          songIds: new Set(
+            event.event_songs.map((r) => r.song_id).filter((id): id is string => !!id),
+          ),
+          weekday: weekdayLabel(event.starts_at),
+        }
+      : null,
+  };
+}
+
+export function useSongListExtras() {
+  return useQuery({
+    queryKey: ['songs', 'list-extras'],
+    queryFn: fetchSongListExtras,
     staleTime: 5 * 60_000,
   });
 }

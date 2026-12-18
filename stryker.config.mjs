@@ -14,6 +14,12 @@ export default {
   mutate: [
     'src/lib/**/*.ts',
     '!src/lib/**/*.test.ts',
+    // Processamento de sinal (FFT, YIN) e microfone: milhares de mutantes e cada teste processa
+    // segundos de áudio sintético — estourava os 45 min do PR. Testados por sinais sintéticos
+    // (ver pendência 122).
+    '!src/lib/audio/key-detect*.ts',
+    '!src/lib/audio/yin.ts',
+    '!src/lib/audio/microphone.ts',
     'src/features/escalas/schedule-utils.ts',
     'src/features/escalas/share-text.ts',
     'src/features/escalas/setlist.ts',

@@ -154,7 +154,7 @@ function AgendaList({ items, label }: { items: AgendaItem[]; label: string }) {
           <section key={day} aria-labelledby={headingId} className="flex flex-col gap-2">
             <h2
               id={headingId}
-              className="sticky top-0 z-10 bg-background/95 py-1 text-sm font-semibold text-muted-foreground backdrop-blur"
+              className="sticky top-0 z-10 bg-background py-1 text-sm font-semibold text-muted-foreground"
             >
               {formatDayLabel(first.starts_at)}
             </h2>
@@ -171,7 +171,7 @@ function AgendaList({ items, label }: { items: AgendaItem[]; label: string }) {
                         <span className="text-caption text-muted-foreground">Já aconteceu</span>
                       )}
                       {event.scheduled && (
-                        <span className="self-start rounded-md bg-brand-soft px-1.5 py-0.5 text-xs font-semibold text-brand-text">
+                        <span className="self-start rounded-md bg-brand-soft px-1.5 py-0.5 text-[0.8125rem] font-semibold text-brand-text">
                           Você está escalado(a)
                         </span>
                       )}

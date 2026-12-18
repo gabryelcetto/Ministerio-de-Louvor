@@ -123,7 +123,7 @@ export function RecorderControls({
                 {recorder.state === 'paused' ? '⏸ ' : '● '}
                 {formatDuration(recorder.elapsedMs / 1000)}
               </span>
-              <span className="text-xs text-muted-foreground">
+              <span className="text-[0.8125rem] text-muted-foreground">
                 {formatBytes(recorder.bytes)} de {formatBytes(MAX_AUDIO_BYTES)}
                 {recorder.wakeLockOn && (
                   <>
@@ -364,7 +364,7 @@ export function AudioRecorder({
             onResume={recorder.resume}
             onStop={recorder.stop}
           />
-          <p className="text-xs text-muted-foreground">
+          <p className="text-[0.8125rem] text-muted-foreground">
             {hint ??
               'A gravação fica salva no aparelho enquanto grava: se o app fechar ou a internet cair, ela aparece aqui para enviar.'}
           </p>

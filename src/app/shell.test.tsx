@@ -2,7 +2,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { fake } from '@/test/fake-supabase';
-import { SONG_ID } from '@/test/fixtures';
 import { findHeading, renderApp } from '@/test/render-app';
 
 vi.mock('@/services/supabase', async () => ({
@@ -13,8 +12,8 @@ const bottomNav = () => screen.getAllByRole('navigation', { name: 'Navegação p
 
 describe('estrutura do app (AppShell)', () => {
   it('barra de baixo com Início, Escalas, Repertório, Agenda e Mais; item ativo marcado', async () => {
-    const { user, router } = renderApp(`/repertorio/${SONG_ID}`, { as: 'member' });
-    await findHeading('Grande é o Senhor');
+    const { user, router } = renderApp('/repertorio', { as: 'member' });
+    await findHeading('Repertório');
     const nav = bottomNav();
     const links = within(nav).getAllByRole('link');
     expect(links.map((l) => l.textContent)).toEqual([

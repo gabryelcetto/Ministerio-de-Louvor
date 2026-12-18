@@ -50,6 +50,13 @@ export interface MediaItem {
   author: string | null;
   /** Link temporário para tocar (null se o Storage não gerou). */
   url: string | null;
+  /** Tom em que o áudio está (descoberto pelo app ou corrigido por uma pessoa). */
+  detectedKey: string | null;
+  /** 0 a 1: certeza do app. */
+  keyConfidence: number | null;
+  keySource: 'auto' | 'manual' | null;
+  /** Batidas por minuto, se o app achou um pulso claro. */
+  bpm: number | null;
 }
 
 const keys = {
@@ -62,7 +69,7 @@ async function fetchMedia(filter: { eventId?: string; songId?: string }): Promis
   let query = supabase
     .from('media_files')
     .select(
-      'id, kind, label, storage_path, mime_type, duration_seconds, size_bytes, created_at, created_by, author:profiles(full_name, display_name)',
+      'id, kind, label, storage_path, mime_type, duration_seconds, size_bytes, created_at, created_by, detected_key, key_confidence, key_source, bpm, author:profiles(full_name, display_name)',
     )
     .order('created_at', { ascending: false });
   if (filter.eventId) query = query.eq('event_id', filter.eventId);
@@ -92,6 +99,10 @@ async function fetchMedia(filter: { eventId?: string; songId?: string }): Promis
     label: m.label,
     author: m.author ? displayName(m.author) : null,
     url: urlByPath.get(m.storage_path) ?? null,
+    detectedKey: m.detected_key,
+    keyConfidence: m.key_confidence,
+    keySource: m.key_source === 'auto' || m.key_source === 'manual' ? m.key_source : null,
+    bpm: m.bpm,
   }));
 }
 
@@ -189,6 +200,35 @@ export async function renameAudio(input: { id: string; label: string | null }): 
     .select('id');
   if (error) throw error;
   requireAffected(data);
+}
+
+/**
+ * Grava o tom (e o BPM) do áudio. Só o dono do áudio ou quem tem songs.manage (o banco decide, pela
+ * RPC set_media_key). `key` null limpa o tom.
+ */
+export async function setMediaKey(input: {
+  id: string;
+  key: string | null;
+  confidence: number | null;
+  source: 'auto' | 'manual' | null;
+  bpm?: number | null;
+}): Promise<void> {
+  const { error } = await supabase.rpc('set_media_key', {
+    p_media_id: input.id,
+    p_key: input.key as string,
+    p_confidence: input.confidence as number,
+    p_source: input.source as string,
+    ...(input.bpm ? { p_bpm: input.bpm } : {}),
+  });
+  if (error) throw error;
+}
+
+export function useSetMediaKey(songId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: setMediaKey,
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.song(songId) }),
+  });
 }
 
 /** Apaga o arquivo (pela API do Storage) e o registro. Só o autor ou o admin conseguem. */

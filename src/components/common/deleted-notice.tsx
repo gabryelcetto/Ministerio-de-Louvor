@@ -27,7 +27,7 @@ export function DeletedNotice({
             A limpeza diária tenta de novo. Se o espaço não for liberado, envie estes caminhos para
             quem cuida do sistema:
           </p>
-          <ul aria-label="Arquivos que ficaram" className="font-mono text-xs break-all">
+          <ul aria-label="Arquivos que ficaram" className="font-mono text-[0.8125rem] break-all">
             {leftover.map((path) => (
               <li key={path}>{path}</li>
             ))}

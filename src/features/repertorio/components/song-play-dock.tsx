@@ -1,23 +1,30 @@
-import { Minus, Plus, RotateCcw } from 'lucide-react';
-import { useId, type ReactNode, type RefObject } from 'react';
+import { Captions, Minus, Plus } from 'lucide-react';
+import { useState, type ReactNode, type RefObject } from 'react';
 import { SongAudioBar, useSongAudio } from '@/features/audio';
+import { formatSpeed } from '@/lib/audio/semitones';
 import { TEXT_SIZES, type TextSizeIndex } from '@/lib/reading-prefs';
-import {
-  formatSemitones,
-  keyOptions,
-  normalizeSemitones,
-  semitonesTo,
-  transposeLegend,
-} from '../song-key';
+import { tick } from '@/lib/motion';
+import { cn } from '@/lib/utils';
+import { nextSpeed } from '@/features/audio';
+import { transposeKey } from '@/lib/chords';
+import { normalizeSemitones, semitonesTo, transposeLegend } from '../song-key';
 import { AutoScroll } from './auto-scroll';
+import { DockTool } from './dock-tool';
+import { KeyStrip, type StripItem } from './key-strip';
+
+/** "orig.", "+2", "−3": diferença de um tom para o original. */
+function diffLabel(offset: number): string {
+  return offset === 0 ? 'orig.' : offset > 0 ? `+${offset}` : `−${Math.abs(offset)}`;
+}
 
 /**
- * Dock fixo embaixo do modo tocar, no máximo 2 linhas no celular:
- * 1) reprodução do áudio de referência (se houver) + "Rolar";
- * 2) [−] [tom atual + legenda] [+] [Oficial] [Aa].
+ * Rodapé fixo da música. Fechado: progresso, Play de 64 px e 5 itens com rótulo
+ * (Tom · Velocidade · Rolar · Acompanhar · Texto). Tocar em "Tom" troca o conteúdo do próprio
+ * rodapé por uma faixa de tons de rolagem lateral (sem modal, sem overlay): a cifra muda ao vivo.
  */
 export function SongPlayDock({
   baseKey,
+  originalKey,
   semitones,
   shownKey,
   officialKey,
@@ -26,8 +33,12 @@ export function SongPlayDock({
   size,
   onSize,
   endRef,
+  onFollow,
+  canFollow,
 }: {
   baseKey: string | null;
+  /** Tom original da música (a faixa mostra a diferença para ele). */
+  originalKey: string | null;
   semitones: number;
   shownKey: string | null;
   officialKey: string | null;
@@ -37,14 +48,85 @@ export function SongPlayDock({
   onSize: () => void;
   /** Fim da letra/cifra, onde a rolagem automática para. */
   endRef: RefObject<HTMLElement | null>;
+  /** Abre o modo Acompanhar. */
+  onFollow: () => void;
+  /** Há letra ou cifra para acompanhar? */
+  canFollow: boolean;
 }) {
-  const selectId = useId();
   const audio = useSongAudio();
   const hasAudio = Boolean(audio?.selected?.url);
+  const [tomOpen, setTomOpen] = useState(false);
+
+  // Sem tom-base (música só com letra) não há faixa de tons: "Tom" fica sem função.
+  const reference = originalKey ?? baseKey;
+  const originOffset = semitonesTo(baseKey, reference);
+  const strip: StripItem[] =
+    baseKey && reference
+      ? Array.from({ length: 12 }, (_, i) => {
+          const offset = i - 5;
+          return {
+            key: transposeKey(reference, offset),
+            diff: diffLabel(offset),
+            semitones: normalizeSemitones(originOffset + offset),
+          };
+        })
+      : [];
+  const selected = Math.max(
+    0,
+    strip.findIndex((item) => item.semitones === normalizeSemitones(semitones)),
+  );
   const isOfficial = Boolean(officialKey) && semitones === officialSemitones;
   const legend = transposeLegend(
     normalizeSemitones(semitones - officialSemitones),
     !audio?.selected ? 'none' : audio.follow ? 'follow' : 'manual',
+  );
+  const select = (index: number) => {
+    const item = strip[index];
+    if (item) onChange(item.semitones);
+  };
+  const hasKey = strip.length > 0;
+
+  const tools = (
+    <div className="flex items-stretch gap-1">
+      <DockTool
+        label="Tom"
+        aria-expanded={hasKey ? tomOpen : undefined}
+        disabled={!hasKey}
+        active={tomOpen}
+        onClick={() => setTomOpen((v) => !v)}
+        data-tour="musica-tom"
+        symbol={
+          <span className="font-mono text-[1.0625rem] font-bold text-chord">{shownKey ?? '—'}</span>
+        }
+      />
+      <DockTool
+        label="Velocidade"
+        disabled={!hasAudio}
+        title={hasAudio ? undefined : 'Sem áudio de referência'}
+        onClick={() => audio && audio.setSpeed(nextSpeed(audio.speed))}
+        symbol={
+          <span className="font-mono text-sm font-bold">{formatSpeed(audio?.speed ?? 1)}</span>
+        }
+      />
+      <AutoScroll endRef={endRef} />
+      <DockTool
+        label="Acompanhar"
+        disabled={!canFollow}
+        onClick={onFollow}
+        symbol={<Captions aria-hidden="true" className="size-5" />}
+      />
+      <DockTool
+        label="Texto"
+        data-tour="musica-tamanho"
+        onClick={onSize}
+        symbol={
+          <>
+            <span className="text-[1.0625rem] font-bold">Aa</span>
+            <span className="sr-only">. Tamanho da letra: {TEXT_SIZES[size].label}</span>
+          </>
+        }
+      />
+    </div>
   );
 
   return (
@@ -52,90 +134,81 @@ export function SongPlayDock({
       role="region"
       aria-label="Controles da música"
       data-dock
-      className="fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 border-t bg-card px-3 pt-2 pb-2 md:bottom-0 md:left-60 md:pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
+      className="fixed inset-x-0 bottom-0 z-30 rounded-t-[1.25rem] border-t bg-card px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:left-60"
     >
       <div className="mx-auto flex max-w-3xl flex-col gap-2">
-        <div className="flex items-center gap-2">
-          <SongAudioBar />
-          <AutoScroll endRef={endRef} fill={!hasAudio} />
+        {/* O SongAudioBar fica sempre no MESMO lugar da árvore: trocar de posição remontaria o
+            <audio> e cortaria o som que está tocando ao abrir ou fechar a faixa de tom. */}
+        <div className={strip.length > 0 && tomOpen ? 'flex items-center gap-3' : 'contents'}>
+          <SongAudioBar compact={hasKey && tomOpen} />
+          {tomOpen && hasKey && (
+            <>
+              <div className="min-w-0 flex-1 leading-tight">
+                <div className="text-[0.9375rem] font-bold">
+                  Tom {shownKey}{' '}
+                  <span className="font-mono text-[0.8125rem] font-semibold text-muted-foreground">
+                    {strip[selected]?.diff}
+                  </span>
+                </div>
+                <div className="truncate text-[0.8125rem] text-muted-foreground">
+                  {officialKey ? legend : 'sem tom oficial definido'}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onChange(officialSemitones)}
+                disabled={!officialKey || isOfficial}
+                title={
+                  officialKey
+                    ? `Voltar ao tom oficial (${officialKey})`
+                    : 'Sem tom oficial definido'
+                }
+                className="h-11 shrink-0 rounded-full border px-3.5 text-[0.8125rem] font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+              >
+                Oficial{officialKey ? ` (${officialKey})` : ''}
+              </button>
+            </>
+          )}
         </div>
-        <div
-          role="toolbar"
-          aria-label="Tom"
-          data-tour="musica-tom"
-          className="flex items-center gap-1.5"
-        >
-          <DockButton label="Descer meio tom" onClick={() => onChange(semitones - 1)}>
-            <Minus aria-hidden="true" className="size-5" />
-          </DockButton>
-
-          <div className="flex min-w-0 flex-1 flex-col items-center leading-tight">
-            {baseKey ? (
-              <>
-                <label htmlFor={selectId} className="sr-only">
-                  Tom
-                </label>
-                <select
-                  id={selectId}
-                  value={shownKey ?? ''}
-                  onChange={(e) => onChange(semitonesTo(baseKey, e.target.value))}
-                  className="h-9 appearance-none rounded-lg bg-transparent px-2 text-center text-2xl font-extrabold text-chord focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {keyOptions(baseKey).map((key) => (
-                    <option key={key} value={key}>
-                      {key}
-                    </option>
-                  ))}
-                </select>
-              </>
-            ) : (
-              <span className="text-2xl font-extrabold text-chord" aria-live="polite">
-                <span className="sr-only">Transposição: </span>
-                {formatSemitones(semitones)}
-              </span>
-            )}
-            <span className="max-w-full truncate text-caption text-muted-foreground">
-              {officialKey ? legend : 'sem tom oficial definido'}
-            </span>
+        {tomOpen && hasKey && (
+          <div className="flex items-center gap-2">
+            <StepButton
+              label="Descer meio tom"
+              disabled={selected <= 0}
+              onClick={() => {
+                tick();
+                select(selected - 1);
+              }}
+            >
+              <Minus aria-hidden="true" className="size-5" />
+            </StepButton>
+            <KeyStrip items={strip} selected={selected} onSelect={select} />
+            <StepButton
+              label="Subir meio tom"
+              disabled={selected >= strip.length - 1}
+              onClick={() => {
+                tick();
+                select(selected + 1);
+              }}
+            >
+              <Plus aria-hidden="true" className="size-5" />
+            </StepButton>
           </div>
-
-          <DockButton label="Subir meio tom" onClick={() => onChange(semitones + 1)}>
-            <Plus aria-hidden="true" className="size-5" />
-          </DockButton>
-          <button
-            type="button"
-            onClick={() => onChange(officialSemitones)}
-            disabled={!officialKey || isOfficial}
-            title={
-              officialKey ? `Voltar ao tom oficial (${officialKey})` : 'Sem tom oficial definido'
-            }
-            className="flex h-11 items-center gap-1 rounded-lg bg-chip px-3 text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-          >
-            <RotateCcw aria-hidden="true" className="size-4" />
-            Oficial
-          </button>
-          <button
-            type="button"
-            onClick={onSize}
-            title="Tamanho da letra"
-            data-tour="musica-tamanho"
-            className="flex size-11 items-center justify-center rounded-lg bg-chip font-extrabold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <span aria-hidden="true">Aa</span>
-            <span className="sr-only">Tamanho da letra: {TEXT_SIZES[size].label}</span>
-          </button>
-        </div>
+        )}
+        {tools}
       </div>
     </div>
   );
 }
 
-function DockButton({
+function StepButton({
   label,
+  disabled,
   onClick,
   children,
 }: {
   label: string;
+  disabled: boolean;
   onClick: () => void;
   children: ReactNode;
 }) {
@@ -143,8 +216,12 @@ function DockButton({
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       title={label}
-      className="flex size-11 shrink-0 items-center justify-center rounded-lg border bg-card hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className={cn(
+        'flex h-14 w-11 shrink-0 items-center justify-center rounded-lg bg-raised focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+        'disabled:opacity-40',
+      )}
     >
       {children}
       <span className="sr-only">{label}</span>

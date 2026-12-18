@@ -176,7 +176,7 @@ function EventDetailView({ detail }: { detail: EventDetail }) {
             aria-hidden="true"
             className="flex size-16 shrink-0 flex-col items-center justify-center rounded-xl bg-brand-soft text-brand-text"
           >
-            <span className="text-xs font-bold">{block.weekday}</span>
+            <span className="text-[0.8125rem] font-bold">{block.weekday}</span>
             <span className="text-2xl leading-none font-extrabold">{block.day}</span>
           </div>
           <dl className="flex min-w-0 flex-col gap-1 text-sm">
@@ -338,7 +338,7 @@ function Team({ groups }: { groups: TeamSectionGroup[] }) {
                     <span
                       aria-hidden="true"
                       className={cn(
-                        'flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-extrabold',
+                        'flex size-9 shrink-0 items-center justify-center rounded-full text-[0.8125rem] font-extrabold',
                         me ? 'bg-brand text-brand-ink' : 'bg-chip text-muted-foreground',
                       )}
                     >

@@ -1,5 +1,5 @@
 import { Check, Headphones, Pencil, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { FormError } from '@/components/common/form-error';
 import { Button } from '@/components/ui/button';
@@ -25,6 +25,7 @@ export function MediaList({
   selectedId,
   emptyText,
   downloadPrefix,
+  extra,
 }: {
   items: MediaItem[];
   kind: MediaKind;
@@ -41,6 +42,8 @@ export function MediaList({
   emptyText: string;
   /** Prefixo do nome ao baixar ("Ensaio 26-11" ou o título da música). */
   downloadPrefix?: string;
+  /** Linha extra de cada áudio (tom e BPM). */
+  extra?: (item: MediaItem) => ReactNode;
 }) {
   const { session } = useSession();
   const canDeleteAny = usePermission('media.manage');
@@ -95,6 +98,7 @@ export function MediaList({
                   </span>
                 )}
               </div>
+              {extra?.(item)}
               {downloadPrefix && (
                 <AudioFileActions
                   item={item}
@@ -143,6 +147,7 @@ export function MediaList({
         title="Apagar este áudio?"
         confirmLabel="Apagar"
         destructive
+        holdToConfirm
         busy={remove.isPending}
         onCancel={() => setPending(null)}
         onConfirm={() => {

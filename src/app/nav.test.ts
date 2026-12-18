@@ -44,4 +44,17 @@ describe('navegação', () => {
     }
     expect(nav.isMainScreen('')).toBe(true);
   });
+
+  it('a barra de baixo some só na tela da música', () => {
+    expect(nav.hidesBottomNav('/repertorio/abc-123')).toBe(true);
+    expect(nav.hidesBottomNav('/repertorio/abc-123/')).toBe(true);
+    for (const path of [
+      '/repertorio',
+      '/repertorio/nova',
+      '/repertorio/abc/historico',
+      '/escalas/x',
+    ]) {
+      expect(nav.hidesBottomNav(path), path).toBe(false);
+    }
+  });
 });

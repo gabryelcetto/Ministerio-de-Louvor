@@ -1,7 +1,9 @@
 import { Upload } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ErrorState, LoadingState } from '@/components/common/states';
 import { Button } from '@/components/ui/button';
+import { usePermission, useSession } from '@/features/auth';
+import type { ChartInfo } from '@/lib/audio/key-detect';
 import { friendlyError } from '@/lib/errors';
 import { extensionFor } from '@/lib/audio/format';
 import { audioFileProblem, formatBytes, MAX_AUDIO_BYTES } from '@/lib/audio/limits';
@@ -15,6 +17,8 @@ import {
 import { useAudioNaming } from './use-audio-naming';
 import { AudioRecorder, UploadProgress } from './audio-recorder';
 import { useSongAudio } from '../song-audio';
+import { useKeyAnalysis } from '../use-key-analysis';
+import { KeyRow } from './key-row';
 import { AudioSettingsPanel } from './audio-settings-panel';
 import { MediaList } from './media-list';
 
@@ -28,12 +32,15 @@ export function ReferenceAudios({
   followSemitones,
   shownKey,
   songTitle,
+  chart = null,
 }: {
   songId: string;
   /** Título da música: começo do nome dos arquivos baixados. */
   songTitle?: string;
   followSemitones: number | null;
   shownKey: string | null;
+  /** Cifra da música: com ela o tom do áudio sai bem mais certo. */
+  chart?: ChartInfo | null;
 }) {
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -41,6 +48,19 @@ export function ReferenceAudios({
   const songAudio = useSongAudio();
   const upload = useUploadAudio('reference', songId);
   const naming = useAudioNaming('reference', songId);
+  const { session } = useSession();
+  const canManageSongs = usePermission('songs.manage');
+  const analysis = useKeyAnalysis(songId, chart);
+  // Gravações novas: esperam o áudio aparecer na lista (com o link para tocar) para serem analisadas.
+  const queued = useRef(new Set<string>());
+  useEffect(() => {
+    if (queued.current.size === 0 || !references.data) return;
+    for (const item of references.data) {
+      if (!queued.current.has(item.id) || !item.url) continue;
+      queued.current.delete(item.id);
+      void analysis.discover(item);
+    }
+  }, [references.data, analysis]);
   const [problem, setProblem] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
   const [lastFile, setLastFile] = useState<File | null>(null);
@@ -65,7 +85,12 @@ export function ReferenceAudios({
         durationSeconds: duration,
         onProgress: setProgress,
       },
-      { onSuccess: (mediaId) => naming.open(mediaId, null, true) },
+      {
+        onSuccess: (mediaId) => {
+          naming.open(mediaId, null, true);
+          void analysis.analyzeFile(mediaId, file); // tom e BPM em segundo plano
+        },
+      },
     );
   };
 
@@ -90,7 +115,10 @@ export function ReferenceAudios({
           targetId={songId}
           startLabel="Gravar"
           disabled={full || upload.isPending}
-          onUploaded={(mediaId) => naming.open(mediaId, null, true)}
+          onUploaded={(mediaId) => {
+            naming.open(mediaId, null, true);
+            queued.current.add(mediaId);
+          }}
           extraActions={
             <>
               <Button
@@ -174,6 +202,17 @@ export function ReferenceAudios({
           selectedId={songAudio?.selected?.id ?? null}
           emptyText="Nenhum áudio de referência ainda."
           downloadPrefix={songTitle}
+          extra={(item) => (
+            <KeyRow
+              item={item}
+              canWrite={canManageSongs || item.createdBy === session?.user.id}
+              analyzing={analysis.analyzing.has(item.id)}
+              disabled={analysis.busy}
+              error={analysis.errors[item.id]}
+              onDiscover={() => void analysis.discover(item)}
+              onSet={(key) => analysis.setManual(item, key)}
+            />
+          )}
         />
       )}
       {songAudio?.selected && <AudioSettingsPanel state={songAudio} />}

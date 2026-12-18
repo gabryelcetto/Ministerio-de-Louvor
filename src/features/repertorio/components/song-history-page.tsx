@@ -160,12 +160,12 @@ function VersionCard({
   return (
     <article className="flex flex-col gap-2 rounded-xl border bg-card p-4">
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="rounded-md bg-secondary px-2 py-0.5 text-xs font-semibold text-secondary-foreground">
+        <span className="rounded-md bg-secondary px-2 py-0.5 text-[0.8125rem] font-semibold text-secondary-foreground">
           {FIELD_LABEL[v.field]}
         </span>
         <span className="font-medium">{CHANGE_LABEL[v.changeType]}</span>
         {v.isCurrent && (
-          <span className="rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
+          <span className="rounded-md bg-accent px-2 py-0.5 text-[0.8125rem] font-medium text-accent-foreground">
             atual
           </span>
         )}
@@ -253,7 +253,7 @@ function ValueDetails({
           ))}
         </dl>
       ) : value?.trim() ? (
-        <pre className="mt-2 max-h-80 overflow-auto font-mono text-xs whitespace-pre-wrap">
+        <pre className="mt-2 max-h-80 overflow-auto font-mono text-[0.8125rem] whitespace-pre-wrap">
           {value}
         </pre>
       ) : (

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
+import { HoldToConfirm } from './hold-to-confirm';
 
 /**
  * Confirmação com <dialog> nativo: prende o foco, Esc cancela e o foco volta para quem abriu.
@@ -14,6 +15,7 @@ export function ConfirmDialog({
   destructive = false,
   busy = false,
   confirmDisabled = false,
+  holdToConfirm = false,
   onConfirm,
   onCancel,
 }: {
@@ -26,6 +28,8 @@ export function ConfirmDialog({
   busy?: boolean;
   /** Falta algo antes de confirmar (ex.: digitar o título). */
   confirmDisabled?: boolean;
+  /** Ação irreversível: segurar o botão (ou tocar duas vezes) em vez de um toque só. */
+  holdToConfirm?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -66,14 +70,24 @@ export function ConfirmDialog({
           <Button type="button" variant="outline" onClick={onCancel} disabled={busy} autoFocus>
             {cancelLabel}
           </Button>
-          <Button
-            type="button"
-            variant={destructive ? 'destructive' : 'default'}
-            onClick={onConfirm}
-            disabled={busy || confirmDisabled}
-          >
-            {busy ? 'Aguarde…' : confirmLabel}
-          </Button>
+          {holdToConfirm ? (
+            <HoldToConfirm
+              destructive={destructive}
+              disabled={busy || confirmDisabled}
+              onConfirm={onConfirm}
+            >
+              {busy ? 'Aguarde…' : confirmLabel}
+            </HoldToConfirm>
+          ) : (
+            <Button
+              type="button"
+              variant={destructive ? 'destructive' : 'default'}
+              onClick={onConfirm}
+              disabled={busy || confirmDisabled}
+            >
+              {busy ? 'Aguarde…' : confirmLabel}
+            </Button>
+          )}
         </div>
       </div>
     </dialog>

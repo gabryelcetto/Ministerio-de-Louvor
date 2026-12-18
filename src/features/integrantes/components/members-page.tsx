@@ -196,7 +196,7 @@ function MemberList({
                   {m.name}
                 </Link>
                 {m.id === session?.user.id && (
-                  <span className="ml-2 rounded bg-accent px-1.5 py-0.5 text-xs font-medium text-accent-foreground">
+                  <span className="ml-2 rounded bg-accent px-1.5 py-0.5 text-[0.8125rem] font-medium text-accent-foreground">
                     você
                   </span>
                 )}
@@ -206,25 +206,27 @@ function MemberList({
               )}
               <span className="flex flex-wrap gap-1.5">
                 {role && (
-                  <span className="rounded-md bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">
+                  <span className="rounded-md bg-primary px-2 py-0.5 text-[0.8125rem] font-medium text-primary-foreground">
                     {role}
                   </span>
                 )}
                 {m.sections.map((s) => (
                   <span
                     key={s}
-                    className="rounded-md border border-accent px-2 py-0.5 text-xs font-medium"
+                    className="rounded-md border border-accent px-2 py-0.5 text-[0.8125rem] font-medium"
                   >
                     {SECTION_BADGE[s]}
                   </span>
                 ))}
                 {m.functions.length === 0 ? (
-                  <span className="text-xs text-muted-foreground">Sem função definida</span>
+                  <span className="text-[0.8125rem] text-muted-foreground">
+                    Sem função definida
+                  </span>
                 ) : (
                   m.functions.map((fn) => (
                     <span
                       key={fn}
-                      className="rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground"
+                      className="rounded-md bg-secondary px-2 py-0.5 text-[0.8125rem] font-medium text-secondary-foreground"
                     >
                       {fn}
                     </span>

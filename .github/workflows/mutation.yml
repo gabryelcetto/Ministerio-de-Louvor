@@ -85,12 +85,13 @@ jobs:
         run: node scripts/mutation-summary.mjs >> "$GITHUB_STEP_SUMMARY"
 
       - name: Relatório de mutação (HTML)
-        if: ${{ !cancelled() }}
+        if: ${{ failure() }}
         uses: actions/upload-artifact@v4
         with:
           name: mutacao
           path: reports/mutation
           if-no-files-found: ignore
+          retention-days: 3
 
       - name: Guardar resultado para o incremental
         if: ${{ !cancelled() && github.event_name != 'pull_request' }}

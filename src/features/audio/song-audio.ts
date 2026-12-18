@@ -23,6 +23,8 @@ export interface SongAudioState {
   followLabel?: string;
   /** Tom aplicado no áudio agora (semitons). */
   pitch: number;
+  /** Linha acima da barra de progresso ("Ensaio · gravado em G, tocando em A"); sem ela, o nome. */
+  caption?: string;
 }
 
 export const SongAudioContext = createContext<SongAudioState | null>(null);

@@ -67,6 +67,7 @@ export function DeleteSongDialog({
       confirmLabel="Excluir definitivamente"
       cancelLabel={blocked ? 'Fechar' : 'Cancelar'}
       destructive
+      holdToConfirm
       busy={remove.isPending}
       confirmDisabled={!ready || !titleMatches(typed, title)}
       onCancel={close}

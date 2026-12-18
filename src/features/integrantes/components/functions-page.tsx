@@ -222,7 +222,7 @@ function FunctionList({ functions }: { functions: MinistryFunction[] }) {
                 <span className="min-w-0 flex-1 font-medium">
                   {fn.name}
                   {!fn.active && (
-                    <span className="ml-2 rounded-md bg-chip px-2 py-0.5 text-xs font-semibold">
+                    <span className="ml-2 rounded-md bg-chip px-2 py-0.5 text-[0.8125rem] font-semibold">
                       Desativada
                     </span>
                   )}

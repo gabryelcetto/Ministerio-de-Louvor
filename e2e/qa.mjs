@@ -191,6 +191,21 @@ async function settle(page) {
 }
 
 async function axeCheck(page) {
+  // Entrada animada (fade dos cartões): medir contraste no meio dela dá falso alarme.
+  await page
+    .evaluate(() =>
+      Promise.race([
+        // Só as animações finitas (a de "carregando" repete para sempre e nunca termina).
+        Promise.all(
+          document
+            .getAnimations()
+            .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+            .map((a) => a.finished.catch(() => {})),
+        ),
+        new Promise((resolve) => setTimeout(resolve, 3000)),
+      ]),
+    )
+    .catch(() => {});
   await page.addScriptTag({ path: AXE });
   return page.evaluate(async () => {
     const result = await axe.run(document, {
@@ -508,8 +523,19 @@ async function edgeCases() {
     await edgeCase('Troca rápida de tom', browserName, '390x844', async ({ page, monitor }) => {
       await page.goto(`${BASE}/repertorio/${SONG}`);
       await settle(page);
+      // "Tom" abre a faixa no próprio rodapé; nas pontas (−5/+6) o botão desliga, então vai e volta.
+      await page
+        .getByRole('region', { name: 'Controles da música' })
+        .getByRole('button', { name: /^Tom [A-G]/ })
+        .click();
       const up = page.getByRole('button', { name: 'Subir meio tom', exact: true });
-      for (let i = 0; i < 24; i++) await up.click({ delay: 0 });
+      const down = page.getByRole('button', { name: 'Descer meio tom', exact: true });
+      for (let i = 0; i < 24; i++) {
+        const button = i % 12 < 6 ? up : down;
+        // Nas pontas o botão desliga entre a checagem e o clique: um toque perdido não é erro.
+        if (await button.isEnabled())
+          await button.click({ delay: 0, timeout: 1500 }).catch(() => {});
+      }
       await settle(page);
       const tom = new URL(page.url()).searchParams.get('tom');
       const errors = monitor.take().filter((e) => e.kind !== 'http');

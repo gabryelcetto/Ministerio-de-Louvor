@@ -17,9 +17,25 @@ vi.mock('@/lib/audio/soundtouch', () => ({
   attachSoundTouch: vi.fn(),
 }));
 
+// A análise de tom (Web Worker + decodificação) não roda aqui: é testada em key-analysis.test.tsx.
+vi.mock('@/lib/audio/key-detect-client', () => ({
+  analyzeBlob: vi.fn(async () => ({
+    tom: null,
+    confianca: 0,
+    bpm: null,
+    origem: 'perfil',
+    motivo: 'ruido',
+  })),
+}));
+
 let fakes: ReturnType<typeof installBrowserFakes>;
 beforeEach(() => {
   fakes = installBrowserFakes();
+  // O download do áudio para analisar o tom não sai para a internet nos testes.
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(new Blob(['x']))),
+  );
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -180,7 +196,7 @@ describe('lista de áudios: renomear e apagar', () => {
 
     await user.click(await screen.findByRole('button', { name: /^Apagar / }));
     const confirm = await screen.findByRole('dialog', { name: 'Apagar este áudio?' });
-    await user.click(within(confirm).getByRole('button', { name: 'Apagar' }));
+    await user.dblClick(within(confirm).getByRole('button', { name: 'Apagar' }));
     expect(await screen.findByText('Nenhum áudio de referência ainda.')).toBeTruthy();
   });
 

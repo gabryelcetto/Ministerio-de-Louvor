@@ -71,7 +71,7 @@ export interface SaveTimingsInput {
 
 export async function saveSongTimings(input: SaveTimingsInput): Promise<void> {
   const values = {
-    marks: input.marks as unknown as Json,
+    marks: input.marks as unknown as NonNullable<Json>,
     offset_ms: clampOffsetMs(input.offsetMs),
     chords_fp: input.chordsFp,
     origin: 'manual' as const,

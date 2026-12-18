@@ -7,7 +7,7 @@ export function EventTypeBadge({ type, className }: { type: EventType; className
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium',
+        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.8125rem] font-medium',
         badge,
         className,
       )}
@@ -20,7 +20,7 @@ export function EventTypeBadge({ type, className }: { type: EventType; className
 
 export function CancelledBadge() {
   return (
-    <span className="inline-flex items-center rounded-full bg-destructive px-2 py-0.5 text-xs font-medium text-destructive-foreground">
+    <span className="inline-flex items-center rounded-full bg-destructive px-2 py-0.5 text-[0.8125rem] font-medium text-destructive-foreground">
       Cancelado
     </span>
   );

@@ -1,11 +1,14 @@
 import { ChevronDown, ChevronUp, ExternalLink, Play, X } from 'lucide-react';
-import { useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { Button } from '@/components/ui/button';
+import type { ChartInfo } from '@/lib/audio/key-detect';
 import { parseMedia, type EmbeddableMedia } from '@/lib/media-embed';
 import { PLATFORM_NAME, PLATFORMS, type LinkPlatform } from '@/lib/song-links';
 import { cn } from '@/lib/utils';
 import type { SongLink } from '../song-links';
 import { mediaHost, safeMediaUrl } from '../song-key';
+import { videoKeyOf } from '../video-key';
+import { ListenForKey, VideoKeyToggle } from './video-key';
 
 /** Aberto e recolhido: recolhido continua visível (não toca escondido). */
 const SIZE: Record<EmbeddableMedia['provider'], { open: string; small: string }> = {
@@ -24,10 +27,25 @@ export function SongPlayer({
   title,
   canManage,
   showPicker = true,
+  songId,
+  chart = null,
+  churchKey = null,
+  followVideo = true,
+  onVideoKey,
+  onToggleFollowVideo,
 }: {
   links: SongLink[];
   title: string;
   canManage: boolean;
+  /** Para gravar o tom do vídeo (descobrir ouvindo). */
+  songId?: string;
+  chart?: ChartInfo | null;
+  /** Tom do culto na tela (para o botão "Voltar ao tom do culto"). */
+  churchKey?: string | null;
+  followVideo?: boolean;
+  /** Tom do vídeo aberto (null: nenhum vídeo com tom conhecido tocando). */
+  onVideoKey?: (key: string | null) => void;
+  onToggleFollowVideo?: () => void;
   /**
    * Abas de plataforma, botão "Ouvir" e "Abrir em". Fora da aba "Ouvir" da música fica `false`:
    * o player já aberto continua visível (e tocando), mas a escolha do link só aparece na aba.
@@ -40,16 +58,22 @@ export function SongPlayer({
   const [chosenId, setChosenId] = useState<string | null>(null);
   const [playing, setPlaying] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(false);
+  const [keyVersion, setKeyVersion] = useState(0);
 
   const safe = links.filter((link) => safeMediaUrl(link.url));
   const tabs = PLATFORMS.filter((p) => safe.some((link) => link.platform === p));
   const tab = chosenTab && tabs.includes(chosenTab) ? chosenTab : tabs[0];
   const group = safe.filter((link) => link.platform === tab);
   const link = group.find((l) => l.id === chosenId) ?? group[0];
+  const media = link ? parseMedia(link.url) : null;
+  const open = media !== null && playing === media.src;
+  // `keyVersion` muda quando o tom do aparelho é salvo (o localStorage não avisa a tela).
+  const videoKey = open && media.provider === 'youtube' ? videoKeyOf(link) : null;
+  useEffect(() => {
+    onVideoKey?.(videoKey);
+  }, [videoKey, keyVersion, onVideoKey]);
   if (!tab || !link) return null;
 
-  const media = parseMedia(link.url);
-  const open = media !== null && playing === media.src;
   const small = open && collapsed;
   const name = PLATFORM_NAME[tab];
   // Fora da aba "Ouvir" só o player aberto aparece; fechado, não há nada para mostrar.
@@ -168,6 +192,14 @@ export function SongPlayer({
                   SIZE[media.provider][small ? 'small' : 'open'],
                 )}
               />
+              {videoKey && onToggleFollowVideo && (
+                <VideoKeyToggle
+                  videoKey={videoKey}
+                  churchKey={churchKey}
+                  following={followVideo}
+                  onToggle={onToggleFollowVideo}
+                />
+              )}
               <div className="flex flex-wrap gap-1">
                 <Button
                   type="button"
@@ -197,6 +229,17 @@ export function SongPlayer({
           )}
         </div>
       </section>
+
+      {showPicker && media?.provider === 'youtube' && songId && (
+        <ListenForKey
+          key={link.id}
+          songId={songId}
+          link={link}
+          canEditLinks={canManage}
+          chart={chart}
+          onSaved={() => setKeyVersion((v) => v + 1)}
+        />
+      )}
 
       {showPicker && (
         <div className="flex flex-col gap-1">

@@ -107,6 +107,23 @@ const songLinks = (page) =>
 /** Só a lista (não os <option> dos filtros, que têm os mesmos nomes). */
 const list = (page) => main(page).locator('ul');
 /** Repete `fn` até devolver true (a lista pode levar um instante para atualizar). */
+/** Rodapé da música. Tocar em "Tom" abre a faixa de tons no próprio rodapé (sem modal). */
+const dockOf = (page) => page.getByRole('region', { name: 'Controles da música' });
+async function abrirFaixaTom(page) {
+  const dock = dockOf(page);
+  if (!(await dock.getByRole('radiogroup', { name: 'Escolher tom' }).count())) {
+    await dock.getByRole('button', { name: /^Tom [A-G]/ }).click();
+  }
+  return dock;
+}
+/** Tom na tela ("A", "Bb"…): o símbolo do item "Tom" do rodapé. */
+async function tomAtual(page) {
+  const text = await dockOf(page)
+    .getByRole('button', { name: /^Tom [A-G]/ })
+    .textContent();
+  return (text ?? '').replace(/^\s*Tom\s*/, '').trim();
+}
+
 const poll = async (fn, what, timeout = 8000) => {
   const end = Date.now() + timeout;
   let last;
@@ -226,17 +243,18 @@ const pickTheme = (scope, name) => scope.getByText(name, { exact: true }).click(
   await step(page, who, 'Abrir música e transpor meio tom acima', async () => {
     await page.goto(`${BASE}/repertorio/${SONG}`);
     await page.waitForLoadState('networkidle');
-    const tom = page.getByRole('combobox', { name: 'Tom', exact: true });
-    const antes = await tom.inputValue();
+    const antes = await tomAtual(page);
+    await abrirFaixaTom(page);
     await page.getByRole('button', { name: 'Subir meio tom' }).click();
     await page.waitForURL(/tom=/);
-    await poll(async () => (await tom.inputValue()) !== antes, `tom não mudou (${antes})`);
-    const depois = await tom.inputValue();
+    await poll(async () => (await tomAtual(page)) !== antes, `tom não mudou (${antes})`);
+    const depois = await tomAtual(page);
     return `${antes} → ${depois}`;
   });
 
-  await step(page, who, 'Escolher tom no seletor e voltar ao oficial', async () => {
-    await page.getByRole('combobox', { name: 'Tom', exact: true }).selectOption('E');
+  await step(page, who, 'Escolher tom na faixa e voltar ao oficial', async () => {
+    const dock = await abrirFaixaTom(page);
+    await dock.getByRole('radio', { name: /^Tom E,/ }).click();
     await page.waitForURL(/tom=E/);
     await page.getByRole('button', { name: /Oficial/ }).click();
     await page.waitForURL((u) => !u.search.includes('tom=E'));
@@ -662,11 +680,11 @@ let newSongPath = '';
   });
 
   await step(page, who, 'Nova música: transpõe', async () => {
-    const tom = page.getByRole('combobox', { name: 'Tom', exact: true });
-    const antes = await tom.inputValue();
+    const antes = await tomAtual(page);
+    await abrirFaixaTom(page);
     await page.getByRole('button', { name: 'Subir meio tom' }).click();
-    await poll(async () => (await tom.inputValue()) !== antes, 'tom não mudou');
-    return `${antes} → ${await tom.inputValue()}`;
+    await poll(async () => (await tomAtual(page)) !== antes, 'tom não mudou');
+    return `${antes} → ${await tomAtual(page)}`;
   });
 
   await step(page, who, 'Nova música: integrante edita a cifra', async () => {
@@ -776,7 +794,7 @@ let newSongPath = '';
       .getByRole('button', { name: /Próxima/ })
       .click();
     await page.getByText(/^2 de 2 · Culto de teste E2E em A$/).waitFor();
-    const tom = await page.getByRole('combobox', { name: 'Tom', exact: true }).inputValue();
+    const tom = await tomAtual(page);
     if (tom !== 'A') throw new Error(`tom do dia: ${tom}`);
     return page.url().replace(BASE, '');
   });
@@ -1144,8 +1162,10 @@ const skipNaming = async (page) => {
 
   await step(page, who, 'Player: velocidade 75% sem mudar o tom', async () => {
     const player = playerOf(page);
-    // Chip do dock: 100% → 75% → 50%.
-    await player.getByRole('button', { name: /^Velocidade/ }).click();
+    // Item "Velocidade" do rodapé: 100% → 75% → 50%.
+    await dockOf(page)
+      .getByRole('button', { name: /^Velocidade/ })
+      .click();
     await poll(async () => (await attr(player, 'data-speed')) === '0.75', 'velocidade não mudou');
     const rate = await page.evaluate(
       () => document.querySelector('[data-testid="audio-player"] audio')?.playbackRate,
@@ -1156,7 +1176,8 @@ const skipNaming = async (page) => {
   await step(page, who, 'Player: tom acompanha a cifra e pode ser ajustado à mão', async () => {
     const player = playerOf(page);
     const before = Number(await attr(player, 'data-pitch'));
-    await page.getByRole('button', { name: 'Subir meio tom', exact: true }).click(); // barra de tom da CIFRA
+    await abrirFaixaTom(page);
+    await page.getByRole('button', { name: 'Subir meio tom', exact: true }).click(); // faixa de tom da CIFRA
     await poll(
       async () => Number(await attr(player, 'data-pitch')) === before + 1,
       'tom do áudio não acompanhou a cifra',
@@ -1218,6 +1239,7 @@ const skipNaming = async (page) => {
       'a gravação não tocou',
     );
     const before = Number(await attr(player, 'data-pitch'));
+    await abrirFaixaTom(page);
     await page.getByRole('button', { name: 'Subir meio tom', exact: true }).click();
     await poll(
       async () => Number(await attr(player, 'data-pitch')) === before + 1,
@@ -1535,7 +1557,9 @@ const CELEBRACAO = '10000000-0000-4000-8000-000000000002';
       if ((await links.count()) < 2) throw new Error('culto sem 2 músicas');
       // Abre a 1ª com internet; a 2ª nunca foi aberta (vem do pré-carregamento das escalas).
       await links.first().click();
-      await page.getByRole('button', { name: 'Subir meio tom' }).waitFor();
+      await dockOf(page)
+        .getByRole('button', { name: /^Tom [A-G]/ })
+        .waitFor();
       await page.goBack();
       await links.nth(1).waitFor();
       await page.waitForLoadState('networkidle');
@@ -1543,6 +1567,7 @@ const CELEBRACAO = '10000000-0000-4000-8000-000000000002';
       await page.getByText('Sem internet: mostrando o que foi salvo neste aparelho.').waitFor();
       await links.nth(1).click();
       await page.waitForURL(/\/repertorio\/[0-9a-f-]{36}/);
+      await abrirFaixaTom(page);
       await page.getByRole('button', { name: 'Subir meio tom' }).click();
       await page.getByText('+½ tom').waitFor();
       await context.setOffline(false);

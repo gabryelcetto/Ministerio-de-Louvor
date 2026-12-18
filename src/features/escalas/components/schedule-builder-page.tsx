@@ -241,7 +241,7 @@ function Builder({ data }: { data: SchedulingData }) {
           </>
         )}
         {!canCreateEvent && (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-[0.8125rem] text-muted-foreground">
             Para criar um evento novo é preciso a permissão de gerenciar eventos.
           </p>
         )}

@@ -76,7 +76,7 @@ export function StorageUsageCard() {
                     style={{ width: `${Math.max(fraction * 100, 1)}%` }}
                   />
                 </div>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-[0.8125rem] text-muted-foreground">
                   {files} arquivo(s) · ensaios {formatBytes(rehearsalBytes)} · referências{' '}
                   {formatBytes(referenceBytes)}. Gravações de ensaio são apagadas depois de 90 dias;
                   áudios de referência ficam.

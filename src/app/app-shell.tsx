@@ -19,7 +19,7 @@ import { unreadLabel, useUnreadCount } from '@/features/notificacoes';
 import { TourHelpButton, TourHost } from '@/features/tour';
 import { rememberPage } from '@/lib/feedback';
 import { cn } from '@/lib/utils';
-import { activePrimary, isMainScreen } from './nav';
+import { activePrimary, hidesBottomNav, isMainScreen } from './nav';
 import { ThemeChoiceDialog } from './theme-choice-dialog';
 import { usePreloadNextSongs } from './use-preload-next-songs';
 
@@ -49,7 +49,7 @@ function UnreadBadge({ count }: { count: number }) {
   return (
     <span
       aria-hidden="true"
-      className="absolute top-1 right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1 text-[0.6875rem] font-bold text-brand-ink"
+      className="absolute top-1 right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1 text-[0.8125rem] font-bold text-brand-ink"
     >
       {count > 99 ? '99+' : count}
     </span>
@@ -75,7 +75,7 @@ function NotificationsBell() {
 /** Topo das telas principais: chama + "Louvor ADVOP" à esquerda; "?" e sino à direita. */
 function MainHeader() {
   return (
-    <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between border-b bg-background/95 px-4 backdrop-blur md:px-8">
+    <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between border-b bg-background px-4 md:px-8">
       <Link
         to="/"
         className="flex items-center gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:invisible"
@@ -141,24 +141,38 @@ function SideNav({ active }: { active: string | null }) {
   );
 }
 
+/**
+ * Barra de baixo do celular: pílula flutuante (respeita a área segura). O indicador do item
+ * atual desliza por `transform` (só transform/opacity, interrompível); sem item ativo, some.
+ */
 function BottomNav({ active }: { active: string | null }) {
+  const index = PRIMARY.findIndex((item) => item.to === active);
   return (
     <nav
       aria-label="Navegação principal"
       data-tour="nav-principal"
-      className="fixed inset-x-0 bottom-0 z-40 border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 rounded-[2rem] border bg-card p-1 md:hidden"
     >
-      <ul className="grid grid-cols-5 gap-1 px-1 py-1.5">
+      <ul className="relative grid grid-cols-5">
+        <li
+          aria-hidden="true"
+          data-nav-indicator
+          className="pointer-events-none absolute inset-y-0 left-0 w-1/5 rounded-[1.75rem] bg-raised transition-[transform,opacity] duration-200 ease-out"
+          style={{
+            transform: `translateX(${Math.max(index, 0) * 100}%)`,
+            opacity: index < 0 ? 0 : 1,
+          }}
+        />
         {PRIMARY.map(({ to, label, icon: Icon }) => {
           const on = active === to;
           return (
-            <li key={to}>
+            <li key={to} className="relative">
               <Link
                 to={to}
                 aria-current={on ? 'page' : undefined}
                 className={cn(
-                  'flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-xl text-[0.75rem] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-                  on ? 'bg-brand-soft text-brand-text' : 'text-muted-foreground',
+                  'flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-[1.75rem] text-[0.8125rem] font-medium transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                  on ? 'font-semibold text-foreground' : 'text-muted-foreground',
                 )}
               >
                 <Icon aria-hidden="true" className="size-5" />
@@ -207,7 +221,7 @@ export function AppShell() {
         >
           <Outlet />
         </main>
-        <BottomNav active={active} />
+        {!hidesBottomNav(pathname) && <BottomNav active={active} />}
       </div>
       <ThemeChoiceDialog />
       <TourHost />

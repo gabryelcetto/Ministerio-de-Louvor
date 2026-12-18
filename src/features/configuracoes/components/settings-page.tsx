@@ -127,7 +127,7 @@ function ProfileCard() {
                 {functionNames.map((fn) => (
                   <span
                     key={fn}
-                    className="rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground"
+                    className="rounded-md bg-secondary px-2 py-0.5 text-[0.8125rem] font-medium text-secondary-foreground"
                   >
                     {fn}
                   </span>
@@ -154,7 +154,7 @@ function ProfileCard() {
           </p>
         </div>
       )}
-      <p className="text-xs text-muted-foreground">
+      <p className="text-[0.8125rem] text-muted-foreground">
         Funções e perfil de acesso: fale com um administrador.
       </p>
     </Section>

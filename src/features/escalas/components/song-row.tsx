@@ -20,7 +20,7 @@ export function SongRow({
     >
       <span
         aria-hidden="true"
-        className="flex size-7 shrink-0 items-center justify-center rounded-full bg-chip text-xs font-bold text-muted-foreground"
+        className="flex size-7 shrink-0 items-center justify-center rounded-full bg-chip text-[0.8125rem] font-bold text-muted-foreground"
       >
         {song.position}
       </span>
