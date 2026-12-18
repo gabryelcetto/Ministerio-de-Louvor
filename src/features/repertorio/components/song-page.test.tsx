@@ -281,6 +281,21 @@ describe('música: modo tocar', () => {
     await findHeading('Grande é o Senhor');
     await waitFor(() => expect(wakeLock.request).toHaveBeenCalledWith('screen'));
   });
+
+  it('Ouvir: as ferramentas de ensaio só carregam quando a pessoa abre', async () => {
+    const { user } = open('member', `/repertorio/${SONG_ID}?aba=ouvir`);
+    await findHeading('Grande é o Senhor');
+    const toggle = await screen.findByRole('button', { name: 'Ferramentas de ensaio' });
+    expect(screen.queryByRole('heading', { name: 'Metrônomo' })).toBeNull();
+    await user.click(toggle);
+    expect(await screen.findByRole('heading', { name: 'Metrônomo' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Repetir trecho' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Afinador' })).toBeTruthy();
+    // O microfone só abre num toque no afinador.
+    expect(screen.getByRole('button', { name: 'Ligar afinador' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Fechar ferramentas de ensaio' }));
+    expect(screen.queryByRole('heading', { name: 'Metrônomo' })).toBeNull();
+  });
 });
 
 describe('música: menu ⋯', () => {

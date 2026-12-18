@@ -1,9 +1,13 @@
-import { Captions } from 'lucide-react';
+import { Captions, Metronome } from 'lucide-react';
+import { lazy, Suspense, useState } from 'react';
 import { ReferenceAudios } from '@/features/audio';
 import { Button } from '@/components/ui/button';
 import type { SongDetail } from '../api';
 import { chartInfo } from '../song-key';
 import { SongLinksSection } from './song-links-section';
+
+// Fora do pacote inicial: só baixa quando a pessoa abre as ferramentas de ensaio.
+const EnsaioPanel = lazy(() => import('../ensaio/ensaio-panel'));
 
 /**
  * Aba "Ouvir": todo o som da música. O player e a escolha do link (YouTube, Spotify, Deezer…)
@@ -26,6 +30,7 @@ export function SongListenPanel({
 }) {
   const links = song.links ?? []; // cache salvo antes desta versão não tem a lista
   const canFollow = Boolean(song.chords?.trim() || song.lyrics?.trim());
+  const [ensaio, setEnsaio] = useState(false);
   return (
     <div className="flex flex-col gap-4">
       {canFollow && (
@@ -53,6 +58,34 @@ export function SongListenPanel({
         shownKey={shownKey}
         chart={chartInfo(song.chords, song.original_key)}
       />
+      <div className="flex flex-col gap-3">
+        <Button
+          type="button"
+          variant="outline"
+          className="self-start"
+          aria-expanded={ensaio}
+          onClick={() => setEnsaio(!ensaio)}
+        >
+          <Metronome aria-hidden="true" />
+          {ensaio ? 'Fechar ferramentas de ensaio' : 'Ferramentas de ensaio'}
+        </Button>
+        {!ensaio && (
+          <p className="text-sm text-muted-foreground">
+            Metrônomo com pré-contagem, repetir um trecho e afinador.
+          </p>
+        )}
+        {ensaio && (
+          <Suspense
+            fallback={
+              <p role="status" className="text-sm text-muted-foreground">
+                Carregando…
+              </p>
+            }
+          >
+            <EnsaioPanel song={song} links={links} />
+          </Suspense>
+        )}
+      </div>
       {canManageSongs && (
         <SongLinksSection songId={song.id} title={song.title} artist={song.artist} links={links} />
       )}

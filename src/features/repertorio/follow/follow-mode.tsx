@@ -7,22 +7,13 @@ import { Button } from '@/components/ui/button';
 import { ErrorState, LoadingState } from '@/components/common/states';
 import type { SongDetail } from '../api';
 import type { SongLink } from '../song-links';
-import { createAudioClock, type ClockState, type MediaClock } from './clock';
+import { createAudioClock, type MediaClock } from './clock';
 import { buildFollowSheet, type FollowSheet } from './follow-lines';
 import { FollowBody } from './follow-body';
 import { buildSources, pickSource, type FollowSource } from './sources';
+import { useClockState } from './use-clock-state';
 import { timingsFor, useSongTimings, type SongTimings } from './timings';
 import { createYouTubeClock } from './youtube-clock';
-
-/** Estado do relógio como estado do React (carregando enquanto o relógio não existe). */
-function useClockState(clock: MediaClock | null): ClockState {
-  const [state, setState] = useState<ClockState>({ status: 'loading' });
-  useEffect(() => {
-    if (!clock) return;
-    return clock.onState(setState);
-  }, [clock]);
-  return clock ? state : { status: 'loading' };
-}
 
 /** O que as duas fontes recebem, igual para ambas. */
 interface SessionProps {
