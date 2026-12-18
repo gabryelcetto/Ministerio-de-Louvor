@@ -75,8 +75,11 @@ const type = (label: string, text: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value: text } });
 /** Colar de verdade: o evento de colar e depois a mudança do campo. */
 const paste = (label: string, text: string) => {
-  fireEvent.paste(screen.getByLabelText(label));
-  type(label, text);
+  // `false` = o app tratou a colagem (converteu); senão o navegador insere o texto.
+  const native = fireEvent.paste(screen.getByLabelText(label), {
+    clipboardData: { getData: () => text },
+  });
+  if (native) type(label, text);
 };
 /** Endereços em "Onde ouvir". */
 const links = () =>
@@ -370,7 +373,7 @@ describe('nova música: letra e cifra separadas', () => {
     await open();
     paste(CHORDS_LABEL, SHEET);
     expect(value(LYRICS_LABEL)).toBe('Palavra inventada');
-    expect(value(CHORDS_LABEL)).toBe(SHEET);
+    expect(value(CHORDS_LABEL)).toBe('[G]Palavra inv[D]entada');
   });
 
   it('digitar na cifra preenche a letra vazia só ao sair do campo', async () => {

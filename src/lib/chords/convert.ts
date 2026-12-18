@@ -27,6 +27,38 @@ export function isChordLine(line: string): boolean {
   );
 }
 
+// O que o iPhone e as páginas web escondem no texto copiado (sempre por código, nunca literal).
+const INVISIBLE_RE = /[\u00AD\u200B-\u200D\u2060\uFEFF]/g;
+const ODD_SPACE_RE = /[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g;
+const LINE_BREAK_RE = /\r\n|[\r\n\u0085\u2028\u2029]/;
+
+/**
+ * Desfaz a colagem "com linhas dobradas" (uma linha vazia depois de quase toda linha): tira as
+ * vazias isoladas e mantém onde há 2 ou mais seguidas. A última linha com texto não entra na
+ * conta (não há nada depois dela) e texto muito curto fica como está.
+ */
+function undoubleLines(lines: string[]): string[] {
+  let end = lines.length;
+  while (end > 0 && lines[end - 1] === '') end--;
+  const body = lines.slice(0, end);
+  const filled = body.flatMap((line, i) => (line === '' ? [] : [i]));
+  if (filled.length < 4) return lines;
+  const followed = filled.filter((i) => body[i + 1] === '').length;
+  if (followed / (filled.length - 1) < 0.8) return lines;
+  return body.filter((line, i) => line !== '' || body[i - 1] === '' || body[i + 1] === '');
+}
+
+/** Linhas de um texto colado, já limpas: é o que se detecta e converte. */
+export function pastedLines(text: string): string[] {
+  const lines = text
+    .replace(INVISIBLE_RE, '')
+    .replace(ODD_SPACE_RE, ' ')
+    .replace(/\t/g, '    ')
+    .split(LINE_BREAK_RE)
+    .map((line) => line.replace(/\s+$/, ''));
+  return undoubleLines(lines);
+}
+
 function chordPositions(line: string): ChordAt[] {
   const result: ChordAt[] = [];
   for (const match of line.matchAll(/\S+/g)) {
@@ -58,12 +90,12 @@ function chordsOnly(line: string): string {
 }
 
 export function chordsOverLyricsToChordPro(text: string): string {
-  const lines = text.replace(/\r\n?/g, '\n').replace(/\t/g, '    ').split('\n');
+  const lines = pastedLines(text);
   const output: string[] = [];
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i] ?? '';
     if (!isChordLine(line)) {
-      output.push(line.replace(/\s+$/, ''));
+      output.push(line);
       continue;
     }
     const next = lines[i + 1];

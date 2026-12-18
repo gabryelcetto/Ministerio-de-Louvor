@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { chordsOverLyricsToChordPro } from './convert';
 import {
   convertPastedChords,
   detectPastedFormat,
@@ -155,5 +156,71 @@ describe('tom sugerido pelo primeiro acorde (Nova música)', () => {
     ['', null],
   ])('%s → %s', (chordpro, key) => {
     expect(firstChordKey(chordpro)).toBe(key);
+  });
+});
+
+// Defeitos da cifra colada no iPhone. Trecho inventado.
+const CLEAN = [
+  'G'.padEnd(18) + 'D/F#',
+  'Canto um verso de exemplo',
+  'Em7'.padEnd(15) + 'C7M',
+  'Nada aqui é de verdade',
+].join('\n');
+const spaced = (space: string) => CLEAN.replace(/ /g, space);
+const code = (n: number) => String.fromCharCode(n);
+
+describe('colagem do iPhone: o resultado é o mesmo do texto limpo', () => {
+  const expected = convertPastedChords(CLEAN);
+
+  it.each([
+    ['espaço não separável (U+00A0)', spaced(code(0xa0))],
+    ['espaço estreito (U+202F)', spaced(code(0x202f))],
+    ['espaço fino (U+2009)', spaced(code(0x2009))],
+    [
+      'espaço invisível (U+200B) antes dos acordes',
+      CLEAN.replace(/(D\/F#|C7M)/g, `${code(0x200b)}$1`),
+    ],
+    ['marca de ordem (U+FEFF) no meio', CLEAN.replace('Em7', `E${code(0xfeff)}m7`)],
+    [
+      'hífen suave (U+00AD)',
+      CLEAN.replace('verso', `ver${code(0xad)}so`).replace('D/F#', `D/${code(0xad)}F#`),
+    ],
+    ['quebra U+2028', CLEAN.replace(/\n/g, code(0x2028))],
+    ['quebra U+2029', CLEAN.replace(/\n/g, code(0x2029))],
+    ['quebra U+0085', CLEAN.replace(/\n/g, code(0x85))],
+    ['quebra só com \\r', CLEAN.replace(/\n/g, '\r')],
+    ['linhas dobradas', CLEAN.replace(/\n/g, '\n\n')],
+    ['linhas dobradas com \\r\\n e linha no fim', `${CLEAN.replace(/\n/g, '\r\n\r\n')}\r\n\r\n`],
+  ])('%s', (_name, text) => {
+    expect(expected.format).toBe('chords-over-lyrics');
+    expect(convertPastedChords(text)).toEqual(expected);
+    expect(chordsOverLyricsToChordPro(text).trim()).toBe(expected.chordpro);
+  });
+
+  it('dobrado: a estrofe (2 ou mais vazias) continua separada', () => {
+    const two = `${CLEAN}\n\n${CLEAN}`;
+    expect(convertPastedChords(two.replace(/\n/g, '\n\n'))).toEqual(convertPastedChords(two));
+  });
+
+  it('texto normal com estrofes e ChordPro não mudam', () => {
+    const lyrics = 'um verso\noutro verso\n\nmais um\ne o último';
+    expect(chordsOverLyricsToChordPro(lyrics)).toBe(lyrics);
+    const sheet = '{c: Refrão}\n[G]Um verso [D]inventado\n\n[Em]Outro [C]verso';
+    expect(convertPastedChords(sheet)).toEqual({ format: 'chordpro', chordpro: sheet });
+  });
+});
+
+describe('linhas dobradas: quando NÃO mexer', () => {
+  it.each([
+    ['menos de 4 linhas com texto', 'um\n\ndois\n\ntrês'],
+    ['menos de 80% seguidas de vazia', 'um\n\ndois\n\ntrês\n\nquatro\ncinco\nseis'],
+  ])('%s', (_name, text) => {
+    expect(chordsOverLyricsToChordPro(text)).toBe(text);
+  });
+
+  it('a partir de 80% mexe: tira as vazias isoladas', () => {
+    expect(chordsOverLyricsToChordPro('um\n\ndois\n\ntrês\n\nquatro\n\ncinco\nseis')).toBe(
+      'um\ndois\ntrês\nquatro\ncinco\nseis',
+    );
   });
 });
