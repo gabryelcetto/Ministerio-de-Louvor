@@ -6,6 +6,7 @@ name: E2E (dados reais)
 
 on:
   pull_request:
+    paths-ignore: ['docs/**', '**/*.md']
   workflow_dispatch:
 
 concurrency:
@@ -138,14 +139,15 @@ jobs:
         env:
           BASE: http://127.0.0.1:5173
 
+      # Só em execução manual: as capturas pesam e ninguém as olha a cada PR.
       - name: Capturas do design (artefato)
-        if: always()
+        if: ${{ always() && github.event_name == 'workflow_dispatch' }}
         uses: actions/upload-artifact@v4
         with:
           name: capturas-design
           path: capturas-design
           if-no-files-found: ignore
-          retention-days: 30
+          retention-days: 3
 
       - name: Varredura das telas (3 perfis × celular/desktop)
         if: ${{ !cancelled() && steps.pw.outcome == 'success' }}
@@ -180,17 +182,33 @@ jobs:
           WRANGLER_SEND_METRICS: 'false'
 
       - name: Relatório de QA (prints e resultados)
-        if: always()
+        if: ${{ failure() }}
         uses: actions/upload-artifact@v4
         with:
           name: qa-output
           path: qa-output
           if-no-files-found: ignore
+          retention-days: 3
 
-      - name: Capturas, relatório e tipos
+      # Pequeno e sempre enviado: o arquivo gerado para commitar em src/types/database.types.ts.
+      - name: Tipos gerados (artefato)
         if: always()
+        run: |
+          mkdir -p tipos
+          cp e2e-output/database.types.generated.ts tipos/database.types.ts || true
+      - name: Enviar tipos
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tipos
+          path: tipos/database.types.ts
+          if-no-files-found: ignore
+          retention-days: 3
+
+      - name: Capturas, relatório e logs (só se falhar)
+        if: ${{ failure() }}
         uses: actions/upload-artifact@v4
         with:
           name: e2e-output
           path: e2e-output
-          retention-days: 14
+          retention-days: 3

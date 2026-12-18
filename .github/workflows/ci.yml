@@ -2,8 +2,10 @@ name: CI
 
 on:
   pull_request:
+    paths-ignore: ['docs/**', '**/*.md']
   push:
     branches: [main]
+    paths-ignore: ['docs/**', '**/*.md']
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -45,12 +47,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: node scripts/coverage-summary.mjs >> "$GITHUB_STEP_SUMMARY"
       - name: Relatório de cobertura (HTML)
-        if: ${{ !cancelled() }}
+        if: ${{ failure() }}
         uses: actions/upload-artifact@v4
         with:
           name: cobertura
           path: coverage
           if-no-files-found: ignore
+          retention-days: 3
       # Testes de arquitetura: src/lib sem React/Supabase, features só pela API pública, sem ciclos.
       - name: Arquitetura (dependency-cruiser)
         run: npm run test:arch
