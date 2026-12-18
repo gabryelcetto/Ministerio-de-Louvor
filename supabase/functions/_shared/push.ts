@@ -93,3 +93,23 @@ export function parseDispatchBody(body: unknown): string | null {
   const id = (body as { notification_id?: unknown }).notification_id;
   return typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id) ? id : null;
 }
+
+/** Preferências de aviso no celular (`notification_prefs`); ausente = quer receber. */
+export interface PushPrefs {
+  escala: boolean;
+  comunicados: boolean;
+  lembretes: boolean;
+}
+
+/** Grupo de cada tipo de notificação; os demais (suporte, uso do plano) sempre são enviados. */
+export function pushCategory(type: string): keyof PushPrefs | null {
+  if (type === 'announcement_reminder') return 'lembretes';
+  if (type === 'announcement') return 'comunicados';
+  if (type.startsWith('assignment_') || type === 'event_songs_updated') return 'escala';
+  return null;
+}
+
+export function allowsPush(type: string, prefs: PushPrefs | null | undefined): boolean {
+  const category = pushCategory(type);
+  return category === null || !prefs || prefs[category] !== false;
+}

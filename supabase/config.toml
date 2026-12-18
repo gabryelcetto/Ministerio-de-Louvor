@@ -94,3 +94,31 @@ CRON_SECRET = "env(CRON_SECRET)"
 [functions.send-push]
 enabled = true
 verify_jwt = false
+
+[functions.change-email]
+enabled = true
+verify_jwt = true
+
+[functions.admin-change-email]
+enabled = true
+verify_jwt = true
+
+[functions.revoke-sessions]
+enabled = true
+verify_jwt = true
+
+[functions.export-my-data]
+enabled = true
+verify_jwt = true
+
+[functions.delete-my-account]
+enabled = true
+verify_jwt = true
+
+[functions.transfer-ownership]
+enabled = true
+verify_jwt = true
+
+[functions.mfa-recovery]
+enabled = true
+verify_jwt = true

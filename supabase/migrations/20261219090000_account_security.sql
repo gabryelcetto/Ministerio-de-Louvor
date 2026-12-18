@@ -71,6 +71,7 @@ grant select, insert, update on public.notification_prefs to authenticated;
 grant select, delete on public.notification_prefs to service_role;
 grant select on public.data_requests to authenticated;
 grant select, insert on public.data_requests to service_role;
+grant insert on public.audit_logs to service_role;
 
 drop policy if exists "auth_events: a própria pessoa lê" on public.auth_events;
 create policy "auth_events: a própria pessoa lê"
