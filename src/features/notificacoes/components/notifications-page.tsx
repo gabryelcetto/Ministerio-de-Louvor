@@ -151,7 +151,7 @@ function NotificationRow({
         {item.title}
       </span>
       {item.body && <span className="text-sm text-muted-foreground">{item.body}</span>}
-      <time dateTime={item.created_at} className="text-xs text-muted-foreground">
+      <time dateTime={item.created_at} className="text-[0.8125rem] text-muted-foreground">
         {formatShortDate(item.created_at)} às {formatTime(item.created_at)}
       </time>
     </span>

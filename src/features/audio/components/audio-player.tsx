@@ -90,7 +90,7 @@ export function AudioPlayer({
             aria-label={`Posição em ${label}`}
             className="h-8 w-full accent-[var(--primary)]"
           />
-          <span className="text-xs text-muted-foreground tabular-nums">
+          <span className="text-[0.8125rem] text-muted-foreground tabular-nums">
             {formatDuration(time)} / {total ? formatDuration(total) : '—'}
           </span>
         </div>

@@ -508,8 +508,17 @@ async function edgeCases() {
     await edgeCase('Troca rápida de tom', browserName, '390x844', async ({ page, monitor }) => {
       await page.goto(`${BASE}/repertorio/${SONG}`);
       await settle(page);
+      // "Tom" abre a faixa no próprio rodapé; nas pontas (−5/+6) o botão desliga, então vai e volta.
+      await page
+        .getByRole('region', { name: 'Controles da música' })
+        .getByRole('button', { name: /^Tom [A-G]/ })
+        .click();
       const up = page.getByRole('button', { name: 'Subir meio tom', exact: true });
-      for (let i = 0; i < 24; i++) await up.click({ delay: 0 });
+      const down = page.getByRole('button', { name: 'Descer meio tom', exact: true });
+      for (let i = 0; i < 24; i++) {
+        const button = i % 12 < 6 ? up : down;
+        if (await button.isEnabled()) await button.click({ delay: 0 });
+      }
       await settle(page);
       const tom = new URL(page.url()).searchParams.get('tom');
       const errors = monitor.take().filter((e) => e.kind !== 'http');

@@ -48,7 +48,7 @@ export function PlanUsageCard() {
             )}
             <UsageBar label="Banco de dados" usage={usage.data.database} />
             <UsageBar label="Áudios" usage={usage.data.storage} />
-            <p className="text-xs text-muted-foreground">
+            <p className="text-[0.8125rem] text-muted-foreground">
               Se o banco passar do limite, o app para de salvar até liberar espaço. O que fazer:
               apague gravações de ensaio e áudios antigos e fale com o responsável técnico. Os
               administradores recebem uma notificação quando um dos dois chega a{' '}

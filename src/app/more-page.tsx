@@ -200,7 +200,7 @@ export function MorePage() {
                     {hint && <span className="text-caption text-muted-foreground">{hint}</span>}
                   </span>
                   {counts && newMessages > 0 && (
-                    <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-brand px-1.5 text-xs font-bold text-brand-ink">
+                    <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-brand px-1.5 text-[0.8125rem] font-bold text-brand-ink">
                       {newMessages}
                       <span className="sr-only">
                         {newMessages === 1 ? ' mensagem nova' : ' mensagens novas'}

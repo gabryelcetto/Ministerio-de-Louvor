@@ -32,7 +32,7 @@ export function ScreenHeader({
   return (
     <header
       className={cn(
-        'sticky top-0 z-30 -mx-4 mb-4 flex min-h-14 items-center gap-1 border-b bg-background/95 px-2 py-1.5 backdrop-blur md:-mx-8 md:px-6',
+        'sticky top-0 z-30 -mx-4 mb-4 flex min-h-14 items-center gap-1 border-b bg-background px-2 py-1.5 md:-mx-8 md:px-6',
         className,
       )}
     >

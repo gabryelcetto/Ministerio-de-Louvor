@@ -179,7 +179,7 @@ export function ChordsEditor({ songId, initial, onDone }: EditorProps) {
             className="font-mono text-sm leading-relaxed"
             autoFocus
           />
-          <p id={helpId} className="text-xs text-muted-foreground">
+          <p id={helpId} className="text-[0.8125rem] text-muted-foreground">
             Acorde entre colchetes antes da sílaba: <code>[G]Santo, [D]santo</code>. Tom:{' '}
             <code>{'{key: G}'}</code>. Seção: <code>{'{c: Refrão}'}</code>.
           </p>

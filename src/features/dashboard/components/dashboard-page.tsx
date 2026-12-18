@@ -162,7 +162,7 @@ function NextSchedule({ item }: { item: DashboardScheduleItem }) {
           aria-labelledby="proxima-escala"
           className="flex flex-col gap-3 rounded-xl border border-ink bg-ink p-5 text-surface dark:border-brand dark:bg-surface dark:text-ink"
         >
-          <p className="text-xs font-bold tracking-[0.06em] text-surface/75 uppercase dark:text-muted-foreground">
+          <p className="text-[0.8125rem] font-bold tracking-[0.06em] text-surface/75 uppercase dark:text-muted-foreground">
             Sua próxima escala
           </p>
           <h2 id="proxima-escala" className="text-[1.375rem] leading-tight font-extrabold">
@@ -289,7 +289,7 @@ function Attention({ items, total }: { items: Dashboard['attention']; total: num
 
 function IssueChip({ children }: { children: string }) {
   return (
-    <span className="rounded-md bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-text">
+    <span className="rounded-md bg-brand-soft px-2 py-0.5 text-[0.8125rem] font-semibold text-brand-text">
       {children}
     </span>
   );

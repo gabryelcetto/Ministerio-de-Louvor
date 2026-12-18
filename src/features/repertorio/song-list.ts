@@ -5,7 +5,7 @@
  */
 
 export type SongOrder = 'az' | 'recentes' | 'mais-tocadas' | 'sem-tocar';
-export type SongFilter = 'audio' | 'favoritas' | 'arquivadas';
+export type SongFilter = 'audio' | 'favoritas' | 'arquivadas' | 'proximo';
 
 export const ORDER_LABEL: Record<SongOrder, string> = {
   az: 'A–Z',
@@ -18,6 +18,7 @@ export const FILTER_LABEL: Record<SongFilter, string> = {
   audio: 'Com áudio',
   favoritas: 'Favoritas',
   arquivadas: 'Arquivadas',
+  proximo: 'Próximo culto',
 };
 
 export function parseOrder(value: string | null): SongOrder {
@@ -25,7 +26,7 @@ export function parseOrder(value: string | null): SongOrder {
 }
 
 export function parseFilter(value: string | null, canSeeArchived: boolean): SongFilter | null {
-  if (value === 'audio' || value === 'favoritas') return value;
+  if (value === 'audio' || value === 'favoritas' || value === 'proximo') return value;
   if (value === 'arquivadas' && canSeeArchived) return value;
   return null;
 }
@@ -79,9 +80,14 @@ export function sortSongs<T extends Sortable>(
 export function applyFilter<T extends { id: string }>(
   songs: readonly T[],
   filter: SongFilter | null,
-  sets: { withAudio?: ReadonlySet<string>; favorites?: ReadonlySet<string> },
+  sets: {
+    withAudio?: ReadonlySet<string>;
+    favorites?: ReadonlySet<string>;
+    nextService?: ReadonlySet<string>;
+  },
 ): T[] {
   if (filter === 'audio') return songs.filter((s) => sets.withAudio?.has(s.id));
   if (filter === 'favoritas') return songs.filter((s) => sets.favorites?.has(s.id));
+  if (filter === 'proximo') return songs.filter((s) => sets.nextService?.has(s.id));
   return [...songs];
 }

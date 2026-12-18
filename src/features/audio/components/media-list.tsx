@@ -143,6 +143,7 @@ export function MediaList({
         title="Apagar este áudio?"
         confirmLabel="Apagar"
         destructive
+        holdToConfirm
         busy={remove.isPending}
         onCancel={() => setPending(null)}
         onConfirm={() => {

@@ -22,13 +22,17 @@
   --ds-surface: #ffffff;
   --ds-ink: #17171a;
   --ds-muted: #5c5f66;
-  --ds-line: #e4e2dd;
+  /* Bordas com alpha: acompanham qualquer superfície. */
+  --ds-line: rgb(23 23 26 / 0.12);
   --ds-chip: #eeece7;
+  /* Superfície elevada (cartões dentro de cartões, dock). No claro, a sombra fica com a borda. */
+  --ds-raised: #f3f1ec;
   --ds-accent: #c2410c;
   --ds-accent-ink: #ffffff;
   --ds-accent-soft: #fdebdd;
   --ds-accent-text: #9a3412;
-  --ds-chord: #b4400b;
+  /* Acordes em dourado/âmbar: ≥ 5,4:1 sobre fundo, superfície, chip e destaque. */
+  --ds-chord: #855400;
   --ds-rec: #dc2626;
   --ds-rec-ring: #fecaca;
   color-scheme: light;
@@ -39,13 +43,15 @@
   --ds-surface: #1c1c20;
   --ds-ink: #f4f3ef;
   --ds-muted: #a3a3ab;
-  --ds-line: #2c2c32;
+  --ds-line: rgb(255 255 255 / 0.1);
   --ds-chip: #26262b;
+  /* No escuro, a profundidade vem de superfícies cada vez mais claras (sem sombra pesada). */
+  --ds-raised: #24242a;
   --ds-accent: #f97316;
   --ds-accent-ink: #121214;
   --ds-accent-soft: #3a2416;
   --ds-accent-text: #fdba74;
-  --ds-chord: #fb923c;
+  --ds-chord: #e8b04b; /* 8,7:1 sobre a superfície */
   --ds-rec: #ef4444;
   --ds-rec-ring: #4c1d1d;
   color-scheme: dark;
@@ -110,6 +116,7 @@
   --color-ink: var(--ds-ink);
   --color-line: var(--ds-line);
   --color-chip: var(--ds-chip);
+  --color-raised: var(--ds-raised);
   --color-brand: var(--ds-accent);
   --color-brand-ink: var(--ds-accent-ink);
   --color-brand-soft: var(--ds-accent-soft);
@@ -164,7 +171,7 @@
   font-weight: 700;
 }
 @utility section-label {
-  font-size: 0.75rem; /* 12px */
+  font-size: 0.8125rem; /* 13px */
   line-height: 1.3;
   font-weight: 700;
   text-transform: uppercase;
@@ -172,7 +179,7 @@
   color: var(--ds-muted);
 }
 @utility text-caption {
-  font-size: 0.75rem; /* 12px */
+  font-size: 0.8125rem; /* 13px */
   line-height: 1.35;
   font-weight: 500;
 }
@@ -194,6 +201,51 @@
   to {
     opacity: 0;
     transform: translate(calc(-50% + var(--spark-x)), calc(-50% + var(--spark-y)));
+  }
+}
+
+/* Movimento: 150–250 ms, ease-out, só transform/opacity (nada que force layout). Tudo some com
+   "reduzir movimento" (regra global mais abaixo). */
+@keyframes enter-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes save-pulse {
+  40% {
+    transform: scale(1.04);
+  }
+}
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+/* Entrada em sequência: o atraso vem de --i (0 a 7), 40 ms por item; passou disso, sem atraso. */
+@utility enter-seq {
+  animation: enter-up 200ms ease-out backwards;
+  animation-delay: calc(min(var(--i, 0), 7) * 40ms);
+}
+@utility save-pulse {
+  animation: save-pulse 220ms ease-out 1;
+}
+@utility skeleton {
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+  background-color: var(--ds-chip);
+}
+
+/* "Reduzir movimento" vale para o app inteiro: sem animações, sem transições e sem rolagem suave. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
   }
 }
 

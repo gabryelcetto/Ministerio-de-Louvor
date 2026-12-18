@@ -1,9 +1,18 @@
-import { ArchiveRestore, Headphones, Plus, Search, Star, Trash2 } from 'lucide-react';
+import {
+  ArchiveRestore,
+  CalendarDays,
+  Headphones,
+  Music,
+  Plus,
+  Search,
+  Star,
+  Trash2,
+  Video,
+} from 'lucide-react';
 import { FavoriteToggle } from './favorite-toggle';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
-import { KeyChip } from '@/components/common/key-chip';
-import { EmptyState, ErrorState, LoadingState } from '@/components/common/states';
+import { EmptyState, ErrorState } from '@/components/common/states';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { usePermission } from '@/features/auth';
@@ -15,9 +24,11 @@ import {
   useArchivedSongs,
   useFavorites,
   useSongCategories,
+  useSongListExtras,
   useSongSearch,
   useSongStats,
   useSongsWithAudio,
+  type SongListExtras,
   type SongListItem,
 } from '../api';
 import {
@@ -97,20 +108,37 @@ export function SongsPage() {
   const withAudio = useSongsWithAudio();
   const favorites = useFavorites();
   const stats = useSongStats();
+  const extras = useSongListExtras();
   const shown = songs.data
     ? sortSongs(
-        applyFilter(songs.data, filter, { withAudio: withAudio.data, favorites: favorites.data }),
+        applyFilter(songs.data, filter, {
+          withAudio: withAudio.data,
+          favorites: favorites.data,
+          nextService: extras.data?.nextService?.songIds,
+        }),
         order,
         stats.data,
       )
     : [];
+  // "Próximo culto" é um chip da fileira principal; aqui ficam os demais filtros.
   const filterOptions: SongFilter[] = canArchive
     ? ['audio', 'favoritas', 'arquivadas']
     : ['audio', 'favoritas'];
+  const nextCount = extras.data?.nextService?.songIds.size ?? 0;
 
   return (
-    <section className="mx-auto flex max-w-[45rem] flex-col gap-4">
-      <h1 className="text-screen-title">Repertório</h1>
+    <section className="mx-auto flex max-w-[45rem] flex-col gap-4 pb-16 md:pb-0">
+      <div className="-order-2 flex items-center justify-between gap-3">
+        <h1 className="text-screen-title">Repertório</h1>
+        {canAdd && (
+          <Button asChild size="lg" className="rounded-full">
+            <Link to="/repertorio/nova" data-tour="repertorio-nova" aria-label="Nova música">
+              <Plus aria-hidden="true" />
+              Nova
+            </Link>
+          </Button>
+        )}
+      </div>
 
       {deleted && <DeletedSongNotice deleted={deleted} onDismiss={() => setDeleted(null)} />}
       {/* Fora da lista: continua montado quando a música sai dela. */}
@@ -127,22 +155,6 @@ export function SongsPage() {
           }}
         />
       )}
-
-      <div data-tour="repertorio-busca" className="relative">
-        <Search
-          aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground"
-        />
-        <Input
-          type="search"
-          inputMode="search"
-          aria-label="Buscar música"
-          placeholder="Buscar música ou artista"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          className="h-12 pl-11 text-base"
-        />
-      </div>
 
       <div data-tour="repertorio-filtros" className="flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-2 text-sm font-semibold">
@@ -167,10 +179,10 @@ export function SongsPage() {
               aria-pressed={filter === value}
               onClick={() => setParam('filtro', filter === value ? null : value)}
               className={cn(
-                'inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 filter === value
-                  ? 'bg-brand-soft text-brand-text'
-                  : 'bg-chip text-foreground hover:bg-muted',
+                  ? 'border-foreground bg-foreground font-semibold text-background'
+                  : 'bg-card text-foreground hover:bg-muted',
               )}
             >
               {value === 'audio' && <Headphones aria-hidden="true" className="size-4" />}
@@ -181,37 +193,40 @@ export function SongsPage() {
         </div>
       </div>
 
-      {!archivedView && categories.data && categories.data.length > 0 && (
-        // Rolagem horizontal: as categorias não quebram linha no celular.
+      {!archivedView && (
+        // Rolagem horizontal: os chips não quebram linha no celular.
         <div
           role="group"
           aria-label="Filtrar por categoria"
           className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:px-0"
         >
-          {[null, ...categories.data].map((value) => {
-            const active = category === value;
-            return (
-              <button
-                key={value ?? 'todas'}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setCategory(value)}
-                className={cn(
-                  'inline-flex min-h-11 shrink-0 items-center rounded-lg px-4 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  active
-                    ? 'bg-brand-soft text-brand-text'
-                    : 'bg-chip text-foreground hover:bg-muted',
-                )}
-              >
-                {value ?? 'Todas'}
-              </button>
-            );
-          })}
+          <FilterChip
+            active={!category && filter !== 'proximo'}
+            onClick={() => {
+              setCategory(null);
+              if (filter === 'proximo') setParam('filtro', null);
+            }}
+          >
+            Todas
+          </FilterChip>
+          {nextCount > 0 && (
+            <FilterChip
+              active={filter === 'proximo'}
+              onClick={() => setParam('filtro', filter === 'proximo' ? null : 'proximo')}
+            >
+              Próximo culto
+            </FilterChip>
+          )}
+          {(categories.data ?? []).map((value) => (
+            <FilterChip key={value} active={category === value} onClick={() => setCategory(value)}>
+              {value}
+            </FilterChip>
+          ))}
         </div>
       )}
 
       {songs.isPending ? (
-        <LoadingState label="Carregando músicas…" />
+        <ListSkeleton />
       ) : songs.isError ? (
         <ErrorState onRetry={() => void songs.refetch()} />
       ) : shown.length === 0 ? (
@@ -232,13 +247,16 @@ export function SongsPage() {
           </p>
           <ul
             aria-label="Músicas"
-            className={cn(
-              'flex flex-col divide-y divide-line overflow-hidden rounded-xl border bg-card',
-              songs.isPlaceholderData && 'opacity-60',
-            )}
+            className={cn('flex flex-col gap-2', songs.isPlaceholderData && 'opacity-60')}
           >
             {shown.map((song, index) => (
-              <li key={song.id} data-tour={index === 0 ? 'repertorio-lista' : undefined}>
+              <li
+                key={song.id}
+                data-tour={index === 0 ? 'repertorio-lista' : undefined}
+                // Entrada em sequência (40 ms por cartão) só nos 8 primeiros.
+                className={index < 8 ? 'enter-seq' : undefined}
+                style={index < 8 ? ({ '--i': index } as React.CSSProperties) : undefined}
+              >
                 {archivedView ? (
                   <ArchivedRow
                     song={song}
@@ -254,6 +272,7 @@ export function SongsPage() {
                     hasAudio={withAudio.data?.has(song.id) ?? false}
                     favorite={favorites.data?.has(song.id) ?? false}
                     stat={stats.data?.get(song.id)}
+                    extras={extras.data}
                   />
                 )}
               </li>
@@ -262,20 +281,78 @@ export function SongsPage() {
         </>
       )}
 
-      {canAdd && (
-        // Botão flutuante, acima da barra de baixo no celular.
-        <Button
-          asChild
-          size="lg"
-          className="fixed right-4 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-30 rounded-full px-5 shadow-lg md:right-8 md:bottom-8"
-        >
-          <Link to="/repertorio/nova" data-tour="repertorio-nova">
-            <Plus aria-hidden="true" />
-            Nova música
-          </Link>
-        </Button>
-      )}
+      <div
+        data-tour="repertorio-busca"
+        className="fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 md:static md:inset-auto md:-order-1"
+      >
+        <Search
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground"
+        />
+        <Input
+          type="search"
+          inputMode="search"
+          aria-label="Buscar música"
+          placeholder="Buscar música ou artista"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          className="h-12 rounded-full bg-raised pl-11 text-base"
+        />
+      </div>
     </section>
+  );
+}
+
+function FilterChip({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        'inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm font-medium whitespace-nowrap transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        active
+          ? 'border-foreground bg-foreground font-semibold text-background'
+          : 'bg-card text-foreground hover:bg-muted',
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Esqueleto da lista: mesmos cartões, sem texto (o leitor de tela ouve "Carregando"). */
+function ListSkeleton() {
+  return (
+    <div
+      role="status"
+      data-loading
+      aria-label="Carregando músicas…"
+      className="flex flex-col gap-2"
+    >
+      <span className="sr-only">Carregando músicas…</span>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <div
+          key={i}
+          aria-hidden="true"
+          className="flex items-center gap-3 rounded-[1.25rem] border bg-card p-3"
+        >
+          <div className="skeleton size-14 rounded-[0.5rem]" />
+          <div className="flex flex-1 flex-col gap-2">
+            <div className="skeleton h-4 w-3/5 rounded-md" />
+            <div className="skeleton h-3.5 w-2/5 rounded-md" />
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -284,37 +361,74 @@ function SongListRow({
   hasAudio,
   favorite,
   stat,
+  extras,
 }: {
   song: SongListItem;
   hasAudio: boolean;
   favorite: boolean;
   stat: SongStat | undefined;
+  extras: SongListExtras | undefined;
 }) {
   const key = song.official_key ?? song.original_key;
   const played = stat?.lastPlayedAt ? `tocada ${relativeAgo(stat.lastPlayedAt)}` : null;
+  const hasChords = extras?.withChords.has(song.id) ?? false;
+  const hasVideo = extras?.withVideo.has(song.id) ?? false;
+  const inNext = extras?.nextService?.songIds.has(song.id) ?? false;
   return (
-    <div className="flex items-center">
+    <div className="flex items-center rounded-[1.25rem] border bg-card">
       <Link
         to={`/repertorio/${song.id}`}
-        className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-3 pr-2 pl-4 transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+        className="flex min-h-[4.75rem] min-w-0 flex-1 items-center gap-3 rounded-[1.25rem] p-3 transition-colors duration-150 ease-out hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
+        <span className="flex size-14 shrink-0 flex-col items-center justify-center rounded-[0.5rem] bg-raised leading-tight">
+          <span className="sr-only">
+            {song.official_key ? LABELS.officialKey : 'Tom original'}:{' '}
+          </span>
+          <span
+            className={cn(
+              'font-mono text-lg font-bold',
+              key ? 'text-chord' : 'text-muted-foreground',
+            )}
+          >
+            {key ?? '?'}
+          </span>
+          <span aria-hidden="true" className="text-[0.8125rem] text-muted-foreground">
+            tom
+          </span>
+        </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="truncate font-semibold">{song.title}</span>
           {(song.artist || played) && (
-            <span className="truncate text-sm text-muted-foreground">
+            <span className="truncate text-[0.8125rem] text-muted-foreground">
               {[song.artist, played].filter(Boolean).join(' · ')}
             </span>
           )}
+          <span className="mt-0.5 flex items-center gap-3 text-[0.8125rem] text-muted-foreground">
+            {hasChords && (
+              <span className="inline-flex items-center gap-1">
+                <Music aria-hidden="true" className="size-3.5" />
+                Cifra
+              </span>
+            )}
+            {hasAudio && (
+              <span className="inline-flex items-center gap-1">
+                <Headphones aria-hidden="true" className="size-3.5" />
+                <span className="sr-only">Tem áudio de referência: </span>Áudio
+              </span>
+            )}
+            {hasVideo && (
+              <span className="inline-flex items-center gap-1">
+                <Video aria-hidden="true" className="size-3.5" />
+                Vídeo
+              </span>
+            )}
+          </span>
         </span>
-        {hasAudio && (
-          <Headphones
-            aria-label="Tem áudio de referência"
-            role="img"
-            className="size-4 shrink-0 text-muted-foreground"
-          />
-        )}
-        {key && (
-          <KeyChip value={key} label={song.official_key ? LABELS.officialKey : 'Tom original'} />
+        {inNext && extras?.nextService && (
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-chip px-2 py-1 text-[0.8125rem] font-semibold">
+            <CalendarDays aria-hidden="true" className="size-3.5" />
+            {extras.nextService.weekday}
+          </span>
         )}
       </Link>
       <FavoriteToggle songId={song.id} title={song.title} favorite={favorite} />

@@ -42,3 +42,12 @@ export function isMainScreen(pathname: string): boolean {
   const clean = pathname.replace(/\/+$/, '') || '/';
   return (PRIMARY_PATHS as readonly string[]).includes(clean);
 }
+
+/**
+ * Tela da música ("modo tocar"): o rodapé dela ocupa o lugar da barra de baixo, como no design.
+ * Vale para /repertorio/<id>; "nova" e "historico" são telas comuns.
+ */
+export function hidesBottomNav(pathname: string): boolean {
+  const clean = pathname.replace(/\/+$/, '');
+  return /^\/repertorio\/(?!nova$)[^/]+$/.test(clean);
+}

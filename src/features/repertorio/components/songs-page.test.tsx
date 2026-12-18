@@ -23,12 +23,10 @@ describe('Repertório', () => {
     const [first, second] = within(list).getAllByRole('link');
     expect(first!.getAttribute('href')).toBe(`/repertorio/${SONG_ID}`);
     expect(within(first!).getByText('Hinário')).toBeTruthy();
-    expect(
-      await within(first!).findByRole('img', { name: 'Tem áudio de referência' }),
-    ).toBeTruthy();
+    expect(await within(first!).findByText(/Tem áudio de referência/)).toBeTruthy();
     expect(first!.textContent).toContain('Tom oficial: A');
     expect(second!.getAttribute('href')).toBe(`/repertorio/${SONG2_ID}`);
-    expect(within(second!).queryByRole('img')).toBeNull();
+    expect(within(second!).queryByText(/Tem áudio de referência/)).toBeNull();
     expect(screen.getByText('2 músicas')).toBeTruthy();
   });
 

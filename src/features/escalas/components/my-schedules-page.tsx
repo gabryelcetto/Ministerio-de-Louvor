@@ -177,7 +177,7 @@ function ScheduleList({ items }: { items: MyScheduleItem[] }) {
               {functions.map((fn) => (
                 <span
                   key={fn}
-                  className="rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground"
+                  className="rounded-md bg-secondary px-2 py-0.5 text-[0.8125rem] font-medium text-secondary-foreground"
                 >
                   {fn}
                 </span>
@@ -277,7 +277,7 @@ function OverviewCard({ row }: { row: ScheduleOverview & { issues: string[] } })
           {row.issues.map((issue) => (
             <span
               key={issue}
-              className="inline-flex items-center gap-1 rounded-md bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-text"
+              className="inline-flex items-center gap-1 rounded-md bg-brand-soft px-2 py-0.5 text-[0.8125rem] font-semibold text-brand-text"
             >
               <AlertTriangle aria-hidden="true" className="size-3.5" />
               {issue}

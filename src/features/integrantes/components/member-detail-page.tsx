@@ -124,17 +124,20 @@ function MemberView({ member, canViewContacts }: { member: Member; canViewContac
             )}
             <span className="flex flex-wrap gap-1.5">
               {role && (
-                <span className="rounded-md bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">
+                <span className="rounded-md bg-primary px-2 py-0.5 text-[0.8125rem] font-semibold text-primary-foreground">
                   {role}
                 </span>
               )}
               {member.sections.map((s) => (
-                <span key={s} className="rounded-md border px-2 py-0.5 text-xs font-medium">
+                <span
+                  key={s}
+                  className="rounded-md border px-2 py-0.5 text-[0.8125rem] font-medium"
+                >
                   {SECTION_BADGE[s]}
                 </span>
               ))}
               {!member.active && (
-                <span className="rounded-md bg-chip px-2 py-0.5 text-xs font-semibold">
+                <span className="rounded-md bg-chip px-2 py-0.5 text-[0.8125rem] font-semibold">
                   Inativo
                 </span>
               )}

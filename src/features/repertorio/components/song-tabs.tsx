@@ -58,7 +58,7 @@ export function SongTabs({
         data-tour="musica-abas"
         aria-label="Conteúdo da música"
         onKeyDown={onKeyDown}
-        className="grid grid-cols-4 rounded-xl bg-chip p-1"
+        className="grid grid-cols-4 gap-1 rounded-[0.875rem] border bg-card p-1"
       >
         {SONG_PAGE_TABS.map((value) => {
           const selected = tab === value;
@@ -78,8 +78,10 @@ export function SongTabs({
               tabIndex={selected ? 0 : -1}
               onClick={() => onChange(value)}
               className={cn(
-                'min-h-11 min-w-0 rounded-lg px-1 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                selected ? 'bg-card shadow-sm' : 'text-muted-foreground hover:text-foreground',
+                'min-h-11 min-w-0 rounded-[0.625rem] px-1 text-sm font-semibold transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                selected
+                  ? 'bg-chip text-foreground'
+                  : 'text-muted-foreground hover:text-foreground',
               )}
             >
               {LABELS[value]}

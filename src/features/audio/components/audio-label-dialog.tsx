@@ -74,7 +74,7 @@ export function AudioLabelDialog({
               {problem}
             </p>
           ) : (
-            <p id={`${id}-dica`} className="text-xs text-muted-foreground">
+            <p id={`${id}-dica`} className="text-[0.8125rem] text-muted-foreground">
               Opcional, até {LABEL_MAX} caracteres. Deixe em branco para ficar sem nome.
             </p>
           )}

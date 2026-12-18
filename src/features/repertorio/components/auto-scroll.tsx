@@ -1,9 +1,8 @@
-import { Pause, Play } from 'lucide-react';
+import { ChevronsDown, Pause } from 'lucide-react';
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { Button } from '@/components/ui/button';
 import { pxPerSecond, scrollStep } from '@/lib/auto-scroll';
 import { readScrollSpeed } from '@/lib/reading-prefs';
-import { cn } from '@/lib/utils';
+import { DockTool } from './dock-tool';
 
 /** Teclas que rolam a página: quem as usa assume a rolagem. */
 const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
@@ -13,14 +12,7 @@ const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home
  * controles. Rolagem direta, sem animação (vale também com "reduzir movimento"). A velocidade
  * vem da preferência guardada no aparelho (aba Detalhes) e é lida a cada vez que começa.
  */
-export function AutoScroll({
-  endRef,
-  fill = false,
-}: {
-  endRef: RefObject<HTMLElement | null>;
-  /** Sem outra coisa na linha, o botão ocupa toda a largura. */
-  fill?: boolean;
-}) {
+export function AutoScroll({ endRef }: { endRef: RefObject<HTMLElement | null> }) {
   const controls = useRef<HTMLDivElement>(null);
   const [running, setRunning] = useState(false);
 
@@ -66,17 +58,21 @@ export function AutoScroll({
       ref={controls}
       role="group"
       aria-label="Rolagem automática"
-      className={cn('flex shrink-0', fill && 'flex-1')}
+      className="flex min-w-14 flex-1 items-stretch"
     >
-      <Button
-        type="button"
-        variant={running ? 'default' : 'outline'}
-        className={cn('h-11 min-w-24', fill && 'w-full')}
+      <DockTool
+        label={running ? 'Parar' : 'Rolar'}
+        active={running}
+        className="w-full"
         onClick={() => setRunning((v) => !v)}
-      >
-        {running ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
-        {running ? 'Parar' : 'Rolar'}
-      </Button>
+        symbol={
+          running ? (
+            <Pause aria-hidden="true" className="size-5" />
+          ) : (
+            <ChevronsDown aria-hidden="true" className="size-5" />
+          )
+        }
+      />
     </div>
   );
 }

@@ -109,6 +109,64 @@ export function useSongsWithAudio() {
   });
 }
 
+/**
+ * Dados leves para os cartões da lista (ícones de cifra/vídeo e selo do próximo culto), em 3
+ * consultas pequenas para a lista inteira, em vez de uma por música.
+ */
+export interface SongListExtras {
+  withChords: ReadonlySet<string>;
+  withVideo: ReadonlySet<string>;
+  /** Músicas do próximo culto agendado e o dia da semana dele ("Domingo"); null se não houver. */
+  nextService: { songIds: ReadonlySet<string>; weekday: string } | null;
+}
+
+function weekdayLabel(iso: string): string {
+  const name = new Intl.DateTimeFormat('pt-BR', {
+    weekday: 'long',
+    timeZone: 'America/Sao_Paulo',
+  }).format(new Date(iso));
+  return name.charAt(0).toUpperCase() + name.slice(1).replace(/-feira$/, '');
+}
+
+export async function fetchSongListExtras(): Promise<SongListExtras> {
+  const [chords, links, next] = await Promise.all([
+    supabase.from('song_chords').select('song_id'),
+    supabase.from('song_links').select('song_id, platform'),
+    supabase
+      .from('events')
+      .select('starts_at, event_songs(song_id)')
+      .eq('type', 'culto')
+      .eq('status', 'scheduled')
+      .gte('starts_at', new Date().toISOString())
+      .order('starts_at')
+      .limit(1),
+  ]);
+  if (chords.error) throw chords.error;
+  if (links.error) throw links.error;
+  if (next.error) throw next.error;
+  const event = next.data[0];
+  return {
+    withChords: new Set(chords.data.map((r) => r.song_id)),
+    withVideo: new Set(links.data.filter((r) => r.platform === 'youtube').map((r) => r.song_id)),
+    nextService: event
+      ? {
+          songIds: new Set(
+            event.event_songs.map((r) => r.song_id).filter((id): id is string => !!id),
+          ),
+          weekday: weekdayLabel(event.starts_at),
+        }
+      : null,
+  };
+}
+
+export function useSongListExtras() {
+  return useQuery({
+    queryKey: ['songs', 'list-extras'],
+    queryFn: fetchSongListExtras,
+    staleTime: 5 * 60_000,
+  });
+}
+
 // ---------------------------------------------------------------------------------------------
 // Fase G (item 8): contagens, "Tocada em", favoritas e arquivadas.
 // ---------------------------------------------------------------------------------------------

@@ -110,7 +110,7 @@ function ActivityContent() {
                         {item.songTitle ?? 'Música removida'}
                       </span>
                       <span className="text-sm">{text}</span>
-                      <span className="text-xs text-muted-foreground">
+                      <span className="text-[0.8125rem] text-muted-foreground">
                         {item.actorName ?? 'sistema'} · {formatShortDate(item.occurredAt)} às{' '}
                         {formatTime(item.occurredAt)}
                       </span>

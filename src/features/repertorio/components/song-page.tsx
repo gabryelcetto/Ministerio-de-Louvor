@@ -15,6 +15,7 @@ import { TourHelpButton } from '@/features/tour';
 import { useWakeLock } from '@/hooks/use-wake-lock';
 import { shortestSemitones } from '@/lib/audio/semitones';
 import { LABELS } from '@/lib/messages';
+import { cn } from '@/lib/utils';
 import {
   isSongTab,
   nextTextSize,
@@ -37,6 +38,7 @@ import { SongDetailsPanel } from './song-details-panel';
 import { SongListenPanel } from './song-listen-panel';
 import { buildSongMenu, type SongEditing } from './song-menu';
 import { SongPlayer } from './song-player';
+import { SongBadges } from './song-badges';
 import { SongPlayDock } from './song-play-dock';
 import { SongSequenceNav } from './song-sequence-nav';
 import { ChordsPanel, LyricsPanel } from './song-sheet';
@@ -334,7 +336,12 @@ function SongView({ song }: { song: SongDetail }) {
         <p
           role="status"
           aria-live="polite"
-          className="text-sm font-semibold text-brand-text empty:hidden"
+          className={cn(
+            'text-sm font-semibold text-brand-text empty:hidden',
+            // Pulso único ao salvar (a chave faz a animação rodar de novo a cada aviso).
+            notice && 'save-pulse',
+          )}
+          key={notice ?? 'sem-aviso'}
         >
           {notice}
         </p>
@@ -347,12 +354,20 @@ function SongView({ song }: { song: SongDetail }) {
             // O player aberto continua à vista (e tocando) nas outras abas; a escolha do link
             // só aparece em "Ouvir".
             above={
-              <SongPlayer
-                links={links}
-                title={song.title}
-                canManage={canManageSongs}
-                showPicker={tab === 'ouvir'}
-              />
+              <>
+                <SongBadges
+                  shownKey={shownKey}
+                  isOfficial={Boolean(song.official_key) && semitones === officialSemitones}
+                  originalKey={song.original_key}
+                  bpm={null}
+                />
+                <SongPlayer
+                  links={links}
+                  title={song.title}
+                  canManage={canManageSongs}
+                  showPicker={tab === 'ouvir'}
+                />
+              </>
             }
             panels={{
               cifra: (
@@ -398,7 +413,7 @@ function SongView({ song }: { song: SongDetail }) {
         </div>
 
         {/* Espaço para o dock fixo não cobrir o fim da página. */}
-        {editing === null && <div aria-hidden="true" className="h-48" />}
+        {editing === null && <div aria-hidden="true" className="h-72" />}
       </section>
 
       {following && (
@@ -416,6 +431,7 @@ function SongView({ song }: { song: SongDetail }) {
       {editing === null && (
         <SongPlayDock
           baseKey={baseKey}
+          originalKey={song.original_key}
           semitones={semitones}
           shownKey={shownKey}
           officialKey={song.official_key}
@@ -424,6 +440,8 @@ function SongView({ song }: { song: SongDetail }) {
           size={size}
           onSize={cycleSize}
           endRef={sheetRef}
+          onFollow={openFollow}
+          canFollow={Boolean(song.chords?.trim() || song.lyrics?.trim())}
         />
       )}
     </SongAudioProvider>

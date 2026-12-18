@@ -180,7 +180,7 @@ describe('lista de áudios: renomear e apagar', () => {
 
     await user.click(await screen.findByRole('button', { name: /^Apagar / }));
     const confirm = await screen.findByRole('dialog', { name: 'Apagar este áudio?' });
-    await user.click(within(confirm).getByRole('button', { name: 'Apagar' }));
+    await user.dblClick(within(confirm).getByRole('button', { name: 'Apagar' }));
     expect(await screen.findByText('Nenhum áudio de referência ainda.')).toBeTruthy();
   });
 
