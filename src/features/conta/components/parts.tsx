@@ -39,7 +39,7 @@ export function Field({
 export function Problem({ error }: { error: unknown }) {
   if (!error) return null;
   return (
-    <p role="alert" className="text-sm text-destructive">
+    <p role="alert" className="entra text-sm text-destructive">
       {friendlyError(error)}
     </p>
   );

@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useId, useState } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { z } from 'zod';
@@ -13,6 +13,7 @@ import { signIn } from '../api';
 import { useSession } from '../session-context';
 import { useSystemThemeWhileMounted } from '@/hooks/use-theme';
 import { friendlyError } from '@/lib/errors';
+import { shake } from '@/lib/motion';
 import { formatDuration, MESSAGES } from '@/lib/messages';
 import { EdgeFunctionError } from '@/services/edge-function';
 import { useLoginWait } from '../hooks/use-login-wait';
@@ -49,7 +50,7 @@ export function LoginPage() {
 
   if (!loading && session) return <Navigate to={from} replace />;
 
-  const onSubmit = handleSubmit(async ({ email, password }) => {
+  const submit = async ({ email, password }: FormValues, form: HTMLFormElement) => {
     if (locked) return;
     setFormError(null);
     setNotice(null);
@@ -64,8 +65,16 @@ export function LoginPage() {
       } else {
         setFormError(message);
       }
+      shake(form);
     }
-  });
+  };
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    const form = event.currentTarget;
+    void handleSubmit(
+      (values) => submit(values, form),
+      () => shake(form),
+    )(event);
+  };
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center p-4">
@@ -111,7 +120,10 @@ export function LoginPage() {
               )}
             </div>
             {formError && (
-              <p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+              <p
+                role="alert"
+                className="entra rounded-md bg-destructive/10 p-3 text-sm text-destructive"
+              >
                 {formError}
               </p>
             )}

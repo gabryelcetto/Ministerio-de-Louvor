@@ -100,7 +100,7 @@ export function OverflowMenu({
           role="menu"
           aria-label={label}
           onKeyDown={onKeyDown}
-          className="absolute top-full right-0 z-40 mt-1 flex w-64 flex-col gap-0.5 rounded-xl border bg-card p-1.5 text-card-foreground shadow-lg"
+          className="entra absolute top-full right-0 z-40 mt-1 flex w-64 flex-col gap-0.5 rounded-xl border bg-card p-1.5 text-card-foreground shadow-lg"
         >
           {items.map(({ label: text, icon: Icon, onSelect, to, destructive }) => (
             <li key={text} role="none">

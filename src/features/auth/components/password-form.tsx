@@ -1,12 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useId } from 'react';
+import { useId, type FormEvent } from 'react';
 import { useForm, useWatch, type Resolver } from 'react-hook-form';
 import { z } from 'zod';
 import { FormError } from '@/components/common/form-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { shake } from '@/lib/motion';
 import { newPasswordSchema, PASSWORD_HINT, passwordProblems } from '@/lib/password';
 import { changePassword } from '../api';
 
@@ -54,6 +55,15 @@ export function PasswordForm({
     },
   });
 
+  // Senha curta, diferente da repetida ou recusada pelo servidor: o formulário abana.
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    const form = event.currentTarget;
+    void handleSubmit(
+      (values) => save.mutate(values, { onError: () => shake(form) }),
+      () => shake(form),
+    )(event);
+  };
+
   const password = useWatch({ control, name: 'password' });
   const pending = password ? passwordProblems(password) : [];
 
@@ -89,7 +99,7 @@ export function PasswordForm({
   };
 
   return (
-    <form noValidate onSubmit={handleSubmit((v) => save.mutate(v))} className="flex flex-col gap-4">
+    <form noValidate onSubmit={submit} className="flex flex-col gap-4">
       {askCurrent && field('current', 'Senha atual', 'current-password')}
       {field('password', 'Nova senha', 'new-password', PASSWORD_HINT)}
       {password && pending.length > 0 && !errors.password && (

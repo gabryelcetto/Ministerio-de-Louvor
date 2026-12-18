@@ -1,7 +1,8 @@
 import { Captions, Minus, Plus } from 'lucide-react';
-import { useState, type ReactNode, type RefObject } from 'react';
+import { useRef, useState, type ReactNode, type RefObject } from 'react';
 import { SongAudioBar, useSongAudio } from '@/features/audio';
 import { formatSpeed } from '@/lib/audio/semitones';
+import { useHideOnScroll } from '@/hooks/use-hide-on-scroll';
 import { TEXT_SIZES, type TextSizeIndex } from '@/lib/reading-prefs';
 import { tick } from '@/lib/motion';
 import { cn } from '@/lib/utils';
@@ -35,6 +36,7 @@ export function SongPlayDock({
   endRef,
   onFollow,
   canFollow,
+  hideOnScroll = false,
 }: {
   baseKey: string | null;
   /** Tom original da música (a faixa mostra a diferença para ele). */
@@ -52,10 +54,14 @@ export function SongPlayDock({
   onFollow: () => void;
   /** Há letra ou cifra para acompanhar? */
   canFollow: boolean;
+  /** Na aba Cifra: sai da frente ao rolar para baixo. */
+  hideOnScroll?: boolean;
 }) {
   const audio = useSongAudio();
   const hasAudio = Boolean(audio?.selected?.url);
   const [tomOpen, setTomOpen] = useState(false);
+  const dockRef = useRef<HTMLDivElement>(null);
+  const hidden = useHideOnScroll(dockRef, hideOnScroll);
 
   // Sem tom-base (música só com letra) não há faixa de tons: "Tom" fica sem função.
   const reference = originalKey ?? baseKey;
@@ -131,10 +137,15 @@ export function SongPlayDock({
 
   return (
     <div
+      ref={dockRef}
       role="region"
       aria-label="Controles da música"
       data-dock
-      className="fixed inset-x-0 bottom-0 z-30 rounded-t-[1.25rem] border-t bg-card px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:left-60"
+      data-hidden={hidden || undefined}
+      className={cn(
+        'fixed inset-x-0 bottom-0 z-30 rounded-t-[1.25rem] border-t bg-card px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out md:left-60',
+        hidden && 'translate-y-full',
+      )}
     >
       <div className="mx-auto flex max-w-3xl flex-col gap-2">
         {/* O SongAudioBar fica sempre no MESMO lugar da árvore: trocar de posição remontaria o

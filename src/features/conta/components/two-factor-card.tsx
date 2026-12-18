@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
+import { shake } from '@/lib/motion';
 import {
   disableTotp,
   enrollTotp,
@@ -42,9 +43,10 @@ export function TwoFactorCard() {
     },
   });
 
-  const submitCode = (event: FormEvent) => {
+  const submitCode = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (enroll.data) confirm.mutate(enroll.data.factorId);
+    const form = event.currentTarget;
+    if (enroll.data) confirm.mutate(enroll.data.factorId, { onError: () => shake(form) });
   };
   const submitGenerate = (event: FormEvent) => {
     event.preventDefault();

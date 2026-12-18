@@ -150,6 +150,7 @@ export function SongPlayer({
       {/* Só o player e os botões dele ficam presos no topo: o resto rola e não cobre a cifra. */}
       <section
         aria-label="Onde ouvir"
+        data-player-open={open || undefined}
         className={cn(
           !media && 'hidden',
           open && 'sticky top-14 z-20 rounded-xl border bg-card p-2 shadow-md',
