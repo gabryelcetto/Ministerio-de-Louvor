@@ -8,3 +8,4 @@ export { useSongAudio } from './song-audio';
 export { removeAudioFiles } from './api';
 export { useAudioEngine } from './use-audio-engine';
 export { mediaTitle, type MediaItem } from './api';
+export { KEY_FAILURE_MESSAGES } from './use-key-analysis';

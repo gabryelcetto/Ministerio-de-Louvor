@@ -29,7 +29,7 @@ import {
   type TextSizeIndex,
 } from '@/lib/reading-prefs';
 import { useFavorites, useSong, type SongDetail } from '../api';
-import { currentKey, normalizeSemitones, semitonesTo, sheetBaseKey } from '../song-key';
+import { chartInfo, currentKey, normalizeSemitones, semitonesTo, sheetBaseKey } from '../song-key';
 import { FollowMode } from '../follow/follow-mode';
 import { FavoriteToggle } from './favorite-toggle';
 import { DeleteSongDialog } from './delete-song-dialog';
@@ -141,6 +141,17 @@ function SongView({ song }: { song: SongDetail }) {
       : officialSemitones
     : normalizeSemitones(Number(params.get('st')) || 0);
   const shownKey = currentKey(baseKey, semitones);
+  // Vídeo aberto com tom conhecido: a cifra mostra o tom do vídeo; um toque volta ao do culto.
+  const [videoKey, setVideoKey] = useState<string | null>(null);
+  // "Voltar ao tom do culto" vale para este vídeo até ele fechar.
+  const [offFor, setOffFor] = useState<string | null>(null);
+  const followVideo = videoKey !== null && offFor !== videoKey;
+  const sheetSemitones =
+    videoKey && followVideo && baseKey ? semitonesTo(baseKey, videoKey) : semitones;
+  const onVideoKey = (key: string | null) => {
+    setVideoKey(key);
+    if (key === null) setOffFor(null);
+  };
   const followSemitones = shortestSemitones(song.original_key ?? baseKey, shownKey);
 
   const update = (changes: Record<string, string | null>) =>
@@ -359,13 +370,18 @@ function SongView({ song }: { song: SongDetail }) {
                   shownKey={shownKey}
                   isOfficial={Boolean(song.official_key) && semitones === officialSemitones}
                   originalKey={song.original_key}
-                  bpm={null}
                 />
                 <SongPlayer
                   links={links}
                   title={song.title}
                   canManage={canManageSongs}
                   showPicker={tab === 'ouvir'}
+                  songId={song.id}
+                  chart={chartInfo(song.chords, song.original_key)}
+                  churchKey={shownKey}
+                  followVideo={followVideo}
+                  onVideoKey={onVideoKey}
+                  onToggleFollowVideo={() => setOffFor(followVideo ? videoKey : null)}
                 />
               </>
             }
@@ -374,7 +390,7 @@ function SongView({ song }: { song: SongDetail }) {
                 <ChordsPanel
                   song={song}
                   editing={editing === 'cifra'}
-                  semitones={semitones}
+                  semitones={sheetSemitones}
                   baseKey={baseKey}
                   fontPx={fontPx}
                   onDone={finishEditing}
@@ -420,7 +436,7 @@ function SongView({ song }: { song: SongDetail }) {
         <FollowMode
           song={song}
           links={links}
-          semitones={semitones}
+          semitones={sheetSemitones}
           baseKey={baseKey}
           fontPx={fontPx}
           canMark={canManageSongs}

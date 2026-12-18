@@ -1,4 +1,5 @@
 import { Activity, History, Music, type LucideIcon } from 'lucide-react';
+import { useSongAudio } from '@/features/audio';
 import { shortestSemitones } from '@/lib/audio/semitones';
 
 function Badge({
@@ -35,14 +36,14 @@ export function SongBadges({
   shownKey,
   isOfficial,
   originalKey,
-  bpm,
 }: {
   shownKey: string | null;
   /** O tom na tela é o tom oficial do culto? */
   isOfficial: boolean;
   originalKey: string | null;
-  bpm: number | null;
 }) {
+  // BPM descoberto no áudio de referência que está no rodapé.
+  const bpm = useSongAudio()?.selected?.bpm ?? null;
   if (!shownKey && !bpm) return null;
   const diff = shortestSemitones(originalKey, shownKey);
   return (

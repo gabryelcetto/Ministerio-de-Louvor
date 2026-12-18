@@ -21,13 +21,13 @@ describe('tokens do design (contraste WCAG AA)', () => {
     expect(light).toMatchObject({
       'ds-bg': '#f6f5f2',
       'ds-accent': '#c2410c',
-      'ds-chord': '#b4400b',
+      'ds-chord': '#855400',
       'ds-rec': '#dc2626',
     });
     expect(dark).toMatchObject({
       'ds-bg': '#121214',
       'ds-accent': '#f97316',
-      'ds-chord': '#fb923c',
+      'ds-chord': '#e8b04b',
       'ds-rec': '#ef4444',
     });
   });
@@ -48,6 +48,11 @@ describe('tokens do design (contraste WCAG AA)', () => {
       ['ds-accent-text', 'ds-surface'],
       ['ds-chord', 'ds-surface'],
       ['ds-chord', 'ds-bg'],
+      ['ds-chord', 'ds-chip'],
+      ['ds-chord', 'ds-raised'],
+      ['ds-chord', 'ds-accent-soft'],
+      ['ds-muted', 'ds-raised'],
+      ['ds-ink', 'ds-raised'],
     ];
     for (const [fg, bg] of pairs) {
       expect(contrastRatio(t[fg]!, t[bg]!), `${fg} sobre ${bg}`).toBeGreaterThanOrEqual(4.5);

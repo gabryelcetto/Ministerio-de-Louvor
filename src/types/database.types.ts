@@ -283,14 +283,14 @@ isOneToOne: false
                   ]
                 },"media_files": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"duration_seconds": number | null,"event_id": string | null,"id": string,"kind": string,"label": string | null,"mime_type": string,"size_bytes": number,"song_id": string | null,"storage_path": string
+                    "bpm": number | null,"created_at": string,"created_by": string | null,"detected_key": string | null,"duration_seconds": number | null,"event_id": string | null,"id": string,"key_confidence": number | null,"key_source": string | null,"kind": string,"label": string | null,"mime_type": string,"size_bytes": number,"song_id": string | null,"storage_path": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"duration_seconds"?: number | null,"event_id"?: string | null,"id"?: string,"kind": string,"label"?: string | null,"mime_type": string,"size_bytes": number,"song_id"?: string | null,"storage_path": string
+                    "bpm"?: number | null,"created_at"?: string,"created_by"?: string | null,"detected_key"?: string | null,"duration_seconds"?: number | null,"event_id"?: string | null,"id"?: string,"key_confidence"?: number | null,"key_source"?: string | null,"kind": string,"label"?: string | null,"mime_type": string,"size_bytes": number,"song_id"?: string | null,"storage_path": string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"duration_seconds"?: number | null,"event_id"?: string | null,"id"?: string,"kind"?: string,"label"?: string | null,"mime_type"?: string,"size_bytes"?: number,"song_id"?: string | null,"storage_path"?: string
+                    "bpm"?: number | null,"created_at"?: string,"created_by"?: string | null,"detected_key"?: string | null,"duration_seconds"?: number | null,"event_id"?: string | null,"id"?: string,"key_confidence"?: number | null,"key_source"?: string | null,"kind"?: string,"label"?: string | null,"mime_type"?: string,"size_bytes"?: number,"song_id"?: string | null,"storage_path"?: string
                   }
                   Relationships: [
                     {
@@ -515,14 +515,14 @@ isOneToOne: false
                   ]
                 },"song_links": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"id": string,"platform": string,"position": number,"song_id": string,"url": string
+                    "created_at": string,"created_by": string | null,"detected_key": string | null,"id": string,"key_source": string | null,"platform": string,"position": number,"song_id": string,"url": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"platform"?: string,"position"?: number,"song_id": string,"url": string
+                    "created_at"?: string,"created_by"?: string | null,"detected_key"?: string | null,"id"?: string,"key_source"?: string | null,"platform"?: string,"position"?: number,"song_id": string,"url": string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"platform"?: string,"position"?: number,"song_id"?: string,"url"?: string
+                    "created_at"?: string,"created_by"?: string | null,"detected_key"?: string | null,"id"?: string,"key_source"?: string | null,"platform"?: string,"position"?: number,"song_id"?: string,"url"?: string
                   }
                   Relationships: [
                     {
@@ -948,6 +948,12 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"set_link_key":
+{ Args: { "p_key": string,"p_link_id": string,"p_source": string }; Returns: undefined
+                           },
+"set_media_key":
+{ Args: { "p_bpm"?: number,"p_confidence": number,"p_key": string,"p_media_id": string,"p_source": string }; Returns: undefined
+                           },
 "set_app_setting":
 { Args: { "p_key": string,"p_value": string }; Returns: undefined
                            },

@@ -10,6 +10,9 @@ export interface SongLink {
   platform: LinkPlatform;
   url: string;
   position: number;
+  /** Tom do vídeo, descoberto ouvindo (só quem edita links grava). */
+  detectedKey?: string | null;
+  keySource?: 'auto' | 'manual' | null;
 }
 
 /** Plataforma, quem incluiu e a data são do banco (o cliente nem tem GRANT para enviar). */
@@ -41,6 +44,25 @@ export function useRemoveSongLink(songId: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: removeSongLink,
+    onSuccess: () => client.invalidateQueries({ queryKey: songKeys.detail(songId) }),
+  });
+}
+
+/** Grava o tom do link (RPC set_link_key: o banco confere songs.manage). `key` null limpa. */
+export async function setLinkKey(linkId: string, key: string | null): Promise<void> {
+  const { error } = await supabase.rpc('set_link_key', {
+    p_link_id: linkId,
+    p_key: key as string,
+    p_source: (key ? 'auto' : null) as string,
+  });
+  if (error) throw error;
+}
+
+export function useSetLinkKey(songId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ linkId, key }: { linkId: string; key: string | null }) =>
+      setLinkKey(linkId, key),
     onSuccess: () => client.invalidateQueries({ queryKey: songKeys.detail(songId) }),
   });
 }

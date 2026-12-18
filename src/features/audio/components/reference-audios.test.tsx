@@ -17,9 +17,25 @@ vi.mock('@/lib/audio/soundtouch', () => ({
   attachSoundTouch: vi.fn(),
 }));
 
+// A análise de tom (Web Worker + decodificação) não roda aqui: é testada em key-analysis.test.tsx.
+vi.mock('@/lib/audio/key-detect-client', () => ({
+  analyzeBlob: vi.fn(async () => ({
+    tom: null,
+    confianca: 0,
+    bpm: null,
+    origem: 'perfil',
+    motivo: 'ruido',
+  })),
+}));
+
 let fakes: ReturnType<typeof installBrowserFakes>;
 beforeEach(() => {
   fakes = installBrowserFakes();
+  // O download do áudio para analisar o tom não sai para a internet nos testes.
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(new Blob(['x']))),
+  );
 });
 afterEach(() => vi.unstubAllGlobals());
 

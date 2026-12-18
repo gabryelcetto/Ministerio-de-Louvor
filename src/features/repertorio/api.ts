@@ -47,7 +47,7 @@ export async function fetchSong(songId: string): Promise<SongDetail | null> {
   const { data, error } = await supabase
     .from('songs')
     .select(
-      'id, title, artist, category, original_key, official_key, notes, created_by, archived_at, created_at, updated_at, song_lyrics(content), song_chords(content, review_status), song_links(id, platform, url, position, created_at)',
+      'id, title, artist, category, original_key, official_key, notes, created_by, archived_at, created_at, updated_at, song_lyrics(content), song_chords(content, review_status), song_links(id, platform, url, position, created_at, detected_key, key_source)',
     )
     .eq('id', songId)
     .maybeSingle();
@@ -58,7 +58,14 @@ export async function fetchSong(songId: string): Promise<SongDetail | null> {
     ...song,
     links: [...(song_links ?? [])]
       .sort((a, b) => a.position - b.position || a.created_at.localeCompare(b.created_at))
-      .map(({ id, platform, url, position }) => ({ id, platform, url, position })),
+      .map(({ id, platform, url, position, detected_key, key_source }) => ({
+        id,
+        platform,
+        url,
+        position,
+        detectedKey: detected_key,
+        keySource: key_source === 'auto' || key_source === 'manual' ? key_source : null,
+      })),
     lyrics: song_lyrics?.content.trim() ? song_lyrics.content : null,
     chords: song_chords?.content.trim() ? song_chords.content : null,
     chordsStatus: song_chords?.review_status ?? null,

@@ -2,6 +2,7 @@ import { Captions } from 'lucide-react';
 import { ReferenceAudios } from '@/features/audio';
 import { Button } from '@/components/ui/button';
 import type { SongDetail } from '../api';
+import { chartInfo } from '../song-key';
 import { SongLinksSection } from './song-links-section';
 
 /**
@@ -50,6 +51,7 @@ export function SongListenPanel({
         songTitle={song.title}
         followSemitones={followSemitones}
         shownKey={shownKey}
+        chart={chartInfo(song.chords, song.original_key)}
       />
       {canManageSongs && (
         <SongLinksSection songId={song.id} title={song.title} artist={song.artist} links={links} />

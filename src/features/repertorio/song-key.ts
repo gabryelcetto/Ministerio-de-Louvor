@@ -1,5 +1,6 @@
 import {
   allKeys,
+  extractChords,
   getDeclaredKey,
   normalizeKey,
   parseKey,
@@ -103,4 +104,13 @@ export function transposeLegend(
   if (audio === 'follow') return `${tones} · áudio acompanha`;
   if (audio === 'manual') return `${tones} · áudio no ajuste manual`;
   return tones;
+}
+
+/** A cifra da música no formato da análise de tom (acordes em ordem + tom em que foi escrita). */
+export function chartInfo(
+  chordsContent: string | null,
+  originalKey: string | null,
+): { chords: string[]; key: string | null } | null {
+  if (!chordsContent?.trim()) return null;
+  return { chords: extractChords(chordsContent), key: sheetBaseKey(chordsContent, originalKey) };
 }

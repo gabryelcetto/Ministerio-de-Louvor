@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { clampPitch, formatSemitoneShift } from '@/lib/audio/semitones';
-import { useSongReferences } from '../api';
+import { HIGH_CONFIDENCE } from '@/lib/audio/key-detect';
+import { clampPitch, formatSemitoneShift, shortestSemitones } from '@/lib/audio/semitones';
+import { mediaTitle, useSongReferences } from '../api';
 import { SongAudioContext, type SongAudioState } from '../song-audio';
 
 /** Guarda qual áudio de referência está no dock e os ajustes de velocidade e tom. */
@@ -24,8 +25,24 @@ export function SongAudioProvider({
   const list = useMemo(() => references.data ?? [], [references.data]);
   // Padrão: o primeiro (mais recente). Se o escolhido for apagado, volta ao primeiro.
   const selected = list.find((m) => m.id === selectedId) ?? list[0] ?? null;
-  const canFollow = followSemitones !== null;
-  const pitch = canFollow && follow ? clampPitch(followSemitones) : manualPitch;
+  // O áudio transpõe a partir do tom DELE (descoberto ou confirmado), não do tom original da
+  // música. Tom só "palpitado" com pouca certeza não vale: cai no tom original, como antes.
+  const trusted =
+    selected?.detectedKey &&
+    (selected.keySource === 'manual' || (selected.keyConfidence ?? 0) >= HIGH_CONFIDENCE)
+      ? selected.detectedKey
+      : null;
+  const fromAudioKey = trusted ? shortestSemitones(trusted, shownKey) : null;
+  const effectiveFollow = fromAudioKey ?? followSemitones;
+  const canFollow = effectiveFollow !== null;
+  const pitch = canFollow && follow ? clampPitch(effectiveFollow) : manualPitch;
+  const position = selected ? list.length - list.indexOf(selected) : 0;
+  const caption =
+    selected && trusted && shownKey
+      ? `${mediaTitle('reference', selected.label, position)} · gravado em ${trusted}${
+          trusted === shownKey ? '' : `, tocando em ${shownKey}`
+        }`
+      : undefined;
 
   const value: SongAudioState = {
     songId,
@@ -44,10 +61,11 @@ export function SongAudioProvider({
       setFollow(false);
       setManualPitch(clampPitch(next));
     },
-    followSemitones,
+    followSemitones: effectiveFollow,
     followLabel:
-      canFollow && shownKey ? `${shownKey}: ${formatSemitoneShift(followSemitones)}` : undefined,
+      canFollow && shownKey ? `${shownKey}: ${formatSemitoneShift(effectiveFollow)}` : undefined,
     pitch,
+    caption,
   };
   return <SongAudioContext.Provider value={value}>{children}</SongAudioContext.Provider>;
 }
