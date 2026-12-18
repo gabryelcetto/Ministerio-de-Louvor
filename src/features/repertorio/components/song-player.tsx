@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronUp, ExternalLink, Play, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { Button } from '@/components/ui/button';
+import { useSongAudio } from '@/features/audio';
 import type { ChartInfo } from '@/lib/audio/key-detect';
 import { parseMedia, type EmbeddableMedia } from '@/lib/media-embed';
 import { PLATFORM_NAME, PLATFORMS, type LinkPlatform } from '@/lib/song-links';
@@ -9,6 +10,7 @@ import type { SongLink } from '../song-links';
 import { mediaHost, safeMediaUrl } from '../song-key';
 import { videoKeyOf } from '../video-key';
 import { ListenForKey, VideoKeyBadge } from './video-key';
+import { YouTubeFrame } from './youtube-frame';
 
 /** Aberto e recolhido: recolhido continua visível (não toca escondido). */
 const SIZE: Record<EmbeddableMedia['provider'], { open: string; small: string }> = {
@@ -81,6 +83,7 @@ export function SongPlayer({
   useEffect(() => {
     onOpenProvider?.(provider);
   }, [provider, onOpenProvider]);
+  const speed = useSongAudio()?.speed ?? 1;
   if (!tab || !link) return null;
 
   const small = open && collapsed;
@@ -193,23 +196,39 @@ export function SongPlayer({
           )}
           {media && open && (
             <>
-              <iframe
-                key={media.src}
-                src={media.src}
-                title={`Player do ${name}: ${title}`}
-                loading="lazy"
-                referrerPolicy="strict-origin-when-cross-origin"
-                sandbox="allow-scripts allow-same-origin allow-presentation"
-                allow="autoplay; encrypted-media"
-                tabIndex={0}
-                className={cn(
-                  'rounded-lg border-0',
-                  SIZE[media.provider][small ? 'small' : 'open'],
-                )}
-              />
+              {media.provider === 'youtube' ? (
+                <YouTubeFrame
+                  key={media.src}
+                  videoId={media.src.split('/').pop()!}
+                  title={`Player do ${name}: ${title}`}
+                  speed={speed}
+                  className={cn(
+                    'overflow-hidden rounded-lg',
+                    SIZE.youtube[small ? 'small' : 'open'],
+                  )}
+                />
+              ) : (
+                <iframe
+                  key={media.src}
+                  src={media.src}
+                  title={`Player do ${name}: ${title}`}
+                  loading="lazy"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  sandbox="allow-scripts allow-same-origin allow-presentation"
+                  allow="autoplay; encrypted-media"
+                  tabIndex={0}
+                  className={cn(
+                    'rounded-lg border-0',
+                    SIZE[media.provider][small ? 'small' : 'open'],
+                  )}
+                />
+              )}
               {/* Sempre no mesmo lugar: recolher não pode recarregar o iframe. */}
               <div className={cn('flex min-w-0 flex-col', thumb ? 'flex-1 gap-1' : 'gap-2')}>
                 {keyBadge}
+                {media.provider === 'youtube' && speed !== 1 && (
+                  <p className="text-[0.8125rem] text-muted-foreground">o tom do vídeo não muda</p>
+                )}
                 <div className="flex flex-wrap gap-1">
                   <Button
                     type="button"
