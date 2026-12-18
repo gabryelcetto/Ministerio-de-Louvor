@@ -668,13 +668,13 @@ letra):** 8/10 com letra simples e **5/10** com letra sincronizada. Como ficou a
 importação como sugestão para o modo Acompanhar **não** foi feita. Músicas gospel em português e
 hinos antigos são os que mais faltam. Vale refazer a sondagem se o repertório mudar muito.
 
-### 116. Fase T: só o CI confere o banco e os roteiros E2E; tipos feitos à mão — médio
+### 116. Fase T: só o CI confere o banco e os roteiros E2E — médio
 
-Sem Docker, o pgTAP `key-detection.test.sql` (34 asserções) não rodou aqui: confira no job `db` do
-PR. `database.types.ts` ganhou as colunas novas e as RPCs `set_media_key`/`set_link_key` **à mão**:
-baixe o artefato **`tipos`** do E2E e troque pelo gerado (há um commit extra no PR para isso; se o
-artefato tiver diferença, vale o gerado). Os roteiros `e2e/fluxos.mjs` e `e2e/qa.mjs` foram
-adaptados à faixa de tom (abrir "Tom", rolar, "Oficial") mas **não foram executados** aqui.
+Sem Docker, o pgTAP (`key-detection.test.sql`, 34 asserções) e os roteiros `e2e/fluxos.mjs` e
+`e2e/qa.mjs` (adaptados à faixa de tom) não rodam na máquina local: confira no CI do PR. O primeiro
+CI achou, e o PR já corrige, o som sendo cortado ao abrir a faixa de tom (o `<audio>` era remontado)
+e o nome acessível dos itens do rodapé (WCAG 2.5.3). `database.types.ts` foi trocado pelo gerado
+(artefato **`tipos`**); o gerado usa `NonNullable<Json>` e exigiu um ajuste em `follow/timings.ts`.
 
 ### 117. Fase T: sem emulador Android; telas de dentro sem medir com CPU lenta — médio
 
@@ -713,6 +713,15 @@ app já liga no toque do botão), a latência com fone Bluetooth (o pisca visual
 do som) e o afinador com instrumentos reais. O repetir trecho no YouTube depende do `seekTo` do
 player (pode haver um pequeno corte ao voltar ao A e, sem buffer, uma pausa); o player da aba Ouvir
 (iframe) continua à parte e pode tocar junto (ver 113).
+
+### 122. Fase T: mutação fora do processamento de sinal e QA offline antigo — baixo
+
+- `key-detect*.ts`, `yin.ts` e `microphone.ts` ficaram **fora** do Stryker (`stryker.config.mjs`): a
+  rodada do PR passou dos 45 min e foi cancelada (cada teste processa áudio sintético). Se quiser
+  medir, rode o workflow de Mutação à mão (180 min) só com esses arquivos.
+- O roteiro de QA já avisava (desde antes desta fase) "Offline ao salvar" e "Offline ao enviar áudio"
+  como **médio**: com o app offline o botão de salvar/enviar fica desligado (`needsNetwork`), então
+  o clique do roteiro espera até o tempo esgotar. É o roteiro que está desatualizado, não o app.
 
 ## Resolvidas recentemente
 

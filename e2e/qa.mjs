@@ -517,7 +517,9 @@ async function edgeCases() {
       const down = page.getByRole('button', { name: 'Descer meio tom', exact: true });
       for (let i = 0; i < 24; i++) {
         const button = i % 12 < 6 ? up : down;
-        if (await button.isEnabled()) await button.click({ delay: 0 });
+        // Nas pontas o botão desliga entre a checagem e o clique: um toque perdido não é erro.
+        if (await button.isEnabled())
+          await button.click({ delay: 0, timeout: 1500 }).catch(() => {});
       }
       await settle(page);
       const tom = new URL(page.url()).searchParams.get('tom');

@@ -5,7 +5,7 @@ import { formatSpeed } from '@/lib/audio/semitones';
 import { TEXT_SIZES, type TextSizeIndex } from '@/lib/reading-prefs';
 import { tick } from '@/lib/motion';
 import { cn } from '@/lib/utils';
-import { nextSpeed } from '@/features/audio/song-audio';
+import { nextSpeed } from '@/features/audio';
 import { transposeKey } from '@/lib/chords';
 import { normalizeSemitones, semitonesTo, transposeLegend } from '../song-key';
 import { AutoScroll } from './auto-scroll';
@@ -119,7 +119,7 @@ export function SongPlayDock({
       />
       <DockTool
         label="Texto"
-        aria-label={`Tamanho da letra: ${TEXT_SIZES[size].label}`}
+        aria-label={`Texto Aa. Tamanho da letra: ${TEXT_SIZES[size].label}`}
         data-tour="musica-tamanho"
         onClick={onSize}
         symbol={<span className="text-[1.0625rem] font-bold">Aa</span>}
@@ -135,10 +135,12 @@ export function SongPlayDock({
       className="fixed inset-x-0 bottom-0 z-30 rounded-t-[1.25rem] border-t bg-card px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:left-60"
     >
       <div className="mx-auto flex max-w-3xl flex-col gap-2">
-        {tomOpen && hasKey ? (
-          <>
-            <div className="flex items-center gap-3">
-              <SongAudioBar compact />
+        {/* O SongAudioBar fica sempre no MESMO lugar da árvore: trocar de posição remontaria o
+            <audio> e cortaria o som que está tocando ao abrir ou fechar a faixa de tom. */}
+        <div className={strip.length > 0 && tomOpen ? 'flex items-center gap-3' : 'contents'}>
+          <SongAudioBar compact={hasKey && tomOpen} />
+          {tomOpen && hasKey && (
+            <>
               <div className="min-w-0 flex-1 leading-tight">
                 <div className="text-[0.9375rem] font-bold">
                   Tom {shownKey}{' '}
@@ -163,33 +165,33 @@ export function SongPlayDock({
               >
                 Oficial{officialKey ? ` (${officialKey})` : ''}
               </button>
-            </div>
-            <div className="flex items-center gap-2">
-              <StepButton
-                label="Descer meio tom"
-                disabled={selected <= 0}
-                onClick={() => {
-                  tick();
-                  select(selected - 1);
-                }}
-              >
-                <Minus aria-hidden="true" className="size-5" />
-              </StepButton>
-              <KeyStrip items={strip} selected={selected} onSelect={select} />
-              <StepButton
-                label="Subir meio tom"
-                disabled={selected >= strip.length - 1}
-                onClick={() => {
-                  tick();
-                  select(selected + 1);
-                }}
-              >
-                <Plus aria-hidden="true" className="size-5" />
-              </StepButton>
-            </div>
-          </>
-        ) : (
-          <SongAudioBar />
+            </>
+          )}
+        </div>
+        {tomOpen && hasKey && (
+          <div className="flex items-center gap-2">
+            <StepButton
+              label="Descer meio tom"
+              disabled={selected <= 0}
+              onClick={() => {
+                tick();
+                select(selected - 1);
+              }}
+            >
+              <Minus aria-hidden="true" className="size-5" />
+            </StepButton>
+            <KeyStrip items={strip} selected={selected} onSelect={select} />
+            <StepButton
+              label="Subir meio tom"
+              disabled={selected >= strip.length - 1}
+              onClick={() => {
+                tick();
+                select(selected + 1);
+              }}
+            >
+              <Plus aria-hidden="true" className="size-5" />
+            </StepButton>
+          </div>
         )}
         {tools}
       </div>

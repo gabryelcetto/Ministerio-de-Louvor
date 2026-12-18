@@ -1782,7 +1782,7 @@ Branch `feat/sugestoes-de-links`, a partir da `main` com a Q1 já mesclada (PR 3
 - **Ação `links` na `song-lookup`** (`{ title, artist, durationSec? }`): consulta a YouTube Data API
   (`search.list` + `videos.list`) com o segredo `YOUTUBE_API_KEY` (`Deno.env`). Sem a chave →
   `{ youtube: null, reason: 'not_configured' }`. Devolve até 3 `{ videoId, title, channel,
-  durationSec, thumbUrl, bestMatch }`.
+durationSec, thumbUrl, bestMatch }`.
 - **Código puro e testável** em `supabase/functions/_shared/youtube-links.ts` (sem Deno nem React):
   leitura das respostas, pontuação (`scoreCandidate`/`rankSuggestions`), chave do cache e
   `runLinks`, que recebe `fetch`, chave, cache e o limite diário por parâmetro. A função só liga isso
@@ -1857,8 +1857,8 @@ Branch `feat/modo-acompanhar`, a partir da `main` com a Q1 (PR 39) e a Fase S (P
 ### O que foi feito
 
 - **Migration `20261215090000_song_timings.sql`:** `song_timings(song_id, source_kind 'link'|'audio',
-  source_id, marks jsonb, offset_ms ±30000, chords_fp, origin 'manual'|'lrclib', created_by default
-  auth.uid(), updated_at)`, única por música + fonte. `marks` é uma lista de no máximo 400
+source_id, marks jsonb, offset_ms ±30000, chords_fp, origin 'manual'|'lrclib', created_by default
+auth.uid(), updated_at)`, única por música + fonte. `marks` é uma lista de no máximo 400
   `{line, t, fp}` validada por CHECK (`song_timings_marks_valid`): `fp` é uma impressão digital de
   8 hex da linha — **nunca o texto**. RLS: leitura por integrante ativo; escrita com `songs.manage`
   (a mesma que edita os links). GRANT de coluna: o cliente só atualiza `marks`, `offset_ms`,
@@ -1874,7 +1874,7 @@ Branch `feat/modo-acompanhar`, a partir da `main` com a Q1 (PR 39) e a Fase S (P
   mais marcas e move menos. Marca sem linha igual vira **órfã**: aparece sinalizada e **nunca é
   apagada sozinha** (só por "Remover estas marcas").
 - **`MediaClock`** (`follow/clock.ts`): `play, pause, seek, currentTime, duration, setRate?, onState,
-  destroy`. Adaptadores: **YouTube** (`youtube-clock.ts`, IFrame API: o script
+destroy`. Adaptadores: **YouTube** (`youtube-clock.ts`, IFrame API: o script
   `https://www.youtube.com/iframe_api` só é injetado quando o modo abre; player em
   `youtube-nocookie.com`; erros 101/150 → "o dono não permite", 100 → apagado/privado, 2/5 →
   indisponível; falha de rede → mensagem própria) e **áudio de referência** (`createAudioClock` sobre o

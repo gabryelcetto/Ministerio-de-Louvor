@@ -142,6 +142,24 @@ describe('música: modo tocar', () => {
     });
   });
 
+  it('abrir e fechar a faixa de tom NÃO remonta o áudio (o som não é cortado)', async () => {
+    const { user } = open('member');
+    await findHeading('Grande é o Senhor');
+    const player = await screen.findByTestId('audio-player');
+    const element = player.querySelector('audio');
+    expect(element).not.toBeNull();
+    const dock = screen.getByRole('region', { name: 'Controles da música' });
+    await user.click(within(dock).getByRole('button', { name: 'Tom A' }));
+    expect(within(dock).getByRole('radiogroup', { name: 'Escolher tom' })).toBeTruthy();
+    expect(screen.getByTestId('audio-player')).toBe(player);
+    expect(player.querySelector('audio')).toBe(element);
+    await user.click(within(dock).getByRole('button', { name: 'Subir meio tom' }));
+    await user.click(within(dock).getByRole('button', { name: /^Tom Bb/ }));
+    expect(within(dock).queryByRole('radiogroup', { name: 'Escolher tom' })).toBeNull();
+    expect(screen.getByTestId('audio-player')).toBe(player);
+    expect(player.querySelector('audio')).toBe(element);
+  });
+
   it('ajustes do áudio: tom manual desliga o "acompanhar"; o áudio escolhido fica marcado', async () => {
     const { user } = open('member', `/repertorio/${SONG_ID}?aba=ouvir`);
     await findHeading('Grande é o Senhor');
