@@ -239,6 +239,54 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"auth_events": {
+                  Row: {
+                    "browser": string,"created_at": string,"id": string,"kind": string,"os": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "browser"?: string,"created_at"?: string,"id"?: string,"kind": string,"os"?: string,"user_id": string
+                  }
+                  Update: {
+                    "browser"?: string,"created_at"?: string,"id"?: string,"kind"?: string,"os"?: string,"user_id"?: string
+                  }
+                  Relationships: []
+                },"data_requests": {
+                  Row: {
+                    "created_at": string,"id": string,"kind": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"kind": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"kind"?: string,"user_id"?: string
+                  }
+                  Relationships: []
+                },"notification_prefs": {
+                  Row: {
+                    "comunicados": boolean,"escala": boolean,"lembretes": boolean,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "comunicados"?: boolean,"escala"?: boolean,"lembretes"?: boolean,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "comunicados"?: boolean,"escala"?: boolean,"lembretes"?: boolean,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: []
+                },"recovery_codes": {
+                  Row: {
+                    "code_hash": string,"created_at": string,"id": string,"used_at": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code_hash": string,"created_at"?: string,"id"?: string,"used_at"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "code_hash"?: string,"created_at"?: string,"id"?: string,"used_at"?: string | null,"user_id"?: string
+                  }
+                  Relationships: []
                 },"login_attempts": {
                   Row: {
                     "blocks": number,"failures": number,"key_hash": string,"last_failure_at": string | null,"locked_until": string | null,"pending": number,"pending_at": string | null,"updated_at": string
@@ -954,7 +1002,23 @@ isOneToOne: false
 "set_event_songs":
 { Args: { "p_event_id": string,"p_items": Json }; Returns: number
                            },
-"set_link_key":
+"anonymize_account": {
+                           Args: { "p_user_id": string }; Returns: undefined
+                         },"export_my_data": {
+                           Args: never; Returns: Json
+                         },"member_last_access": {
+                           Args: { "p_user_id": string }; Returns: string
+                         },"my_recovery_codes_left": {
+                           Args: never; Returns: number
+                         },"prepare_member_email_change": {
+                           Args: { "p_user_id": string }; Returns: undefined
+                         },"purge_auth_events": {
+                           Args: never; Returns: undefined
+                         },"set_require_mfa": {
+                           Args: { "p_on": boolean }; Returns: undefined
+                         },"transfer_ownership": {
+                           Args: { "p_caller": string, "p_target": string, "p_typed_name": string }; Returns: undefined
+                         },"set_link_key":
 { Args: { "p_key": string,"p_link_id": string,"p_source": string }; Returns: undefined
                            },
 "set_media_key":
