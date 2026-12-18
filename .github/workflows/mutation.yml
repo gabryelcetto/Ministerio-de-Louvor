@@ -2,7 +2,8 @@ name: Mutação
 
 # Teste de mutação (StrykerJS) no núcleo puro (src/lib) e nos módulos puros das features.
 # - PR que mexe nesses arquivos (ou nos testes deles): só os arquivos da lista `mutate` alterados
-#   contra a base (scripts/mutation-files.mjs), em modo incremental. Limite de 45 minutos.
+#   contra a base (scripts/mutation-files.mjs), em modo incremental. Limite de 75 minutos
+#   (paste.ts e convert.ts também são exercitados por testes de tela: passam de 45).
 # - Toda segunda-feira de madrugada (03:00 em Brasília) e pelo botão (workflow_dispatch):
 #   execução completa, que renova o cache do incremental. Limite de 180 minutos.
 # Reprova abaixo do limite "break" do stryker.config.mjs. Relatório HTML como artefato.
@@ -42,7 +43,7 @@ jobs:
   mutation:
     name: Mutação
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 45 || 180 }}
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 75 || 180 }}
     steps:
       - uses: actions/checkout@v4
         with:

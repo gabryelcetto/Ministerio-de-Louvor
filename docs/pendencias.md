@@ -763,6 +763,12 @@ cobertas pelo `has_permission`.
 - A correção de linhas dobradas só vale a partir de 4 linhas com texto, para não mexer em trecho
   curto.
 
+### 128. Mutação lenta quando a conversão de cifra muda — baixo
+
+`paste.ts` e `convert.ts` também são cobertos por testes de tela, e a mutação em PR passa de 45 min
+(limite subido para 75). Se incomodar: uma configuração de teste só para a mutação, sem os
+`*.test.tsx`, conferindo antes se a nota continua acima do mínimo.
+
 ## Resolvidas recentemente
 
 - **100 (privacidade citar o player):** incluído no texto, na versão `2026-12.5`, junto com
