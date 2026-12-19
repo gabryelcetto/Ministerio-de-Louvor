@@ -103,7 +103,9 @@ async function step(page, who, label, fn, { expectApiErrors = false } = {}) {
 const main = (page) => page.locator('main');
 /** Links de músicas na lista do repertório (sem o botão "Nova música"). */
 const songLinks = (page) =>
-  main(page).locator('a[href^="/repertorio/"]:not([href="/repertorio/nova"])');
+  main(page).locator(
+    'a[href^="/repertorio/"]:not([href="/repertorio/nova"]):not([href="/repertorio/enviar-audios"])',
+  );
 /** Só a lista (não os <option> dos filtros, que têm os mesmos nomes). */
 const list = (page) => main(page).locator('ul');
 /** Repete `fn` até devolver true (a lista pode levar um instante para atualizar). */
@@ -1196,7 +1198,7 @@ const skipNaming = async (page) => {
   await step(page, who, 'Gravar na música: grava com o microfone e dá nome', async () => {
     await page.goto(`${BASE}/repertorio/${SONG}?aba=ouvir`);
     await page.waitForLoadState('networkidle');
-    await page.getByRole('button', { name: 'Gravar', exact: true }).click();
+    await page.getByRole('button', { name: 'Gravar ensaio', exact: true }).click();
     await poll(
       async () => /0:0[3-9]/.test(await page.getByTestId('cronometro').innerText()),
       'cronômetro parado',
@@ -1206,14 +1208,12 @@ const skipNaming = async (page) => {
     await page.getByRole('button', { name: 'Retomar' }).click();
     await page.waitForTimeout(1500);
     await page.getByRole('button', { name: 'Parar' }).click();
+    // Na música, ouve-se e dá-se o nome antes de enviar (sem diálogo depois).
     const pendente = page.getByRole('list', { name: 'Gravações não enviadas' });
+    await pendente.getByLabel('Ouvir antes de salvar').waitFor();
+    await pendente.getByLabel('Nome (opcional)').fill('Arranjo E2E');
     await pendente.getByRole('button', { name: 'Enviar' }).click();
-    const dialog = nameDialog(page);
-    await dialog.waitFor({ timeout: 30000 });
-    await dialog.getByLabel('Nome do áudio').fill('Arranjo E2E');
-    await dialog.getByRole('button', { name: 'Salvar nome' }).click();
-    await dialog.waitFor({ state: 'hidden' });
-    await poll(async () => (await pendente.count()) === 0, 'gravação ficou pendente', 15000);
+    await poll(async () => (await pendente.count()) === 0, 'gravação ficou pendente', 30000);
     await expectText(page, 'Arranjo E2E');
   });
 
@@ -1270,7 +1270,7 @@ const skipNaming = async (page) => {
 
   await step(page, who, 'Áudio de referência: o quarto é recusado (limite de 3)', async () => {
     await expectText(page, 'Esta música já tem 3 áudios de referência');
-    if (!(await page.getByRole('button', { name: 'Gravar', exact: true }).isDisabled()))
+    if (!(await page.getByRole('button', { name: 'Gravar ensaio', exact: true }).isDisabled()))
       throw new Error('Gravar continua liberado com 3 áudios');
     if (!(await page.getByRole('button', { name: 'Enviar áudio' }).isDisabled()))
       throw new Error('Enviar áudio continua liberado com 3 áudios');

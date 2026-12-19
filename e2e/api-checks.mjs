@@ -762,11 +762,12 @@ async function callReset(client, body) {
     );
   }
   {
-    const { error } = await member.rpc('get_storage_usage');
+    // Quem envia áudio precisa saber se ainda há espaço (migration 20261222090000).
+    const { data: used, error } = await member.rpc('get_storage_usage');
     check(
-      error?.code === '42501',
-      'áudio: integrante não vê o espaço usado',
-      error?.code ?? 'sem erro',
+      !error && Number(used?.limit_bytes) === 1073741824,
+      'áudio: integrante ativo vê o espaço usado (aviso antes de enviar)',
+      error?.message ?? JSON.stringify(used),
     );
     const { data, error: e2 } = await admin.rpc('get_storage_usage');
     check(
