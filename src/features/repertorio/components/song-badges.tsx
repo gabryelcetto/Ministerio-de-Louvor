@@ -1,4 +1,4 @@
-import { Activity, Guitar, History, Music, type LucideIcon } from 'lucide-react';
+import { Activity, Guitar, History, Music, VolumeX, type LucideIcon } from 'lucide-react';
 import { useSongAudio } from '@/features/audio';
 import { shortestSemitones } from '@/lib/audio/semitones';
 import { transposeKey } from '@/lib/chords';
@@ -40,7 +40,10 @@ export function SongBadges({
   capo,
   onCapo,
   onDefine,
+  hasVideo,
 }: {
+  /** Tem vídeo do YouTube (cujo som não muda de tom)? */
+  hasVideo: boolean;
   playKey: string | null;
   /** "culto", "seu tom", "oficial"… (vazio: escolhido agora). */
   origin: string;
@@ -51,7 +54,9 @@ export function SongBadges({
   onDefine?: () => void;
 }) {
   // BPM descoberto no áudio de referência que está no rodapé.
-  const bpm = useSongAudio()?.selected?.bpm ?? null;
+  const audio = useSongAudio();
+  const bpm = audio?.selected?.bpm ?? null;
+  const videoOnly = hasVideo && Boolean(audio?.ready) && audio?.references.length === 0;
   const diff = shortestSemitones(originalKey, playKey);
   return (
     <ul aria-label="Tom e andamento" className="flex flex-wrap gap-2">
@@ -99,6 +104,13 @@ export function SongBadges({
         <li>
           <Badge icon={History} tone="plain">
             {`Original ${originalKey}${signed(diff ?? 0)}`}
+          </Badge>
+        </li>
+      )}
+      {videoOnly && (
+        <li>
+          <Badge icon={VolumeX} tone="plain">
+            Sem áudio · só a cifra muda
           </Badge>
         </li>
       )}

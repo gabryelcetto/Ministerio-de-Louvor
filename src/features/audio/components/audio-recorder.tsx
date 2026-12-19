@@ -1,6 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Mic, Pause, Play, Square, Sun, TriangleAlert, Upload } from 'lucide-react';
-import { useCallback, useId, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import { Input } from '@/components/ui/input';
+import { recordingBitrate } from '@/lib/audio/format';
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { friendlyError } from '@/lib/errors';
@@ -18,7 +20,7 @@ import {
   type RecordingSession,
 } from '@/lib/audio/recording-store';
 import { cn } from '@/lib/utils';
-import { useUploadAudio, type MediaKind } from '../api';
+import { normalizeLabel, useRenameAudio, useUploadAudio, type MediaKind } from '../api';
 import { useRecorder, type RecorderState } from '../use-recorder';
 
 /** O que os controles precisam saber do gravador (o hook useRecorder entrega isso). */
@@ -46,7 +48,9 @@ export function RecorderControls({
   onPause,
   onResume,
   onStop,
+  maxSeconds,
 }: {
+  maxSeconds?: number;
   recorder: RecorderView;
   startLabel: string;
   /** Botões grandes (gravação de ensaio, celular apoiado longe). */
@@ -147,8 +151,9 @@ export function RecorderControls({
       )}
       {recorder.autoStopped && (
         <p role="alert" className="text-sm">
-          A gravação parou sozinha perto do limite de {formatBytes(MAX_AUDIO_BYTES)}. Comece outra
-          para continuar.
+          A gravação parou sozinha perto do limite de{' '}
+          {maxSeconds ? `${maxSeconds / 60} min ou ` : ''}
+          {formatBytes(MAX_AUDIO_BYTES)}. Comece outra para continuar.
         </p>
       )}
       {recorder.error && (
@@ -287,7 +292,15 @@ export function AudioRecorder({
   onUploaded,
   layout = 'card',
   warning,
+  maxSeconds,
+  autoGainControl,
+  preview = false,
 }: {
+  /** Teto de duração da gravação. */
+  maxSeconds?: number;
+  autoGainControl?: boolean;
+  /** Ouvir e dar nome antes de salvar. */
+  preview?: boolean;
   kind: MediaKind;
   targetId: string;
   startLabel: string;
@@ -295,7 +308,7 @@ export function AudioRecorder({
   disabled?: boolean;
   extraActions?: ReactNode;
   hint?: ReactNode;
-  onUploaded?: (mediaId: string) => void;
+  onUploaded?: (mediaId: string, label: string | null) => void;
   /** 'dock': controles fixos embaixo da tela, com o botão redondo de gravar (ensaio). */
   layout?: 'card' | 'dock';
   /** Aviso extra no dock (ex.: iPhone interrompe a gravação ao bloquear a tela). */
@@ -319,7 +332,14 @@ export function AudioRecorder({
     () => client.invalidateQueries({ queryKey }),
     [client, queryKey],
   );
-  const recorder = useRecorder(target, () => void refreshPending());
+  const recorder = useRecorder(target, () => void refreshPending(), {
+    maxSeconds,
+    autoGainControl,
+  });
+  // Quanto ocupa no máximo: a pessoa sabe antes de começar (o espaço do ministério é curto).
+  const estimate = maxSeconds
+    ? `Máximo de ${maxSeconds / 60} min (cerca de ${formatBytes((recordingBitrate() / 8) * maxSeconds)}).`
+    : null;
 
   const controls =
     layout === 'dock' ? (
@@ -354,6 +374,7 @@ export function AudioRecorder({
       {layout === 'card' && (
         <div className="flex flex-col gap-3 rounded-xl border bg-card p-4">
           <RecorderControls
+            maxSeconds={maxSeconds}
             recorder={recorder}
             startLabel={startLabel}
             large={large}
@@ -364,6 +385,7 @@ export function AudioRecorder({
             onResume={recorder.resume}
             onStop={recorder.stop}
           />
+          {estimate && <p className="text-[0.8125rem] font-semibold">{estimate}</p>}
           <p className="text-[0.8125rem] text-muted-foreground">
             {hint ??
               'A gravação fica salva no aparelho enquanto grava: se o app fechar ou a internet cair, ela aparece aqui para enviar.'}
@@ -381,6 +403,7 @@ export function AudioRecorder({
               targetId={targetId}
               onDone={refreshPending}
               onUploaded={onUploaded}
+              preview={preview}
             />
           ))}
         </ul>
@@ -397,13 +420,34 @@ function PendingRecording({
   targetId,
   onDone,
   onUploaded,
+  preview,
 }: {
   session: RecordingSession;
   kind: MediaKind;
   targetId: string;
   onDone: () => void;
-  onUploaded?: (mediaId: string) => void;
+  onUploaded?: (mediaId: string, label: string | null) => void;
+  preview: boolean;
 }) {
+  const nameId = useId();
+  const rename = useRenameAudio(kind, targetId);
+  const [name, setName] = useState('');
+  const [url, setUrl] = useState<string | null>(null);
+  // A pré-escuta monta o arquivo a partir dos pedaços guardados no aparelho.
+  useEffect(() => {
+    if (!preview) return;
+    let created: string | null = null;
+    let gone = false;
+    void assembleRecording(session).then((blob) => {
+      if (gone) return;
+      created = URL.createObjectURL(blob);
+      setUrl(created);
+    });
+    return () => {
+      gone = true;
+      if (created) URL.revokeObjectURL(created);
+    };
+  }, [preview, session]);
   const upload = useUploadAudio(kind, targetId);
   const [progress, setProgress] = useState(0);
   const [discarding, setDiscarding] = useState(false);
@@ -421,9 +465,12 @@ function PendingRecording({
       },
       {
         onSuccess: async (mediaId) => {
+          const label = normalizeLabel(name);
+          // Se o nome falhar, o áudio já está salvo: dá para renomear na lista.
+          if (label) await rename.mutateAsync({ id: mediaId, label }).catch(() => undefined);
           await deleteSession(session.id);
           onDone();
-          onUploaded?.(mediaId);
+          onUploaded?.(mediaId, label);
         },
       },
     );
@@ -459,6 +506,23 @@ function PendingRecording({
           </Button>
         </span>
       </div>
+      {preview && (
+        <div className="flex flex-col gap-2">
+          {url && (
+            <audio controls src={url} className="w-full" aria-label="Ouvir antes de salvar" />
+          )}
+          <label htmlFor={nameId} className="text-sm font-semibold">
+            Nome (opcional)
+          </label>
+          <Input
+            id={nameId}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Ex.: Ensaio de domingo"
+            maxLength={60}
+          />
+        </div>
+      )}
       {upload.isPending && <UploadProgress value={progress} />}
       {upload.isError && (
         <p role="alert" className="text-sm text-destructive">

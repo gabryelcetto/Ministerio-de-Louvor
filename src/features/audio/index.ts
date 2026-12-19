@@ -10,4 +10,7 @@ export { nextSpeed, useSongAudio } from './song-audio';
 export { removeAudioFiles } from './api';
 export { useAudioEngine } from './use-audio-engine';
 export { mediaTitle, type MediaItem } from './api';
-export { KEY_FAILURE_MESSAGES } from './use-key-analysis';
+export { analyzeInBackground, KEY_FAILURE_MESSAGES } from './use-key-analysis';
+export { UploadProgress } from './components/audio-recorder';
+export { StorageNotice } from './components/storage-notice';
+export { readAudioDuration, setMediaKey, uploadAudio } from './api';

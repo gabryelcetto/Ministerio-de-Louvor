@@ -21,6 +21,10 @@ import { useKeyAnalysis } from '../use-key-analysis';
 import { KeyRow } from './key-row';
 import { AudioSettingsPanel } from './audio-settings-panel';
 import { MediaList } from './media-list';
+import { StorageNotice } from './storage-notice';
+
+/** Teto de uma gravação feita na aba Ouvir. */
+const REHEARSAL_MAX_SECONDS = 12 * 60;
 
 /**
  * Áudios de referência da música (não expiram, até 3 por música): gravar na hora ou enviar um
@@ -115,13 +119,17 @@ export function ReferenceAudios({
           Áudios de referência
         </h2>
 
+        <StorageNotice />
         <AudioRecorder
           kind="reference"
           targetId={songId}
-          startLabel="Gravar"
+          startLabel="Gravar ensaio"
+          large
+          maxSeconds={REHEARSAL_MAX_SECONDS}
+          autoGainControl={false}
+          preview
           disabled={full || upload.isPending}
           onUploaded={(mediaId) => {
-            naming.open(mediaId, null, true);
             queued.current.add(mediaId);
           }}
           extraActions={

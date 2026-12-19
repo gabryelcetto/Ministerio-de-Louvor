@@ -413,6 +413,7 @@ function SongView({ song }: { song: SongDetail }) {
                   capo={capo}
                   onCapo={() => setCapoOpen(true)}
                   onDefine={canManageSongs ? () => setDefiningKey(true) : undefined}
+                  hasVideo={providers.includes('youtube')}
                 />
                 <SongPlayer
                   links={links}
