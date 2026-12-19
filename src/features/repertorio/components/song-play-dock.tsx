@@ -1,6 +1,7 @@
 import { Captions, Minus, Plus } from 'lucide-react';
 import { useRef, useState, type ReactNode, type RefObject } from 'react';
-import { nextSpeed, SongAudioBar, useSongAudio } from '@/features/audio';
+import { AudioToneStatus, nextSpeed, SongAudioBar, useSongAudio } from '@/features/audio';
+import { friendlyError } from '@/lib/errors';
 import { useHideOnScroll } from '@/hooks/use-hide-on-scroll';
 import { formatSpeed } from '@/lib/audio/semitones';
 import { tick } from '@/lib/motion';
@@ -61,6 +62,8 @@ export function SongPlayDock({
   onFollow,
   canFollow,
   hideOnScroll = false,
+  error,
+  onAddAudio,
 }: {
   tone: DockTone;
   hasChords: boolean;
@@ -86,6 +89,10 @@ export function SongPlayDock({
   canFollow: boolean;
   /** Na aba Cifra: sai da frente ao rolar para baixo. */
   hideOnScroll?: boolean;
+  /** Falha ao salvar um tom (aparece aqui, ao lado dos botões que a causaram). */
+  error?: unknown;
+  /** Leva a "Áudios de referência" para enviar ou gravar. */
+  onAddAudio: () => void;
 }) {
   const audio = useSongAudio();
   const hasAudio = Boolean(audio?.selected?.url);
@@ -98,8 +105,10 @@ export function SongPlayDock({
   // A faixa é de tons quando há um tom de referência; com cifra sem tom escrito (ou só um áudio
   // de tom desconhecido), é de passos.
   const reference = originalKey ?? baseKey ?? officialKey ?? audio?.audioKey ?? playKey;
-  const mode =
-    hasChords && !baseKey ? 'steps' : reference ? 'key' : audio?.selected ? 'steps' : 'none';
+  // Áudio de tom desconhecido (sem cifra nem original para supor) só anda em passos: numa faixa
+  // de tons a tela mudaria e a voz não.
+  const audioUnknown = Boolean(audio?.selected && !audio.audioKey);
+  const mode = (hasChords && !baseKey) || audioUnknown ? 'steps' : reference ? 'key' : 'none';
   const strip =
     mode === 'key'
       ? keyStrip(originalKey ?? baseKey ?? reference!, {
@@ -129,7 +138,6 @@ export function SongPlayDock({
   };
   const hasKey = strip.length > 0;
 
-  const audioUnknown = Boolean(audio?.selected && !audio.audioKey);
   const source =
     mode !== 'key'
       ? null
@@ -137,9 +145,14 @@ export function SongPlayDock({
         ? originLabel(keyOrigin(playKey, tone), tone.eventTitle)
         : 'sem tom definido';
   const videoAt = tone.videoKey ?? originalKey;
+  const videoOnly = hasVideo && Boolean(audio?.ready) && !audio?.selected;
+  // O vídeo fica num tom e a tela em outro: dizer o que fazer para ouvir no tom escolhido.
+  const videoDiffers = videoOnly && Boolean(videoAt && playKey) && !sameKey(videoAt, playKey);
   const note =
     hasVideo && !audio?.selected
-      ? `muda só a cifra · o vídeo toca ${videoAt ? `em ${videoAt}` : 'no tom original'}`
+      ? videoDiffers
+        ? 'muda só a cifra'
+        : `muda só a cifra · o vídeo toca ${videoAt ? `em ${videoAt}` : 'no tom original'}`
       : audioUnknown
         ? 'Defina o tom do áudio para ele acompanhar a cifra'
         : audio?.selected
@@ -240,6 +253,12 @@ export function SongPlayDock({
             </>
           )}
         </div>
+        <AudioToneStatus />
+        {error ? (
+          <p role="alert" className="text-[0.8125rem] leading-tight text-destructive">
+            {friendlyError(error, 'Não foi possível salvar o tom.')}
+          </p>
+        ) : null}
         {/* Linhas próprias: ao lado do play não sobra largura em tela estreita. */}
         {tomOpen && hasKey && (
           <div className="flex flex-col gap-1 text-[0.8125rem] leading-tight text-muted-foreground">
@@ -290,6 +309,21 @@ export function SongPlayDock({
             >
               <Plus aria-hidden="true" className="size-5" />
             </StepButton>
+          </div>
+        )}
+        {tomOpen && videoDiffers && (
+          <div className="flex flex-col gap-1 text-[0.8125rem] leading-tight">
+            <p>
+              O som do vídeo não muda de tom (continua em {videoAt}). Para ouvir em {playKey}, envie
+              um áudio da música.
+            </p>
+            <button
+              type="button"
+              onClick={onAddAudio}
+              className="min-h-11 self-start font-semibold text-brand-text underline underline-offset-2"
+            >
+              Adicionar áudio
+            </button>
           </div>
         )}
         {tools}

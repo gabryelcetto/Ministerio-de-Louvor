@@ -1,7 +1,8 @@
 import { Pause, Play, RotateCcw, RotateCw } from 'lucide-react';
+import { useEffect } from 'react';
 import { formatDuration } from '@/lib/audio/limits';
 import { mediaTitle } from '../api';
-import { useSongAudio } from '../song-audio';
+import { useSongAudio, type EngineInfo } from '../song-audio';
 import { useAudioEngine } from '../use-audio-engine';
 
 /**
@@ -21,7 +22,8 @@ export function SongAudioBar({ compact = false }: { compact?: boolean }) {
       key={selected.id}
       src={selected.url}
       label={mediaTitle('reference', selected.label, position)}
-      caption={state.caption}
+      id={selected.id}
+      report={state.reportEngine}
       durationSeconds={selected.durationSeconds}
       speed={state.speed}
       pitch={state.pitch}
@@ -31,24 +33,38 @@ export function SongAudioBar({ compact = false }: { compact?: boolean }) {
 }
 
 function AudioBarInner({
+  id,
+  report,
   src,
   label,
-  caption,
   durationSeconds,
   speed,
   pitch,
   compact,
 }: {
+  id: string;
+  report: (info: EngineInfo) => void;
   src: string;
   label: string;
-  caption?: string;
   durationSeconds: number | null;
   speed: number;
   pitch: number;
   compact: boolean;
 }) {
-  const { audioRef, audioProps, playing, time, total, engine, error, toggle, seekTo, seekBy } =
-    useAudioEngine({ speed, pitch, durationSeconds });
+  const {
+    audioRef,
+    audioProps,
+    playing,
+    time,
+    total,
+    engine,
+    blocked,
+    error,
+    toggle,
+    seekTo,
+    seekBy,
+  } = useAudioEngine({ speed, pitch, durationSeconds });
+  useEffect(() => report({ id, engine, blocked }), [report, id, engine, blocked]);
   const size = compact ? 'size-11' : 'size-16';
   const clock = `${formatDuration(time)} / ${total ? formatDuration(total) : '—'}`;
   const playButton = (
@@ -86,7 +102,7 @@ function AudioBarInner({
       ) : (
         <>
           <div className="flex items-center gap-2 text-caption text-muted-foreground">
-            <span className="min-w-0 flex-1 truncate">{caption ?? label}</span>
+            <span className="min-w-0 flex-1 truncate">{label}</span>
             <span className="shrink-0 font-mono tabular-nums">{clock}</span>
           </div>
           <input
@@ -121,7 +137,8 @@ function AudioBarInner({
           </div>
         </>
       )}
-      {error && (
+      {/* Sem o motor de tom, quem avisa é a linha de estado (AudioToneStatus). */}
+      {error && engine !== 'nativo' && (
         <p role="alert" className="text-caption text-destructive">
           {error}
         </p>

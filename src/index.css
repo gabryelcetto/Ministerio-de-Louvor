@@ -295,6 +295,15 @@
   }
 }
 
+/* No toque (iPhone), campo com fonte menor que 16 px faz a tela dar zoom ao focar. */
+@media (pointer: coarse) {
+  select,
+  textarea,
+  input:not([type='range'], [type='checkbox'], [type='radio']) {
+    font-size: max(1rem, 1em);
+  }
+}
+
 @layer base {
   * {
     @apply border-border;

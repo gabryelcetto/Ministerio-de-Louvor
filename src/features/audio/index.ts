@@ -4,6 +4,8 @@ export { RehearsalRecordings } from './components/rehearsal-recordings';
 export { StorageUsageCard } from './components/storage-usage-card';
 export { SongAudioBar } from './components/song-audio-bar';
 export { SongAudioProvider } from './components/song-audio-provider';
+export { AudioToneStatus } from './components/audio-tone-status';
+export { AudioDiagnostics } from './components/audio-diagnostics';
 export { nextSpeed, useSongAudio } from './song-audio';
 export { removeAudioFiles } from './api';
 export { useAudioEngine } from './use-audio-engine';

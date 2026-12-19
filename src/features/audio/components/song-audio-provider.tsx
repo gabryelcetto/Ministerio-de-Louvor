@@ -1,8 +1,8 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { HIGH_CONFIDENCE } from '@/lib/audio/key-detect';
 import { clampPitch, shortestSemitones } from '@/lib/audio/semitones';
-import { mediaTitle, useSongReferences } from '../api';
-import { FINE_MAX, SongAudioContext, type SongAudioState } from '../song-audio';
+import { useSongReferences } from '../api';
+import { FINE_MAX, SongAudioContext, type EngineInfo, type SongAudioState } from '../song-audio';
 
 /** Guarda qual áudio de referência está no dock, a velocidade e o ajuste fino. */
 export function SongAudioProvider({
@@ -26,6 +26,8 @@ export function SongAudioProvider({
   const [speed, setSpeed] = useState(1);
   const [fineBy, setFineBy] = useState<{ id: string; value: number } | null>(null);
 
+  const [engineInfo, setEngineInfo] = useState<EngineInfo | null>(null);
+
   const list = useMemo(() => references.data ?? [], [references.data]);
   // Padrão: o primeiro (mais recente). Se o escolhido for apagado, volta ao primeiro.
   const selected = list.find((m) => m.id === selectedId) ?? list[0] ?? null;
@@ -40,13 +42,7 @@ export function SongAudioProvider({
   const fine = fineBy && fineBy.id === selected?.id ? fineBy.value : 0;
   // Do tom dele até o tom de tocar (sem um dos dois, os passos do dock), mais o ajuste fino.
   const pitch = clampPitch((shortestSemitones(audioKey, playKey) ?? steps) + fine);
-  const position = selected ? list.length - list.indexOf(selected) : 0;
-  const caption =
-    selected && trusted && playKey
-      ? `${mediaTitle('reference', selected.label, position)} · gravado em ${trusted}${
-          trusted === playKey ? '' : `, tocando em ${playKey}`
-        }`
-      : undefined;
+  const current = engineInfo && engineInfo.id === selected?.id ? engineInfo : null;
 
   const value: SongAudioState = {
     songId,
@@ -71,7 +67,9 @@ export function SongAudioProvider({
     },
     pitch,
     playKey,
-    caption,
+    engine: current?.engine ?? 'parado',
+    blocked: current?.blocked ?? false,
+    reportEngine: setEngineInfo,
   };
   return <SongAudioContext.Provider value={value}>{children}</SongAudioContext.Provider>;
 }

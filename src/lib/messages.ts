@@ -13,6 +13,7 @@ export {
 export const MESSAGES = {
   noPermission: 'Você não tem permissão para isso. Fale com um administrador.',
   offline: 'Sem conexão. Tente de novo.',
+  databaseOutdated: 'Atualização do banco pendente. Avise o administrador.',
   sessionExpired: 'Sua sessão expirou. Entre de novo.',
   generic: 'Não foi possível concluir. Tente de novo.',
   nothingSaved: 'Nada foi salvo: você não tem permissão para isso ou o item não existe mais.',

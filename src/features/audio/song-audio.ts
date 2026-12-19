@@ -1,5 +1,13 @@
 import { createContext, useContext } from 'react';
 import type { MediaItem } from './api';
+import type { AudioEngine } from './use-audio-engine';
+
+/** Como está o motor de um áudio: é o rodapé que toca, as outras telas só leem. */
+export interface EngineInfo {
+  id: string;
+  engine: AudioEngine;
+  blocked: boolean;
+}
 
 /**
  * Áudio de referência na tela da música: qual está no dock, velocidade e ajuste fino. O tom não é
@@ -25,8 +33,11 @@ export interface SongAudioState {
   pitch: number;
   /** Tom de tocar da música (null = sem tom). */
   playKey: string | null;
-  /** Linha acima da barra de progresso ("Ensaio · gravado em G, tocando em A"); sem ela, o nome. */
-  caption?: string;
+  /** Motor do áudio escolhido ('parado' antes do primeiro play). */
+  engine: AudioEngine;
+  /** O AudioContext parou com o motor ligado. */
+  blocked: boolean;
+  reportEngine: (info: EngineInfo) => void;
 }
 
 export const FINE_MAX = 2;

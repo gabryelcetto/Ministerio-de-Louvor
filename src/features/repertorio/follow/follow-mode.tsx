@@ -221,7 +221,7 @@ export function FollowMode({
           {sources.length > 1 && (
             <select
               aria-label="Fonte do tempo"
-              className="h-9 w-full rounded-md border bg-card px-2 text-sm"
+              className="h-11 w-full rounded-md border bg-card px-2 text-sm"
               value={source?.key ?? ''}
               onChange={(e) => {
                 if (unsavedRef.current?.()) setConfirmingClose(true);

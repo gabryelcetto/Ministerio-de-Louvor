@@ -1,3 +1,4 @@
+import { AudioDiagnostics } from '@/features/audio';
 import { History, KeyRound, SquarePen } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -86,6 +87,7 @@ export function SongDetailsPanel({
         <h2 className="section-label">Leitura</h2>
         <ScrollSpeedField />
       </section>
+      {canManageSongs && <AudioDiagnostics />}
     </div>
   );
 }
