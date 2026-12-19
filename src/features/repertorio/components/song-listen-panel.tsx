@@ -6,6 +6,7 @@ import { parseMedia } from '@/lib/media-embed';
 import type { SongDetail } from '../api';
 import { chartInfo } from '../song-key';
 import { youtubeSearchUrl } from '../song-lookup';
+import { RepertoireLink } from './repertoire-link';
 import { SongLinksSection } from './song-links-section';
 
 // Fora do pacote inicial: só baixa quando a pessoa abre as ferramentas de ensaio.
@@ -45,6 +46,7 @@ function PlaybackHelp({ song, videoUrl }: { song: SongDetail; videoUrl?: string 
             Copiar link do vídeo
           </Button>
         )}
+        <RepertoireLink />
       </div>
       <p className="text-sm text-muted-foreground">
         Se você já tem o playback ou uma gravação, envie o arquivo aqui.
