@@ -177,12 +177,12 @@ export function SongsPage() {
       )}
 
       <div data-tour="repertorio-filtros" className="flex flex-wrap items-center gap-2">
-        <label className="flex items-center gap-2 text-sm font-semibold">
+        <label className="flex max-w-full items-center gap-2 text-sm font-semibold whitespace-nowrap">
           Ordenar por
           <select
             value={order}
             onChange={(e) => setParam('ordem', e.target.value === 'az' ? null : e.target.value)}
-            className="h-11 rounded-lg border bg-card px-3 text-sm font-normal"
+            className="h-11 min-w-0 flex-1 rounded-lg border bg-card px-3 text-sm font-normal"
           >
             {(Object.keys(ORDER_LABEL) as SongOrder[]).map((o) => (
               <option key={o} value={o}>

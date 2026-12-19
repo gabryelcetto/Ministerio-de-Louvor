@@ -668,6 +668,9 @@ letra):** 8/10 com letra simples e **5/10** com letra sincronizada. Como ficou a
 importação como sugestão para o modo Acompanhar **não** foi feita. Músicas gospel em português e
 hinos antigos são os que mais faltam. Vale refazer a sondagem se o repertório mudar muito.
 
+Refeita na revisão de fechamento (18/12/2026): mesmo resultado, **8/10** simples e **5/10**
+sincronizada. A importação continua de fora.
+
 ### 116. Fase T: só o CI confere o banco e os roteiros E2E — médio
 
 Sem Docker, o pgTAP (`key-detection.test.sql`, 34 asserções) e os roteiros `e2e/fluxos.mjs` e
@@ -692,12 +695,6 @@ podem dar o tom relativo; o BPM pode sair no dobro ou na metade (há um viés pa
 acima de 45 MB não são analisados (a pessoa informa o tom). A decodificação (`decodeAudioData`) roda
 no thread principal e, em celulares fracos, pode travar a tela por instantes com arquivos grandes.
 Não há mais de uma análise ao mesmo tempo (fila de uma).
-
-### 119. Fase T: BPM nos cartões da lista — baixo
-
-O design previa o BPM no cartão do repertório. O BPM não é coluna de `songs`: vem do áudio de
-referência escolhido (`media_files.bpm`), então o cartão não o mostra (só a tela da música). Para
-mostrar, falta uma consulta leve com o BPM do áudio mais recente de cada música, ou uma coluna.
 
 ### 120. Fase T: "Descobrir tom ouvindo" e o microfone — dono / médio
 
@@ -736,21 +733,9 @@ player (pode haver um pequeno corte ao voltar ao A e, sem buffer, uma pausa); o 
 - Depois de publicado, testar na nuvem: ativar o 2FA, gerar códigos, usar um, trocar e-mail,
   baixar e excluir uma conta de teste.
 
-### 124. 2FA no banco para quem não é admin — baixo
-
-Para integrante com 2FA ligado, o código é pedido pela tela e pelas funções sensíveis; o RLS não
-exige aal2. Exigir de todos que têm fator seria uma migration em `has_permission`.
-
-### 125. Funções antigas sem o código do 2FA — médio
-
-`change-password`, `reset-member-password` e `invite-member` (cadastro de integrante) não conferem
-o 2FA da sessão. Com "Exigir 2FA de admin e dono" ligado, as duas de administração já ficam
-cobertas pelo `has_permission`.
-
 ### 126. Conta e segurança: o que ficou por conferir — baixo
 
 - pgTAP (`account-security.test.sql`) só roda no CI.
-- A foto de perfil aparece só em Configurações; mostrar nas listas de integrantes é outra entrega.
 - Fotos de quem é anonimizado por `delete-my-account` são apagadas pela função; se a chamada ao
   Storage falhar, sobra o arquivo (fica registrado no log da função).
 
@@ -782,11 +767,47 @@ YouTube recolhido (miniatura de 128 px) e a faixa de tom com áudio de verdade.
 ### 131. Um tom só: testar em iPhone real — médio
 
 Testar em iPhone real: tom do áudio, play no primeiro toque, tela bloqueada. O WebKit do Windows
-usado aqui não reproduz áudio, então isso só foi coberto por testes com o motor simulado. Conferir
+usado aqui não reproduz áudio; a troca de tom foi medida no Chromium (`e2e/audio-tom.mjs`). Conferir
 também a velocidade do YouTube no aparelho. A migration `20261220090000` e o pgTAP
 `member-song-keys.test.sql` rodam só no CI (sem Docker no PC).
 
+**Dono:** sem o `db push` da `20261220090000`, "Salvar como meu tom" responde "Atualização do banco
+pendente". O `scripts/publicar-nuvem.ps1` publica.
+
+### 132. Fechamento de dezembro: publicar na nuvem — dono / alto
+
+Três migrations novas (`20261222090000` espaço dos áudios visível a quem envia, `20261222090100`
+2FA do integrante, `20261222090200` atalho do repertório) e mudanças em `change-password`,
+`invite-member` e `reset-member-password`. **O que fazer:** seguir `docs/passo-a-passo-dono.md`
+(começa por `scripts/publicar-nuvem.ps1`, antes do merge). Os pgTAP novos
+(`member-mfa.test.sql`, `repertoire-link.test.sql`) rodam só no CI.
+
+Integrante com 2FA cadastrado passa a precisar do código para qualquer operação que use
+`has_permission`, com ou sem a chave "Exigir 2FA de admin e dono" (ela vale só para admin e dono).
+
+### 133. Depende de iPhone real — médio
+
+Gravar ensaio (formato, tela ligada, limite de 12 min, ouvir antes de enviar), envio de vários
+áudios pelo app Arquivos, linha de estado do tom e "Diagnóstico do áudio". Roteiro em
+`docs/teste-no-celular.md`.
+
+### 134. `export_my_data` pela API não pede o segundo fator — baixo
+
+A tela e a Edge Function pedem; a RPC chamada direto com uma sessão aal1 devolve os dados da própria
+pessoa. Exigir aal2 pede uma migration.
+
+### 135. Excluir a conta mantém o texto do "Fale com a gente" — baixo
+
+O nome sai, o texto fica. Se o texto citar a própria pessoa, o admin apaga à mão. Decidir se
+`anonymize_account` deve apagar as mensagens.
+
 ## Resolvidas recentemente
+
+- **119 (BPM nos cartões):** vem na mesma consulta das músicas com áudio (18/12/2026).
+- **124 e 125 (2FA):** `has_permission` exige aal2 de integrante com fator; `change-password`,
+  `reset-member-password` e `invite-member` conferem o 2FA (18/12/2026). Publicação: pendência 132.
+- **126, parte da foto:** avatar de 40 px nas listas de integrantes, com iniciais de reserva
+  (18/12/2026).
 
 - **100 (privacidade citar o player):** incluído no texto, na versão `2026-12.5`, junto com
   presença, indisponibilidade e o código dos avisos no celular, que faltavam (11/12/2026).
