@@ -239,7 +239,8 @@ export function useAvatarUrl(userId: string) {
 
 export function useAvatarActions(userId: string) {
   const queryClient = useQueryClient();
-  const done = () => queryClient.invalidateQueries({ queryKey: avatarKey(userId) });
+  // Também a foto nas listas de integrantes (['avatar', 'list', …]).
+  const done = () => queryClient.invalidateQueries({ queryKey: ['avatar'] });
   const paths = [`${userId}/avatar.webp`, `${userId}/avatar.jpg`];
   const upload = useMutation({
     mutationFn: async (file: File) => {

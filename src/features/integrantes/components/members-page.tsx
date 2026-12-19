@@ -7,6 +7,8 @@ import { Input } from '@/components/ui/input';
 import { useMyProfile, useSession, usePermission } from '@/features/auth';
 import { buildMembers, matchesName, ROLE_LABEL, telHref, useMembers, type Member } from '../api';
 import { canResetPassword, type ResetActor } from '../reset';
+import { useAvatarUrls } from '../avatars';
+import { MemberAvatar } from './member-avatar';
 import { SECTION_BADGE, SECTION_FILTER_LABEL, type SectionFilter } from '../sections';
 import { cn } from '@/lib/utils';
 import { ResetPasswordButton } from './reset-password-button';
@@ -168,6 +170,7 @@ function MemberList({
   me: ResetActor | null;
 }) {
   const { session } = useSession();
+  const avatars = useAvatarUrls(members.map((m) => m.id));
   if (members.length === 0) return null;
   return (
     <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -180,12 +183,7 @@ function MemberList({
             className="relative flex items-start gap-3 rounded-xl border bg-card p-4 hover:border-brand"
             data-inactive={!m.active}
           >
-            <span
-              aria-hidden="true"
-              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary font-semibold text-secondary-foreground"
-            >
-              {m.name.charAt(0).toUpperCase()}
-            </span>
+            <MemberAvatar name={m.name} url={avatars.data?.get(m.id)} />
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <span className="font-semibold">
                 {/* O cartão inteiro abre o integrante (link "esticado"); botões ficam acima. */}
