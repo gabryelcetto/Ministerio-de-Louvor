@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseMedia, PROVIDER_NAME } from './media-embed';
+import { parseMedia } from './media-embed';
 
 const VIDEO = 'abc_DEF-123';
 const TRACK = '4uLU6hMCjMI75M1A2tKUQC';
@@ -21,28 +21,12 @@ describe('link da música → player', () => {
     });
   });
 
-  it.each([
-    `https://open.spotify.com/track/${TRACK}`,
-    `https://open.spotify.com/intl-pt/track/${TRACK}?si=1`,
-  ])('Spotify: %s', (url) => {
-    expect(parseMedia(url)).toEqual({
-      provider: 'spotify',
-      id: TRACK,
-      src: `https://open.spotify.com/embed/track/${TRACK}`,
-    });
-  });
-
-  it.each([
-    'https://deezer.com/track/123',
-    'https://www.deezer.com/track/123',
-    'https://www.deezer.com/br/track/123?utm=x',
-  ])('Deezer: %s', (url) => {
-    expect(parseMedia(url)).toEqual({
-      provider: 'deezer',
-      id: '123',
-      src: 'https://widget.deezer.com/widget/auto/track/123',
-    });
-  });
+  it.each([`https://open.spotify.com/track/${TRACK}`, 'https://www.deezer.com/track/123'])(
+    'outro serviço não toca no app: %s',
+    (url) => {
+      expect(parseMedia(url)).toBeNull();
+    },
+  );
 
   it.each([
     // ID inválido ou com caracteres estranhos
@@ -79,9 +63,5 @@ describe('link da música → player', () => {
   it('sem link', () => {
     expect(parseMedia(null)).toBeNull();
     expect(parseMedia(undefined)).toBeNull();
-  });
-
-  it('nomes dos provedores', () => {
-    expect(PROVIDER_NAME).toEqual({ youtube: 'YouTube', spotify: 'Spotify', deezer: 'Deezer' });
   });
 });

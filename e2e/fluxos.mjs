@@ -641,8 +641,15 @@ let newSongPath = '';
       await page.getByRole('tab', { name: 'Cifra' }).click();
       await page.getByRole('textbox', { name: 'Cifra (acordes)' }).fill(PASTED);
       // Link inventado: o player só é conferido sem tocar (nada de fora é carregado).
-      await page.getByLabel('Adicionar link').fill('https://youtu.be/abcdefghijk');
-      await page.getByRole('button', { name: 'Adicionar', exact: true }).click();
+      // O vídeo entra pela própria busca: cola o link e ele fica marcado como escolhido.
+      // A leitura do título é respondida aqui: o teste não consulta o YouTube.
+      await page.route('**/functions/v1/song-lookup', (route) =>
+        route.fulfill({ json: { platform: 'youtube', unreadable: true } }),
+      );
+      await page
+        .getByLabel('Nome da música ou link do YouTube')
+        .fill('https://youtu.be/abcdefghijk');
+      await page.getByText('Vídeo escolhido').waitFor();
       await expectText(page, /acordes em cima da letra/);
       const preview = page.getByRole('region', { name: 'Pré-visualização' });
       await preview.getByText('Refrão').waitFor();
@@ -665,11 +672,10 @@ let newSongPath = '';
     return newSongPath;
   });
 
-  await step(page, who, 'Nova música: onde ouvir e rolagem automática', async () => {
+  await step(page, who, 'Nova música: vídeo do YouTube e rolagem automática', async () => {
     // O player e os links ficam na aba "Ouvir".
     await page.getByRole('tab', { name: 'Ouvir' }).click();
-    const player = page.getByRole('region', { name: 'Onde ouvir' });
-    await page.getByRole('tab', { name: 'YouTube' }).waitFor();
+    const player = page.getByRole('region', { name: 'Vídeo do YouTube' });
     await player.getByRole('button', { name: 'Ouvir' }).waitFor();
     if (await page.locator('iframe').count()) throw new Error('player carregou sem tocar em Ouvir');
     // A velocidade da rolagem mora em "Detalhes"; o botão "Rolar" fica no dock.
@@ -1164,15 +1170,16 @@ const skipNaming = async (page) => {
 
   await step(page, who, 'Player: velocidade 75% sem mudar o tom', async () => {
     const player = playerOf(page);
-    // Item "Velocidade" do rodapé: 100% → 75% → 50%.
-    await dockOf(page)
-      .getByRole('button', { name: /^Velocidade/ })
-      .click();
+    // "Velocidade" abre o painel no próprio rodapé (− / +, barra e atalhos).
+    const speed = dockOf(page).getByRole('button', { name: /^Velocidade \d/ });
+    await speed.click();
+    await dockOf(page).getByRole('button', { name: '75%', exact: true }).click();
     await poll(async () => (await attr(player, 'data-speed')) === '0.75', 'velocidade não mudou');
     const rate = await page.evaluate(
       () => document.querySelector('[data-testid="audio-player"] audio')?.playbackRate,
     );
     if (rate !== 0.75) throw new Error(`playbackRate ${rate}`);
+    await speed.click(); // fecha o painel
   });
 
   await step(page, who, 'Player: tom acompanha a cifra e pode ser ajustado à mão', async () => {

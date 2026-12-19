@@ -48,11 +48,3 @@ export const SongAudioContext = createContext<SongAudioState | null>(null);
 export function useSongAudio(): SongAudioState | null {
   return useContext(SongAudioContext);
 }
-
-/** Atalhos do chip de velocidade do dock: 100% → 75% → 50% → 100%. */
-export const SPEED_CYCLE = [1, 0.75, 0.5] as const;
-
-export function nextSpeed(current: number): number {
-  const index = SPEED_CYCLE.findIndex((s) => Math.abs(s - current) < 0.001);
-  return SPEED_CYCLE[(index + 1) % SPEED_CYCLE.length] ?? 1;
-}

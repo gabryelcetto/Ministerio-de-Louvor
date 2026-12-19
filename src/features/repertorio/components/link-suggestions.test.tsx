@@ -1,11 +1,15 @@
 // @vitest-environment happy-dom
-// Sugestões de links do YouTube ("Onde ouvir"): na Nova música e na página da música.
+// "Sugerir vídeo do YouTube": o componente sozinho e na página da música.
 // Nenhuma resposta real do YouTube: só vídeos inventados.
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { fake, functionError } from '@/test/fake-supabase';
 import { SONG_ID } from '@/test/fixtures';
 import { findHeading, renderApp } from '@/test/render-app';
+import { LinkSuggestions } from './link-suggestions';
 
 vi.mock('@/services/supabase', async () => ({
   supabase: (await import('@/test/fake-supabase')).fake.client,
@@ -20,7 +24,6 @@ vi.mock('@/lib/audio/soundtouch', () => ({
 }));
 
 const SLOW = { timeout: 4000 };
-const CREATE = 'create_song_with_links';
 
 const video = (n: number, over: object = {}) => ({
   videoId: `video${String(n).padStart(6, '0')}`,
@@ -37,50 +40,56 @@ const url = (n: number) => `https://www.youtube.com/watch?v=video${String(n).pad
 type Body = { action: string; title?: string; artist?: string; durationSec?: number };
 type Answer = (body: Body) => unknown;
 
-const DEEZER_RESULT = {
-  title: 'Luz da Manhã (Ao Vivo)',
-  artist: 'Banda Exemplo',
-  album: 'Disco',
-  coverUrl: '',
-  durationSec: 247,
-  deezerId: 123,
-  deezerUrl: 'https://www.deezer.com/track/123',
-};
+/** Quem usa o componente: título e artista digitáveis e a lista de vídeos que ele preenche. */
+function Harness({ initial, onList }: { initial: string[]; onList: (links: string[]) => void }) {
+  const [title, setTitle] = useState('');
+  const [artist, setArtist] = useState('');
+  const [links, setLinks] = useState(initial);
+  onList(links);
+  return (
+    <>
+      <input aria-label="Título" value={title} onChange={(e) => setTitle(e.target.value)} />
+      <input aria-label="Artista" value={artist} onChange={(e) => setArtist(e.target.value)} />
+      <LinkSuggestions
+        title={title}
+        artist={artist}
+        links={links}
+        onAdd={(link) => setLinks([...links, link])}
+      />
+    </>
+  );
+}
 
-async function openNew(links: Answer = () => ({ youtube: THREE })) {
-  const utils = renderApp('/repertorio/nova', { as: 'member' });
+async function openNew(links: Answer = () => ({ youtube: THREE }), initial: string[] = []) {
   const sent: Body[] = [];
   fake.onInvoke(async (_name, options) => {
     const body = options.body as Body;
     sent.push(body);
-    if (body.action === 'search') return { data: { results: [DEEZER_RESULT] }, error: null };
-    if (body.action !== 'links') return { data: { results: [] }, error: null };
     const result = links(body);
     return result instanceof Error ? { data: null, error: result } : { data: result, error: null };
   });
-  await findHeading('Nova música');
-  await screen.findByLabelText('Título');
-  const asked = () => sent.filter((b) => b.action === 'links');
+  let list = initial;
+  const client = new QueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <Harness initial={initial} onList={(value) => (list = value)} />
+    </QueryClientProvider>,
+  );
   const title = (text: string) =>
     fireEvent.change(screen.getByLabelText('Título'), { target: { value: text } });
-  return { ...utils, sent, asked, title };
+  return { user: userEvent.setup(), sent, asked: () => sent, title, added: () => list };
 }
 
 const region = () => screen.getByRole('region', { name: 'Sugestões do YouTube' });
 const ask = (user: { click: (el: Element) => Promise<void> }) =>
-  user.click(within(region()).getByRole('button', { name: 'Sugerir links do YouTube' }));
+  user.click(within(region()).getByRole('button', { name: 'Sugerir vídeo do YouTube' }));
 const cards = () =>
   within(screen.getByRole('list', { name: 'Vídeos sugeridos' })).getAllByRole('listitem');
-const addedLinks = () =>
-  within(screen.getByRole('region', { name: 'Onde ouvir' }))
-    .queryAllByRole('button', { name: /^Remover link/ })
-    .map((b) => b.textContent!.replace(/^Remover link do [^:]+: /, ''));
-
-describe('sugestões na nova música', () => {
+describe('sugerir vídeo do YouTube', () => {
   it('só busca quando a pessoa pede, e só com título', async () => {
     const { user, asked, title } = await openNew();
     const button = within(region()).getByRole('button', {
-      name: 'Sugerir links do YouTube',
+      name: 'Sugerir vídeo do YouTube',
     }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     title('Luz da Manhã');
@@ -93,40 +102,17 @@ describe('sugestões na nova música', () => {
     expect(asked()).toEqual([{ action: 'links', title: 'Luz da Manhã', artist: '' }]);
   });
 
-  it('depois de escolher uma música na busca, manda a duração dela; editar o título a tira', async () => {
-    const { user, asked, title } = await openNew();
-    fireEvent.change(screen.getByLabelText('Digite o nome da música ou cole um link'), {
-      target: { value: 'luz da' },
-    });
-    const list = await screen.findByRole('list', { name: 'Sugestões' }, SLOW);
-    await user.click(within(list).getByRole('button', { name: /Luz da Manhã/ }));
-    await ask(user);
-    await screen.findByRole('list', { name: 'Vídeos sugeridos' }, SLOW);
-    expect(asked()).toEqual([
-      { action: 'links', title: 'Luz da Manhã', artist: 'Banda Exemplo', durationSec: 247 },
-    ]);
-
-    title('Luz da Manhã 2');
-    await user.click(await within(region()).findByRole('button', { name: 'Buscar de novo' }));
-    await waitFor(() => expect(asked()).toHaveLength(2));
-    expect(asked()[1]).toEqual({
-      action: 'links',
-      title: 'Luz da Manhã 2',
-      artist: 'Banda Exemplo',
-    });
-  });
-
   it('mostra capa, título, canal, duração e o selo só na mais parecida', async () => {
     const { user, title } = await openNew();
     title('Luz da Manhã');
-    fireEvent.change(screen.getByLabelText('Artista / autor'), { target: { value: 'Banda' } });
+    fireEvent.change(screen.getByLabelText('Artista'), { target: { value: 'Banda' } });
     await ask(user);
     await screen.findByRole('list', { name: 'Vídeos sugeridos' }, SLOW);
 
     const [first, second, third] = cards();
     expect(within(first!).getByText('Mais parecida')).toBeTruthy();
     expect(within(first!).getByText('Luz da Manhã 1')).toBeTruthy();
-    expect(first!.textContent).toContain('Canal 1 · 04:07');
+    expect(first!.textContent).toContain('04:07 · Canal 1');
     expect(within(second!).queryByText('Mais parecida')).toBeNull();
     expect(third!.textContent).toContain('62:05');
     const img = first!.querySelector('img')!;
@@ -148,35 +134,27 @@ describe('sugestões na nova música', () => {
   });
 
   it('nunca adiciona sozinho; "Adicionar" põe o link na lista e marca o vídeo', async () => {
-    const { user, title } = await openNew();
+    const { user, title, added } = await openNew();
     title('Luz da Manhã');
     await ask(user);
     await screen.findByRole('list', { name: 'Vídeos sugeridos' }, SLOW);
-    expect(addedLinks()).toEqual([]);
+    expect(added()).toEqual([]);
 
     await user.click(within(cards()[1]!).getByRole('button', { name: /^Adicionar:/ }));
-    expect(addedLinks()).toEqual([url(2)]);
+    expect(added()).toEqual([url(2)]);
     const done = within(cards()[1]!).getByRole('button', {
       name: /^Já adicionado:/,
     }) as HTMLButtonElement;
     expect(done.disabled).toBe(true);
     expect(within(cards()[0]!).getByRole('button', { name: /^Adicionar:/ })).toBeTruthy();
 
-    // Vai junto com a música, pelo mesmo caminho dos outros links.
-    await user.click(screen.getByRole('button', { name: 'Salvar música' }));
-    await waitFor(() => expect(fake.calls.some((c) => c.name === CREATE)).toBe(true));
-    expect(fake.calls.find((c) => c.name === CREATE)!.ops[0]!.args[0]).toMatchObject({
-      p_links: [url(2)],
-    });
+    // Cada cartão tem como assistir antes de escolher.
+    expect(within(cards()[0]!).getByRole('link', { name: /^Assistir/ })).toBeTruthy();
   });
 
   it('vídeo que já está na lista (mesmo em outro formato de link) vem desativado', async () => {
-    const { user, title } = await openNew();
+    const { user, title } = await openNew(undefined, ['https://youtu.be/video000002']);
     title('Luz da Manhã');
-    fireEvent.change(screen.getByLabelText('Adicionar link'), {
-      target: { value: 'https://youtu.be/video000002' },
-    });
-    fireEvent.keyDown(screen.getByLabelText('Adicionar link'), { key: 'Enter' });
     await ask(user);
     await screen.findByRole('list', { name: 'Vídeos sugeridos' }, SLOW);
     const done = within(cards()[1]!).getByRole('button', { name: /^Já adicionado:/ });
@@ -184,21 +162,16 @@ describe('sugestões na nova música', () => {
   });
 
   it('com 5 links, os botões ficam desativados e avisa o máximo', async () => {
-    const { user, title } = await openNew();
+    const five = [10, 11, 12, 13, 14].map((n) => `https://youtu.be/outrovid0${n}`);
+    const { user, title, added } = await openNew(undefined, five);
     title('Luz da Manhã');
-    for (let n = 10; n < 15; n++) {
-      fireEvent.change(screen.getByLabelText('Adicionar link'), {
-        target: { value: `https://exemplo.com/audio${n}` },
-      });
-      fireEvent.keyDown(screen.getByLabelText('Adicionar link'), { key: 'Enter' });
-    }
     await ask(user);
     await screen.findByRole('list', { name: 'Vídeos sugeridos' }, SLOW);
     for (const card of cards()) {
       expect((within(card).getByRole('button') as HTMLButtonElement).disabled).toBe(true);
     }
     expect(within(region()).getByText(/remova um para adicionar outro/)).toBeTruthy();
-    expect(addedLinks()).toHaveLength(5);
+    expect(added()).toHaveLength(5);
   });
 
   it('mostra "Buscando…" enquanto espera', async () => {
@@ -223,9 +196,6 @@ describe('sugestões na nova música', () => {
     await ask(user);
     expect((await within(region()).findByRole('status', {}, SLOW)).textContent).toMatch(message);
     expect(screen.queryByRole('list', { name: 'Vídeos sugeridos' })).toBeNull();
-    // Os botões de busca continuam lá.
-    expect(screen.getByRole('link', { name: /^Procurar no YouTube/ })).toBeTruthy();
-    expect(screen.getByRole('link', { name: /^Procurar no Spotify/ })).toBeTruthy();
   });
 
   it.each([
@@ -262,19 +232,6 @@ describe('sugestões na nova música', () => {
     await waitFor(() => expect(asked()).toHaveLength(2));
     expect(asked()[1]!.title).toBe('Outra Música');
   });
-
-  it('o Spotify é só um atalho: abre a busca em outra aba, sem chamar a função', async () => {
-    const { title, sent } = await openNew();
-    title('Pão & Vida');
-    fireEvent.change(screen.getByLabelText('Artista / autor'), { target: { value: 'João' } });
-    const spotify = screen.getByRole('link', { name: /^Procurar no Spotify/ });
-    expect(spotify.getAttribute('href')).toBe(
-      'https://open.spotify.com/search/P%C3%A3o%20%26%20Vida%20Jo%C3%A3o',
-    );
-    expect(spotify.getAttribute('target')).toBe('_blank');
-    expect(spotify.getAttribute('rel')).toBe('noopener noreferrer');
-    expect(sent.filter((b) => b.action === 'links')).toEqual([]);
-  });
 });
 
 describe('sugestões na página da música', () => {
@@ -301,7 +258,7 @@ describe('sugestões na página da música', () => {
 
   it('busca com o título e o artista da música; adicionar grava em song_links', async () => {
     const { user, sent } = await openSong();
-    await user.click(screen.getByText(/^Links de onde ouvir/));
+    await user.click(screen.getByText(/^Vídeo do YouTube \(/));
     await ask(user);
     await screen.findByRole('list', { name: 'Vídeos sugeridos' }, SLOW);
     expect(sent).toHaveLength(1);
@@ -329,6 +286,6 @@ describe('sugestões na página da música', () => {
     });
     await findHeading('Grande é o Senhor');
     expect(screen.queryByRole('region', { name: 'Sugestões do YouTube' })).toBeNull();
-    expect(screen.queryByRole('link', { name: /^Procurar no Spotify/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Procurar no YouTube/ })).toBeNull();
   });
 });

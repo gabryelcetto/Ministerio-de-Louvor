@@ -35,8 +35,10 @@ export const YOUTUBE_KEY_NAME = 'YOUTUBE_API_KEY';
 export const CACHE_TTL_DAYS = 7;
 /** Buscas novas (sem acerto de cache) por pessoa por dia. */
 export const DAILY_SEARCH_CAP = 40;
-export const MAX_SUGGESTIONS = 3;
-export const SEARCH_CANDIDATES = 8;
+export const MAX_SUGGESTIONS = 5;
+/** Resultados da busca por nome ("Nova música"). */
+export const MAX_RESULTS = 8;
+export const SEARCH_CANDIDATES = 10;
 /** Diferença de duração aceita entre o vídeo e a música (8%). */
 export const DURATION_TOLERANCE = 0.08;
 /** Abaixo desta pontuação o primeiro resultado não ganha o selo "Mais parecida". */
@@ -185,7 +187,10 @@ export function parseVideos(body: unknown): Candidate[] | null {
 }
 
 /** Resposta guardada no cache → sugestões, ou `null` se o formato não for o esperado. */
-export function parseCachedSuggestions(payload: unknown): YoutubeSuggestion[] | null {
+export function parseCachedSuggestions(
+  payload: unknown,
+  limit = MAX_SUGGESTIONS,
+): YoutubeSuggestion[] | null {
   if (!isObject(payload) || !Array.isArray(payload.youtube)) return null;
   const out: YoutubeSuggestion[] = [];
   for (const item of payload.youtube) {
@@ -210,7 +215,7 @@ export function parseCachedSuggestions(payload: unknown): YoutubeSuggestion[] | 
       bestMatch,
     });
   }
-  return out.slice(0, MAX_SUGGESTIONS);
+  return out.slice(0, limit);
 }
 
 /** 403 por cota (do dia ou por ritmo) ou 429. Outro 403 (chave inválida etc.) é falha comum. */
@@ -318,7 +323,7 @@ export function searchQuery({ title, artist }: LinksInput): string {
   return `${cleanSongTitle(title)} ${artist}`.trim().slice(0, 200);
 }
 
-export function searchUrl(input: LinksInput, apiKey: string): string {
+export function searchUrl(query: string, apiKey: string): string {
   const params = new URLSearchParams({
     part: 'snippet',
     type: 'video',
@@ -327,7 +332,7 @@ export function searchUrl(input: LinksInput, apiKey: string): string {
     regionCode: 'BR',
     relevanceLanguage: 'pt',
     fields: 'items(id(videoId))',
-    q: searchQuery(input),
+    q: query.slice(0, 200),
     key: apiKey,
   });
   return `${API}/search?${params}`;
@@ -375,6 +380,24 @@ const unavailable = (reason: LinksUnavailable): LinksResponse => ({ youtube: nul
 const upstream = (step: string, status: number) =>
   new UpstreamError('youtube', `${step} respondeu ${status}`);
 
+/** `search.list` + `videos.list` (para a duração). */
+async function fetchVideos(
+  query: string,
+  apiKey: string,
+  deps: LinksDeps,
+): Promise<Candidate[] | 'quota'> {
+  const found = await youtubeGet(deps, searchUrl(query, apiKey));
+  if (isQuotaError(found.status, found.body)) return 'quota';
+  const ids = found.status === 200 ? parseSearchIds(found.body) : null;
+  if (!ids) throw upstream('search', found.status);
+  if (ids.length === 0) return [];
+  const details = await youtubeGet(deps, videosUrl(ids, apiKey));
+  if (isQuotaError(details.status, details.body)) return 'quota';
+  const videos = details.status === 200 ? parseVideos(details.body) : null;
+  if (!videos) throw upstream('videos', details.status);
+  return videos;
+}
+
 /** Executa uma entrada já validada. Falha de serviço de fora sai como `UpstreamError`. */
 export async function runLinks(input: LinksInput, deps: LinksDeps): Promise<LinksResponse> {
   const apiKey = deps.apiKey?.trim();
@@ -387,20 +410,56 @@ export async function runLinks(input: LinksInput, deps: LinksDeps): Promise<Link
 
   if (!(await deps.takeSearch())) return unavailable('quota');
 
-  const found = await youtubeGet(deps, searchUrl(input, apiKey));
-  if (isQuotaError(found.status, found.body)) return unavailable('quota');
-  const ids = found.status === 200 ? parseSearchIds(found.body) : null;
-  if (!ids) throw upstream('search', found.status);
-
-  let suggestions: YoutubeSuggestion[] = [];
-  if (ids.length > 0) {
-    const details = await youtubeGet(deps, videosUrl(ids, apiKey));
-    if (isQuotaError(details.status, details.body)) return unavailable('quota');
-    const videos = details.status === 200 ? parseVideos(details.body) : null;
-    if (!videos) throw upstream('videos', details.status);
-    suggestions = rankSuggestions(videos, input);
-  }
+  const videos = await fetchVideos(searchQuery(input), apiKey, deps);
+  if (videos === 'quota') return unavailable('quota');
+  const suggestions = rankSuggestions(videos, input);
 
   await deps.cache.put(key, { youtube: suggestions }).catch(() => undefined);
   return { youtube: suggestions };
+}
+
+// ------------------------------------------------------------------------------- Busca por nome
+
+/** Pedidos que não são a música em si: descem na lista (a menos que a pessoa os tenha pedido). */
+const OFF_TOPIC = /\b(covers?|karaoke|play ?back|instrumental|aula|tutorial|como tocar|shorts?)\b/;
+
+/** Mantém a ordem de relevância do YouTube, só empurrando para o fim o que é outra coisa. */
+export function rankResults(candidates: Candidate[], query: string): YoutubeSuggestion[] {
+  const asked = OFF_TOPIC.test(normalizeWords(query));
+  const off = (c: Candidate) => (!asked && OFF_TOPIC.test(normalizeWords(c.title)) ? 1 : 0);
+  return candidates
+    .map((candidate, index) => ({ candidate, index }))
+    .sort((a, b) => off(a.candidate) - off(b.candidate) || a.index - b.index)
+    .slice(0, MAX_RESULTS)
+    .map(({ candidate }) => ({
+      ...candidate,
+      thumbUrl: thumbUrl(candidate.videoId),
+      bestMatch: false,
+    }));
+}
+
+/** Chave do cache da busca por nome (mesma ideia de `linksCacheKey`, com outro prefixo). */
+export async function searchCacheKey(query: string): Promise<string> {
+  const bytes = new TextEncoder().encode(normalizeWords(query));
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  const hex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+  return `yts1:${hex}`;
+}
+
+/** Busca por nome: mesma chave, cache de 7 dias e limite diário das sugestões de link. */
+export async function runVideoSearch(query: string, deps: LinksDeps): Promise<LinksResponse> {
+  const apiKey = deps.apiKey?.trim();
+  if (!apiKey) return unavailable('not_configured');
+  const key = await searchCacheKey(query);
+  const hit = await deps.cache.get(key).then(
+    (payload) => parseCachedSuggestions(payload, MAX_RESULTS),
+    () => null,
+  );
+  if (hit) return { youtube: hit };
+  if (!(await deps.takeSearch())) return unavailable('quota');
+  const videos = await fetchVideos(query, apiKey, deps);
+  if (videos === 'quota') return unavailable('quota');
+  const results = rankResults(videos, query);
+  await deps.cache.put(key, { youtube: results }).catch(() => undefined);
+  return { youtube: results };
 }

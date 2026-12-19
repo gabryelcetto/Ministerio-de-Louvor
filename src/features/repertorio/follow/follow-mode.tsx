@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
-import { useAudioEngine, useSongAudio } from '@/features/audio';
+import { SpeedControl, useAudioEngine, useSongAudio } from '@/features/audio';
 import { useWakeLock } from '@/hooks/use-wake-lock';
 import { Button } from '@/components/ui/button';
 import { ErrorState, LoadingState } from '@/components/common/states';
@@ -26,6 +26,21 @@ interface SessionProps {
   unsavedRef: RefObject<(() => boolean) | null>;
 }
 
+/**
+ * Velocidade do modo: a mesma da tela da música. Marcando tempos, a marcação manda (devagar) e o
+ * controle some; ao sair volta a escolhida.
+ */
+function useFollowSpeed() {
+  const songAudio = useSongAudio();
+  const [local, setLocal] = useState(1);
+  const speed = songAudio?.speed ?? local;
+  const setSpeed = songAudio?.setSpeed ?? setLocal;
+  const [forced, setForced] = useState<number | null>(null);
+  // Estável: o efeito da marcação depende desta função.
+  const setRate = useCallback((rate: number) => setForced(rate === 1 ? null : rate), []);
+  return { speed, setSpeed, rate: forced ?? speed, marking: forced !== null, setRate };
+}
+
 /** Vídeo do YouTube: o player fica sempre à vista, com pelo menos 200×200 px. */
 function YouTubeSession(props: SessionProps) {
   const videoId = props.source.videoId ?? '';
@@ -46,20 +61,31 @@ function YouTubeSession(props: SessionProps) {
     [videoId],
   );
   const clockState = useClockState(clock);
+  const { speed, setSpeed, rate, marking, setRate } = useFollowSpeed();
+  useEffect(() => {
+    clock?.setRate?.(rate);
+  }, [clock, rate]);
   return (
     <FollowBody
       {...props}
       clock={clock}
       clockState={clockState}
-      setRate={(rate) => clock?.setRate?.(rate)}
+      setRate={setRate}
       media={
-        <div className="flex justify-center bg-black">
-          <div
-            ref={hostRef}
-            data-testid="follow-video"
-            className="aspect-video min-h-[200px] w-full max-w-md min-w-[200px]"
-          />
-        </div>
+        <>
+          <div className="flex justify-center bg-black">
+            <div
+              ref={hostRef}
+              data-testid="follow-video"
+              className="aspect-video min-h-[200px] w-full max-w-md min-w-[200px]"
+            />
+          </div>
+          {!marking && (
+            <div className="border-b bg-card px-3 py-2">
+              <SpeedControl speed={speed} onChange={setSpeed} videoOnly />
+            </div>
+          )}
+        </>
       }
     />
   );
@@ -69,8 +95,9 @@ function YouTubeSession(props: SessionProps) {
 function AudioSession(props: SessionProps) {
   const songAudio = useSongAudio();
   const audio = props.source.audio;
+  const { speed, setSpeed, rate, marking, setRate } = useFollowSpeed();
   const engine = useAudioEngine({
-    speed: songAudio?.speed ?? 1,
+    speed: rate,
     pitch: songAudio?.pitch ?? 0,
     durationSeconds: audio?.durationSeconds ?? null,
   });
@@ -94,20 +121,6 @@ function AudioSession(props: SessionProps) {
   }, [audioRef]);
   const clockState = useClockState(clock);
 
-  const previousSpeed = useRef<number | null>(null);
-  const setSpeed = songAudio?.setSpeed;
-  const currentSpeed = songAudio?.speed ?? 1;
-  const setRate = (rate: number) => {
-    if (!setSpeed) return;
-    if (rate === 1) {
-      if (previousSpeed.current !== null) setSpeed(previousSpeed.current);
-      previousSpeed.current = null;
-    } else {
-      previousSpeed.current ??= currentSpeed;
-      setSpeed(rate);
-    }
-  };
-
   return (
     <FollowBody
       {...props}
@@ -118,6 +131,7 @@ function AudioSession(props: SessionProps) {
         <div className="border-b bg-card px-4 py-3">
           <audio ref={audioRef} src={audio?.url ?? undefined} {...engine.audioProps} />
           <p className="text-sm font-semibold">{props.source.label}</p>
+          {!marking && <SpeedControl speed={speed} onChange={setSpeed} />}
         </div>
       }
     />

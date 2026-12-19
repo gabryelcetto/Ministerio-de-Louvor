@@ -1,4 +1,4 @@
-import { Music } from 'lucide-react';
+import { ExternalLink, Music, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { parseMedia } from '@/lib/media-embed';
@@ -16,7 +16,7 @@ const MIN_TITLE = 2;
 const watchUrl = (videoId: string) => `https://www.youtube.com/watch?v=${videoId}`;
 
 const sameInput = (a: LinksInput | null, b: LinksInput) =>
-  a !== null && a.title === b.title && a.artist === b.artist && a.durationSec === b.durationSec;
+  a !== null && a.title === b.title && a.artist === b.artist;
 
 /** Vídeos do YouTube que já estão na lista (qualquer formato de link: watch, youtu.be, shorts…). */
 function addedVideoIds(links: readonly string[]): Set<string> {
@@ -29,14 +29,13 @@ function addedVideoIds(links: readonly string[]): Set<string> {
 }
 
 /**
- * "Sugestões": até 3 vídeos do YouTube parecidos com a música (a busca roda no servidor, com cache e
+ * "Sugerir vídeo": até 5 vídeos do YouTube parecidos com a música (a busca roda no servidor, com cache e
  * limite por pessoa). Só busca quando a pessoa toca no botão — cada busca nova gasta cota — e NUNCA
  * adiciona sozinho: o "Adicionar" segue o mesmo caminho do campo de link (`onAdd`).
  */
 export function LinkSuggestions({
   title,
   artist,
-  durationSec,
   links,
   onAdd,
   busy = false,
@@ -44,7 +43,6 @@ export function LinkSuggestions({
 }: {
   title: string;
   artist: string;
-  durationSec?: number | undefined;
   /** Links que a música já tem (ou tem no formulário). */
   links: readonly string[];
   onAdd: (url: string) => void;
@@ -52,7 +50,7 @@ export function LinkSuggestions({
   /** Grava direto no banco: os botões de adicionar desligam sem internet. */
   needsNetwork?: boolean;
 }) {
-  const current: LinksInput = { title: title.trim(), artist: artist.trim(), durationSec };
+  const current: LinksInput = { title: title.trim(), artist: artist.trim() };
   const [asked, setAsked] = useState<LinksInput | null>(null);
   const [error, setError] = useState('');
   const search = useLinkSuggestions(asked);
@@ -76,27 +74,20 @@ export function LinkSuggestions({
     onAdd(result.url);
   };
 
-  const askLabel = asked ? 'Buscar de novo' : 'Sugerir links do YouTube';
+  const askLabel = asked ? 'Buscar de novo' : 'Sugerir vídeo do YouTube';
 
   return (
     <section aria-label="Sugestões do YouTube" className="flex flex-col gap-2">
-      <h3 className="text-sm font-semibold">Sugestões</h3>
-      {!asked && (
-        <p className="text-caption text-muted-foreground">
-          Procura no YouTube vídeos parecidos com esta música. Você escolhe o que adicionar.
-        </p>
-      )}
       {(!sameInput(asked, current) || search.isError) && (
-        <Button
-          type="button"
-          variant="outline"
-          className="h-11 self-start"
-          disabled={!canAsk}
-          needsNetwork
-          onClick={ask}
-        >
+        <Button type="button" className="h-12 w-full" disabled={!canAsk} needsNetwork onClick={ask}>
+          <Sparkles aria-hidden="true" />
           {search.isError ? 'Tentar de novo' : askLabel}
         </Button>
+      )}
+      {!asked && (
+        <p className="text-caption text-muted-foreground">
+          O app procura os vídeos mais parecidos com esta música. Você escolhe qual usar.
+        </p>
       )}
 
       {search.isFetching && (
@@ -145,15 +136,15 @@ function Results({
     return (
       <p role="status" className="text-sm text-muted-foreground">
         {data.reason === 'quota'
-          ? 'O limite de sugestões de hoje acabou. Use os botões de busca abaixo ou tente amanhã.'
-          : 'As sugestões do YouTube ainda não foram ativadas neste app. Use os botões de busca abaixo.'}
+          ? 'O limite de sugestões de hoje acabou. Use “Procurar no YouTube” abaixo ou tente amanhã.'
+          : 'As sugestões ainda não foram ativadas neste app. Use “Procurar no YouTube” abaixo.'}
       </p>
     );
   }
   if (data.youtube.length === 0) {
     return (
       <p role="status" className="text-sm text-muted-foreground">
-        Nenhuma sugestão encontrada. Use os botões de busca abaixo.
+        Nenhuma sugestão encontrada. Use “Procurar no YouTube” abaixo.
       </p>
     );
   }
@@ -203,45 +194,60 @@ function Card({
 }) {
   const thumb = video.thumbUrl.startsWith(THUMB_HOST) ? video.thumbUrl : '';
   return (
-    <li className="flex items-center gap-3 rounded-xl border bg-card p-2">
-      {thumb ? (
-        <img
-          src={thumb}
-          alt=""
-          width={96}
-          height={54}
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          className="aspect-video w-24 shrink-0 rounded-md bg-chip object-cover"
-        />
-      ) : (
-        <span className="flex aspect-video w-24 shrink-0 items-center justify-center rounded-md bg-chip">
-          <Music aria-hidden="true" className="size-5 text-muted-foreground" />
-        </span>
-      )}
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        {video.bestMatch && (
-          <span className="self-start rounded-full bg-chip px-2 py-0.5 text-caption font-semibold">
-            Mais parecida
+    <li className="flex flex-col gap-1 rounded-xl border bg-card p-2">
+      <div className="flex items-start gap-3">
+        {thumb ? (
+          <img
+            src={thumb}
+            alt=""
+            width={96}
+            height={54}
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            className="aspect-video w-24 shrink-0 rounded-md bg-chip object-cover"
+          />
+        ) : (
+          <span className="flex aspect-video w-24 shrink-0 items-center justify-center rounded-md bg-chip">
+            <Music aria-hidden="true" className="size-5 text-muted-foreground" />
           </span>
         )}
-        <span className="line-clamp-2 text-sm font-semibold">{video.title}</span>
-        <span className="truncate text-caption text-muted-foreground">
-          {video.channel} · {songLength(video.durationSec)}
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="line-clamp-3 text-sm font-semibold">{video.title}</span>
+          <span className="truncate text-caption text-muted-foreground">
+            {songLength(video.durationSec)} · {video.channel}
+          </span>
+          {video.bestMatch && (
+            <span className="self-start rounded-full bg-chip px-2 py-0.5 text-caption font-semibold">
+              Mais parecida
+            </span>
+          )}
         </span>
-      </span>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className="min-h-11 shrink-0"
-        disabled={added || full || busy}
-        needsNetwork={needsNetwork}
-        onClick={onAdd}
-        aria-label={`${added ? 'Já adicionado' : 'Adicionar'}: ${video.title}`}
-      >
-        {added ? 'Já adicionado' : 'Adicionar'}
-      </Button>
+      </div>
+      {/* Ações embaixo: assim o título usa a largura toda, mesmo em 320 px. */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <a
+          href={watchUrl(video.videoId)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-brand-text underline underline-offset-2"
+        >
+          <ExternalLink aria-hidden="true" className="size-4" />
+          Assistir
+          <span className="sr-only">: {video.title} (abre em nova aba)</span>
+        </a>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="min-h-11 shrink-0"
+          disabled={added || full || busy}
+          needsNetwork={needsNetwork}
+          onClick={onAdd}
+          aria-label={`${added ? 'Já adicionado' : 'Adicionar'}: ${video.title}`}
+        >
+          {added ? 'Já adicionado' : 'Adicionar'}
+        </Button>
+      </div>
     </li>
   );
 }

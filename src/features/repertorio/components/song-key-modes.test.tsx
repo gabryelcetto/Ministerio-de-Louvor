@@ -116,6 +116,9 @@ describe('vídeo', () => {
     expect(speed().title).toBe('Toque em Ouvir para mudar a velocidade do vídeo');
     await user.click(await screen.findByRole('button', { name: 'Ouvir' }));
     await user.click(speed());
+    // O vídeo só muda em passos de 25%.
+    expect(q.getByText('O vídeo do YouTube só muda em passos de 25%.')).toBeTruthy();
+    await user.click(q.getByRole('button', { name: '75%' }));
     await waitFor(() => expect(youtube.setPlaybackRate).toHaveBeenLastCalledWith(0.75));
     expect(screen.getByText('o tom do vídeo não muda')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Adicionar áudio' })).toBeTruthy();

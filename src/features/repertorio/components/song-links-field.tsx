@@ -6,8 +6,8 @@ import { Label } from '@/components/ui/label';
 import { checkNewLink, linkPlatform, MAX_SONG_LINKS, PLATFORM_NAME } from '@/lib/song-links';
 
 /**
- * Lista de links "onde ouvir" com a plataforma, remover e adicionar (até 5). Não é um <form>: é
- * usada também dentro do formulário da nova música (Enter adiciona o link, não envia a música).
+ * Lista dos vídeos da música, com remover e adicionar (até 5; só YouTube). Links antigos de outros
+ * serviços continuam na lista, para quem edita poder tirar.
  */
 export function SongLinksField({
   links,
@@ -48,7 +48,7 @@ export function SongLinksField({
   return (
     <div className="flex flex-col gap-3">
       {links.length > 0 && (
-        <ul aria-label="Links da música" className="flex flex-col divide-y divide-line">
+        <ul aria-label="Vídeos da música" className="flex flex-col divide-y divide-line">
           {links.map(({ key, url }) => {
             const platform = PLATFORM_NAME[linkPlatform(url)];
             return (

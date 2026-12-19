@@ -12,7 +12,7 @@ vi.mock('@/services/supabase', async () => ({
 }));
 
 const CREATE = 'create_song_with_links';
-const SEARCH_LABEL = 'Digite o nome da música ou cole um link';
+const SEARCH_LABEL = 'Nome da música ou link do YouTube';
 
 async function open() {
   const utils = renderApp('/repertorio/nova', { as: 'member' });
@@ -27,18 +27,16 @@ const value = (label: string) =>
 const creates = () => fake.calls.filter((c) => c.name === CREATE);
 
 describe('nova música: 3 blocos', () => {
-  it('"1 Qual música?", "2 Letra e cifra" e "3 Onde ouvir", com "Mais detalhes" recolhido', async () => {
+  it('"1 Qual música?" e "2 Letra e cifra", sem o passo "Onde ouvir"', async () => {
     await open();
     expect(screen.getByRole('region', { name: 'Qual música?' })).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Letra e cifra' })).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Onde ouvir' })).toBeTruthy();
-    // A busca e o título são do bloco 1; o campo de link, do bloco 3.
+    expect(screen.queryByRole('region', { name: 'Onde ouvir' })).toBeNull();
+    expect(screen.queryByLabelText('Adicionar link')).toBeNull();
+    // A busca e o título são do bloco 1.
     const first = within(screen.getByRole('region', { name: 'Qual música?' }));
     expect(first.getByLabelText(SEARCH_LABEL)).toBeTruthy();
     expect(first.getByLabelText('Título')).toBeTruthy();
-    expect(
-      within(screen.getByRole('region', { name: 'Onde ouvir' })).getByLabelText('Adicionar link'),
-    ).toBeTruthy();
     const details = screen.getByText('Mais detalhes').closest('details')!;
     expect(details.open).toBe(false);
   });
@@ -82,8 +80,8 @@ describe('nova música: salvar e adicionar outra', () => {
     type('Artista / autor', 'Banda Exemplo');
     type('Categoria', 'Louvor');
     type('Letra', 'Primeiro verso inventado');
-    type('Adicionar link', 'https://youtu.be/abcdefghijk');
-    fireEvent.keyDown(screen.getByLabelText('Adicionar link'), { key: 'Enter' });
+    // O vídeo entra pelo link colado na busca.
+    type(SEARCH_LABEL, 'https://youtu.be/abcdefghijk');
   }
 
   it('grava, avisa com link para a música, limpa tudo menos a categoria e foca a busca', async () => {
@@ -112,11 +110,7 @@ describe('nova música: salvar e adicionar outra', () => {
     expect(value('Letra')).toBe('');
     expect(value('Cifra (acordes)')).toBe('');
     expect(value('Categoria')).toBe('Louvor');
-    expect(
-      within(screen.getByRole('region', { name: 'Onde ouvir' })).queryAllByRole('button', {
-        name: /^Remover link/,
-      }),
-    ).toHaveLength(0);
+    expect(screen.queryByText('Vídeo escolhido')).toBeNull();
     expect(screen.getByRole('tab', { name: 'Letra' }).getAttribute('aria-selected')).toBe('true');
 
     // O foco volta para a caixa de busca e a pessoa continua na mesma tela.

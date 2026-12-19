@@ -1,13 +1,13 @@
 /**
- * Edge Function `song-lookup`: busca músicas por nome ou link e sugere a letra (Nova música).
- * Existe para o navegador não falar direto com os serviços de fora (o Deezer bloqueia por CORS).
+ * Edge Function `song-lookup`: busca vídeos do YouTube, lê um link colado e sugere a letra.
+ * Existe para a chave do YouTube ficar no servidor e o navegador não falar direto com a API.
  *
  * 1. Exige JWT válido (auth.getUser) — sem login, 401.
  * 2. Confere `has_permission('songs.manage')` chamando o banco COMO ESSE USUÁRIO — sem permissão
  *    (ou conta inativa), 403. Não usa a service role.
  * 3. Valida a entrada e consulta só hosts fixos (_shared/song-lookup.ts). Falha de fora → 502.
  *
- * A ação `links` (sugestões do YouTube, _shared/youtube-links.ts) é a única que usa a service role:
+ * As ações `videos` e `links` (_shared/youtube-links.ts) são as únicas que usam a service role:
  * só para as RPCs `lookup_cache_*` e `lookup_usage_take`, que nem o app nem o `anon` executam. O
  * `user_id` do limite diário vem do JWT já validado, nunca do corpo do pedido. A chave do YouTube
  * é o segredo `YOUTUBE_API_KEY`; sem ela a ação responde `reason: 'not_configured'`.
@@ -27,6 +27,7 @@ import {
 import {
   DAILY_SEARCH_CAP,
   runLinks,
+  runVideoSearch,
   YOUTUBE_KEY_NAME,
   type LinksDeps,
 } from '../_shared/youtube-links.ts';
@@ -129,6 +130,9 @@ Deno.serve(async (req) => {
 
     if (parsed.value.action === 'links') {
       return json(200, await runLinks(parsed.value, linksDeps(userData.user.id)));
+    }
+    if (parsed.value.action === 'videos') {
+      return json(200, await runVideoSearch(parsed.value.q, linksDeps(userData.user.id)));
     }
     return json(200, await runLookup(parsed.value, { fetch }));
   } catch (error) {

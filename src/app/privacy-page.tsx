@@ -33,16 +33,16 @@ export function PrivacyPage() {
           botão do WhatsApp, quando aparece, abre uma conversa fora do app.
         </Block>
         <Block title="Busca de músicas">
-          Na tela “Nova música”, o nome ou o link que você digita na busca passa pelo nosso servidor
-          e vai para serviços de fora, sem o seu nome nem o seu e-mail: o Deezer (para sugerir
-          músicas), o LRCLIB (título e artista, para procurar a letra) e, se você colar um link, o
-          YouTube, o Spotify ou o Deezer. As capas dos álbuns são carregadas direto do Deezer, que
-          por isso recebe o endereço de internet do seu aparelho.
+          Na tela “Nova música” (e ao pedir sugestão de vídeo), o nome ou o link que você digita
+          passa pelo nosso servidor e vai para serviços de fora, sem o seu nome nem o seu e-mail: o
+          YouTube (para procurar os vídeos) e o LRCLIB (título e artista, para procurar a letra). As
+          miniaturas dos vídeos são carregadas direto do YouTube, que por isso recebe o endereço de
+          internet do seu aparelho.
         </Block>
         <Block title="Ouvir a música">
-          Na página de uma música com link, o player só é carregado depois que você toca em “Ouvir”.
-          Aí o YouTube, o Spotify ou o Deezer recebem dados do seu aparelho, como o endereço de
-          internet, e podem usar cookies, conforme as regras de cada um.
+          Na página de uma música com vídeo, o player só é carregado depois que você toca em
+          “Ouvir”. Aí o YouTube recebe dados do seu aparelho, como o endereço de internet, e pode
+          usar cookies, conforme as regras dele.
         </Block>
         <Block title="Para quê">
           Os dados servem só para organizar o ministério: montar as escalas, avisar você das

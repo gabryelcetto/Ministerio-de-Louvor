@@ -100,8 +100,8 @@ describe('repertório', () => {
     expect(list.queryByText('92 BPM')).toBeNull();
   });
 
-  it('na tela da música: selo, busca de playback e copiar o link', async () => {
-    const { user } = renderApp(`/repertorio/${SONG_ID}?aba=ouvir`, {
+  it('na tela da música: selo "Sem áudio", sem nada de playback', async () => {
+    renderApp(`/repertorio/${SONG_ID}?aba=ouvir`, {
       setup: (state) => {
         state.tables!.media_files = [];
         state.tables!.songs![0]!.song_links = [
@@ -116,13 +116,8 @@ describe('repertório', () => {
       },
     });
     expect(await screen.findByText('Sem áudio · só a cifra muda')).toBeTruthy();
-    const search = screen.getByRole('link', { name: /Procurar playback/ });
-    expect(search.getAttribute('href')).toContain('youtube.com/results?search_query=');
-    expect(decodeURIComponent(search.getAttribute('href')!)).toContain('playback');
-    expect(search.getAttribute('rel')).toBe('noopener noreferrer');
-    const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
-    await user.click(screen.getByRole('button', { name: 'Copiar link do vídeo' }));
-    expect(copy).toHaveBeenCalledWith('https://youtu.be/abcdefghijk');
+    expect(screen.queryByRole('link', { name: /playback/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Copiar link do vídeo' })).toBeNull();
   });
 });
 

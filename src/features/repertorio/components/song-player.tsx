@@ -1,31 +1,26 @@
 import { ChevronDown, ChevronUp, ExternalLink, Play, X } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useSongAudio } from '@/features/audio';
 import type { ChartInfo } from '@/lib/audio/key-detect';
 import { parseMedia, type EmbeddableMedia } from '@/lib/media-embed';
-import { PLATFORM_NAME, PLATFORMS, type LinkPlatform } from '@/lib/song-links';
 import { cn } from '@/lib/utils';
 import type { SongLink } from '../song-links';
-import { mediaHost, safeMediaUrl } from '../song-key';
+import { safeMediaUrl } from '../song-key';
 import { videoKeyOf } from '../video-key';
 import { ListenForKey, VideoKeyBadge } from './video-key';
 import { YouTubeFrame } from './youtube-frame';
 
 /** Aberto e recolhido: recolhido continua visível (não toca escondido). */
-const SIZE: Record<EmbeddableMedia['provider'], { open: string; small: string }> = {
-  youtube: { open: 'aspect-video w-full', small: 'aspect-video w-32 shrink-0' },
-  spotify: { open: 'h-[152px] w-full', small: 'h-20 w-full' },
-  deezer: { open: 'h-[150px] w-full', small: 'h-[92px] w-full' },
-};
+const SIZE = { open: 'aspect-video w-full', small: 'aspect-video w-32 shrink-0' };
 
 /** Em tela estreita o rótulo quebra a linha em vez de empurrar a página. */
 const PLAYER_BUTTON = 'h-auto min-h-11 max-w-full whitespace-normal';
 
 /**
- * "Onde ouvir": uma aba por plataforma. O player (iframe de terceiro) só carrega depois do toque em
- * "Ouvir", e existe um de cada vez: trocar de aba ou de link fecha o anterior. Com o player aberto,
- * o bloco fica preso abaixo do cabeçalho e dá para recolher. Nada é tocado por script.
+ * Vídeo da música no YouTube. O player (iframe de terceiro) só carrega depois do toque em "Ouvir".
+ * Com o player aberto, o bloco fica preso abaixo do cabeçalho e dá para recolher. Nada é tocado por
+ * script.
  */
 export function SongPlayer({
   links,
@@ -53,24 +48,19 @@ export function SongPlayer({
   /** Player aberto agora (null: nenhum). */
   onOpenProvider?: (provider: EmbeddableMedia['provider'] | null) => void;
   /**
-   * Abas de plataforma, botão "Ouvir" e "Abrir em". Fora da aba "Ouvir" da música fica `false`:
-   * o player já aberto continua visível (e tocando), mas a escolha do link só aparece na aba.
+   * Escolha do vídeo, botão "Ouvir" e "Abrir no YouTube". Fora da aba "Ouvir" da música fica
+   * `false`: o player já aberto continua visível (e tocando), mas os botões só aparecem na aba.
    */
   showPicker?: boolean;
 }) {
-  const baseId = useId();
-  const tabRefs = useRef<Partial<Record<LinkPlatform, HTMLButtonElement | null>>>({});
-  const [chosenTab, setTab] = useState<LinkPlatform | null>(null);
   const [chosenId, setChosenId] = useState<string | null>(null);
   const [playing, setPlaying] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(false);
   const [keyVersion, setKeyVersion] = useState(0);
 
-  const safe = links.filter((link) => safeMediaUrl(link.url));
-  const tabs = PLATFORMS.filter((p) => safe.some((link) => link.platform === p));
-  const tab = chosenTab && tabs.includes(chosenTab) ? chosenTab : tabs[0];
-  const group = safe.filter((link) => link.platform === tab);
-  const link = group.find((l) => l.id === chosenId) ?? group[0];
+  // Só YouTube: links antigos de outros serviços ficam guardados, mas não tocam aqui.
+  const videos = links.filter((l) => l.platform === 'youtube' && safeMediaUrl(l.url));
+  const link = videos.find((l) => l.id === chosenId) ?? videos[0];
   const media = link ? parseMedia(link.url) : null;
   const open = media !== null && playing === media.src;
   // `keyVersion` muda quando o tom do aparelho é salvo (o localStorage não avisa a tela).
@@ -84,80 +74,42 @@ export function SongPlayer({
     onOpenProvider?.(provider);
   }, [provider, onOpenProvider]);
   const speed = useSongAudio()?.speed ?? 1;
-  if (!tab || !link) return null;
+  if (!link) return null;
 
   const small = open && collapsed;
   // Recolhido, o vídeo vira miniatura com os botões ao lado.
-  const thumb = small && media.provider === 'youtube';
+  const thumb = small;
   const keyBadge =
     linkKey && onPlayVideoKey ? (
       <VideoKeyBadge videoKey={linkKey} playKey={playKey} onPlay={onPlayVideoKey} />
     ) : null;
-  const name = PLATFORM_NAME[tab];
   // Fora da aba "Ouvir" só o player aberto aparece; fechado, não há nada para mostrar.
   if (!showPicker && !open) return null;
 
-  const select = (next: LinkPlatform, id: string | null = null) => {
-    setTab(next);
+  const select = (id: string) => {
     setChosenId(id);
     setPlaying(null);
     setCollapsed(false);
   };
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
-    if (!step) return;
-    event.preventDefault();
-    const next = tabs[(tabs.indexOf(tab) + step + tabs.length) % tabs.length]!;
-    select(next);
-    tabRefs.current[next]?.focus();
-  };
 
   return (
     <>
-      {showPicker && (
+      {showPicker && (videos.length > 1 || (!open && keyBadge)) && (
         <div className="flex flex-col gap-2">
-          <div
-            role="tablist"
-            aria-label="Plataforma"
-            onKeyDown={onKeyDown}
-            className="flex gap-1 rounded-lg bg-chip p-1"
-          >
-            {tabs.map((p) => (
-              <button
-                key={p}
-                ref={(el) => {
-                  tabRefs.current[p] = el;
-                }}
-                type="button"
-                role="tab"
-                id={`${baseId}-${p}`}
-                aria-selected={p === tab}
-                aria-controls={`${baseId}-painel`}
-                tabIndex={p === tab ? 0 : -1}
-                onClick={() => p !== tab && select(p)}
-                className={cn(
-                  'min-h-11 flex-1 rounded-md text-sm font-bold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                  p === tab ? 'bg-card shadow-sm' : 'text-muted-foreground',
-                )}
-              >
-                {PLATFORM_NAME[p]}
-              </button>
-            ))}
-          </div>
-          {group.length > 1 && (
-            <div role="group" aria-label={`Links do ${name}`} className="flex flex-wrap gap-2">
-              {group.map((l, index) => (
+          {videos.length > 1 && (
+            <div role="group" aria-label="Vídeos da música" className="flex flex-wrap gap-2">
+              {videos.map((l, index) => (
                 <button
                   key={l.id}
                   type="button"
                   aria-pressed={l.id === link.id}
-                  onClick={() => l.id !== link.id && select(tab, l.id)}
+                  onClick={() => l.id !== link.id && select(l.id)}
                   className={cn(
                     'min-h-11 rounded-lg border px-3 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
                     l.id === link.id ? 'bg-brand-soft text-brand-text' : 'text-muted-foreground',
                   )}
                 >
-                  Link {index + 1}
+                  Vídeo {index + 1}
                 </button>
               ))}
             </div>
@@ -168,7 +120,7 @@ export function SongPlayer({
 
       {/* Só o player e os botões dele ficam presos no topo: o resto rola e não cobre a cifra. */}
       <section
-        aria-label="Onde ouvir"
+        aria-label="Vídeo do YouTube"
         data-player-open={open || undefined}
         className={cn(
           !media && 'hidden',
@@ -176,12 +128,7 @@ export function SongPlayer({
           open && 'sticky top-14 z-20 rounded-xl border bg-card p-2 shadow-md',
         )}
       >
-        <div
-          role={showPicker ? 'tabpanel' : undefined}
-          id={`${baseId}-painel`}
-          aria-labelledby={showPicker ? `${baseId}-${tab}` : undefined}
-          className={cn('flex min-w-0 gap-2', thumb ? 'items-center' : 'flex-col')}
-        >
+        <div className={cn('flex min-w-0 gap-2', thumb ? 'items-center' : 'flex-col')}>
           {media && !open && (
             <Button
               type="button"
@@ -196,37 +143,17 @@ export function SongPlayer({
           )}
           {media && open && (
             <>
-              {media.provider === 'youtube' ? (
-                <YouTubeFrame
-                  key={media.src}
-                  videoId={media.src.split('/').pop()!}
-                  title={`Player do ${name}: ${title}`}
-                  speed={speed}
-                  className={cn(
-                    'overflow-hidden rounded-lg',
-                    SIZE.youtube[small ? 'small' : 'open'],
-                  )}
-                />
-              ) : (
-                <iframe
-                  key={media.src}
-                  src={media.src}
-                  title={`Player do ${name}: ${title}`}
-                  loading="lazy"
-                  referrerPolicy="strict-origin-when-cross-origin"
-                  sandbox="allow-scripts allow-same-origin allow-presentation"
-                  allow="autoplay; encrypted-media"
-                  tabIndex={0}
-                  className={cn(
-                    'rounded-lg border-0',
-                    SIZE[media.provider][small ? 'small' : 'open'],
-                  )}
-                />
-              )}
+              <YouTubeFrame
+                key={media.src}
+                videoId={media.src.split('/').pop()!}
+                title={`Player do YouTube: ${title}`}
+                speed={speed}
+                className={cn('overflow-hidden rounded-lg', SIZE[small ? 'small' : 'open'])}
+              />
               {/* Sempre no mesmo lugar: recolher não pode recarregar o iframe. */}
               <div className={cn('flex min-w-0 flex-col', thumb ? 'flex-1 gap-1' : 'gap-2')}>
                 {keyBadge}
-                {media.provider === 'youtube' && speed !== 1 && (
+                {speed !== 1 && (
                   <p className="text-[0.8125rem] text-muted-foreground">o tom do vídeo não muda</p>
                 )}
                 <div className="flex flex-wrap gap-1">
@@ -260,7 +187,7 @@ export function SongPlayer({
         </div>
       </section>
 
-      {showPicker && media?.provider === 'youtube' && songId && (
+      {showPicker && media && songId && (
         <ListenForKey
           key={link.id}
           songId={songId}
@@ -275,11 +202,9 @@ export function SongPlayer({
         <div className="flex flex-col gap-1">
           {media && (
             <p className="text-caption text-muted-foreground">
-              {media.provider === 'youtube'
-                ? canManage
-                  ? 'O vídeo não carregou ou está bloqueado? Abra no YouTube ou adicione outro link em “Links de onde ouvir”.'
-                  : 'O vídeo não carregou ou está bloqueado? Abra no YouTube.'
-                : `Para ouvir inteira, entre no ${name} neste navegador; sem login toca só um trecho. No YouTube toca inteira.`}
+              {canManage
+                ? 'O vídeo não carregou ou está bloqueado? Abra no YouTube ou troque o link abaixo.'
+                : 'O vídeo não carregou ou está bloqueado? Abra no YouTube.'}
             </p>
           )}
           <a
@@ -289,7 +214,7 @@ export function SongPlayer({
             className="inline-flex min-h-11 items-center gap-2 self-start font-semibold text-brand-text underline underline-offset-2"
           >
             <ExternalLink aria-hidden="true" className="size-4" />
-            {tab === 'other' ? `Abrir link (${mediaHost(link.url)})` : `Abrir em ${name}`}
+            Abrir no YouTube
           </a>
         </div>
       )}

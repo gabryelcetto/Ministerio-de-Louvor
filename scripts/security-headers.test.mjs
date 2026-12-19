@@ -26,16 +26,12 @@ describe('public/_headers depois do build', () => {
     const policy = policyOf(rendered);
     expect(policy).toContain(`connect-src 'self' ${SUPABASE} wss://exemplo.supabase.co;`);
     expect(policy).toContain(`media-src 'self' data: blob: ${SUPABASE};`);
-    expect(policy).toContain(
-      `img-src 'self' data: blob: ${SUPABASE} https://i.ytimg.com https://*.dzcdn.net;`,
-    );
+    expect(policy).toContain(`img-src 'self' data: blob: ${SUPABASE} https://i.ytimg.com;`);
     expect(policy).toContain("style-src 'self';");
   });
 
-  it('só os três players podem ser embutidos', () => {
-    expect(policyOf(rendered)).toContain(
-      'frame-src https://www.youtube-nocookie.com https://open.spotify.com https://widget.deezer.com;',
-    );
+  it('só o player do YouTube pode ser embutido', () => {
+    expect(policyOf(rendered)).toContain('frame-src https://www.youtube-nocookie.com;');
   });
 
   it('script de fora: só a API do YouTube (modo Acompanhar), sem unsafe-inline/eval nem curinga', () => {
@@ -51,13 +47,12 @@ describe('public/_headers depois do build', () => {
     expect(others.join(';')).not.toContain('https://www.youtube.com');
   });
 
-  it('imagens de fora: só as capas do YouTube e do Deezer', () => {
+  it('imagens de fora: só as miniaturas do YouTube', () => {
     const policy = policyOf(rendered);
     expect(policy).toContain('https://i.ytimg.com');
-    expect(policy).toContain('https://*.dzcdn.net');
     // Nenhum outro diretório libera esses endereços (nem script, nem conexão).
     const others = policy.split(';').filter((d) => !d.trim().startsWith('img-src'));
-    expect(others.join(';')).not.toMatch(/ytimg|dzcdn/);
+    expect(others.join(';')).not.toMatch(/ytimg|dzcdn|spotify|deezer/);
   });
 
   it('a CSP está em Report-Only', () => {
@@ -65,13 +60,10 @@ describe('public/_headers depois do build', () => {
   });
 
   it('o modelo não traz endereço de projeto nenhum', () => {
-    // Os três players embutidos são endereços fixos de fora, iguais em qualquer projeto.
+    // O player embutido e as miniaturas são endereços fixos de fora, iguais em qualquer projeto.
     const headers = [...headersForAllPaths(template).values()]
       .join('\n')
-      .replace(
-        /https:\/\/(www\.youtube-nocookie\.com|www\.youtube\.com|open\.spotify\.com|widget\.deezer\.com|i\.ytimg\.com|\*\.dzcdn\.net)/g,
-        '',
-      );
+      .replace(/https:\/\/(www\.youtube-nocookie\.com|www\.youtube\.com|i\.ytimg\.com)/g, '');
     expect(headers).not.toMatch(/supabase\.co|https?:\/\//);
   });
 

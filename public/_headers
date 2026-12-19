@@ -11,14 +11,12 @@
 # bloquear, troque o nome "Content-Security-Policy-Report-Only" por "Content-Security-Policy"
 # (docs/seguranca.md).
 #
-# encrypted-media: só os players do Spotify e do Deezer (sem ele, nem quem está logado ouve a
-# música inteira). O iframe também precisa dele no atributo allow.
+# encrypted-media: liberado só para o próprio site.
 #
 # script-src: https://www.youtube.com = só a API do player (iframe_api), carregada quando o modo
 # Acompanhar abre; nunca com a página da música. Sem unsafe-inline nem curinga.
 #
-# img-src: i.ytimg.com = capas das sugestões de links do YouTube; *.dzcdn.net = capas da busca de
-# músicas (Deezer). Só imagens: nenhum script nem conexão desses endereços.
+# img-src: i.ytimg.com = miniaturas dos vídeos do YouTube (busca e sugestões). Só imagens.
 #
 # Permissions-Policy: "web-share" não entra porque o Chromium no Linux não conhece o nome e
 # reclama no console; o padrão dele já é liberar só para o próprio site, que é o que o app precisa.
@@ -30,5 +28,5 @@
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Strict-Transport-Security: max-age=31536000
-  Permissions-Policy: accelerometer=(), camera=(), clipboard-write=(self), display-capture=(), encrypted-media=(self "https://open.spotify.com" "https://widget.deezer.com"), fullscreen=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(self), midi=(), payment=(), picture-in-picture=(), publickey-credentials-get=(), screen-wake-lock=(self), usb=(), xr-spatial-tracking=()
-  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' https://www.youtube.com __SCRIPT_HASHES__; style-src 'self'; img-src 'self' data: blob: __SUPABASE_ORIGIN__ https://i.ytimg.com https://*.dzcdn.net; media-src 'self' data: blob: __SUPABASE_ORIGIN__; font-src 'self'; connect-src 'self' __SUPABASE_ORIGIN__ __SUPABASE_WS__; frame-src https://www.youtube-nocookie.com https://open.spotify.com https://widget.deezer.com;worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+  Permissions-Policy: accelerometer=(), camera=(), clipboard-write=(self), display-capture=(), encrypted-media=(self), fullscreen=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(self), midi=(), payment=(), picture-in-picture=(), publickey-credentials-get=(), screen-wake-lock=(self), usb=(), xr-spatial-tracking=()
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' https://www.youtube.com __SCRIPT_HASHES__; style-src 'self'; img-src 'self' data: blob: __SUPABASE_ORIGIN__ https://i.ytimg.com; media-src 'self' data: blob: __SUPABASE_ORIGIN__; font-src 'self'; connect-src 'self' __SUPABASE_ORIGIN__ __SUPABASE_WS__; frame-src https://www.youtube-nocookie.com; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'

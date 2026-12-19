@@ -1,11 +1,12 @@
 /**
- * Busca de músicas por nome ou link e letra sugerida: validação, endereços fixos dos serviços,
- * limpeza de títulos e leitura das respostas. TypeScript puro (sem Deno nem React), usado pela
- * Edge Function `song-lookup` e pelo app; o `fetch` é injetado para os testes.
+ * Link do YouTube e letra sugerida: validação, endereços fixos dos serviços, limpeza de títulos e
+ * leitura das respostas. TypeScript puro (sem Deno nem React), usado pela Edge Function
+ * `song-lookup` e pelo app; o `fetch` é injetado para os testes. A busca de vídeos (com chave, cache
+ * e limite) fica em youtube-links.ts.
  *
- * Serviços: Deezer (nomes e capas), LRCLIB (letras) e oEmbed do YouTube e do Spotify (título de um
- * link). Todos gratuitos e sem chave. O endereço consultado é sempre montado aqui, com host fixo:
- * a URL que a pessoa colou nunca é buscada. Nada do texto procurado vai para log.
+ * Serviços: oEmbed do YouTube (título de um link) e LRCLIB (letras), gratuitos e sem chave. O
+ * endereço consultado é sempre montado aqui, com host fixo: a URL que a pessoa colou nunca é
+ * buscada. Nada do texto procurado vai para log.
  */
 
 /** Desliga só a busca de letra (app e função) mudando para `false`. */
@@ -16,13 +17,11 @@ export const QUERY_MAX = 100;
 export const URL_MAX = 2000;
 export const TITLE_MAX = 200;
 export const LYRICS_MAX = 20_000;
-export const SEARCH_LIMIT = 8;
 export const FETCH_TIMEOUT_MS = 5000;
 export const USER_AGENT = 'Louvor-ADVOP/1.0 (github.com/gabryelcetto/Ministerio-de-Louvor)';
 
 /** Limite de leitura de cada resposta. A busca do LRCLIB traz 20 letras (~150 KB). */
 export const MAX_BYTES = {
-  deezer: 256 * 1024,
   oembed: 64 * 1024,
   lrclib: 1024 * 1024,
   youtube: 256 * 1024,
@@ -33,58 +32,52 @@ const DURATION_TOLERANCE_S = 3;
 
 export const INVALID_INPUT = 'Dados inválidos.';
 export const INVALID_QUERY = `Digite de ${QUERY_MIN} a ${QUERY_MAX} caracteres.`;
-export const UNSUPPORTED_LINK =
-  'Esse link não é do YouTube, do Spotify nem do Deezer. Digite o nome da música.';
+export const UNSUPPORTED_LINK = 'Esse link não é do YouTube. Digite o nome da música.';
 export const LOOKUP_FAILED = 'A busca está indisponível agora.';
 
+/** Um vídeo do YouTube já traduzido em música, para preencher o formulário. */
 export interface SongSearchResult {
   title: string;
   artist: string;
-  album: string;
+  /** Miniatura em `i.ytimg.com`. */
   coverUrl: string;
   durationSec: number;
-  deezerId: number;
-  /** Montada aqui a partir do ID (nunca copiada da resposta do Deezer). */
-  deezerUrl: string;
+  /** Endereço do vídeo (montado a partir do ID). */
+  url: string;
+  videoTitle: string;
+  channel: string;
 }
-export interface SearchResponse {
-  results: SongSearchResult[];
-}
-export type LinkResponse = { platform: LinkProvider } & (
+export type LinkResponse = { platform: 'youtube' } & (
   { titleGuess: string; artistGuess: string } | { unreadable: true }
 );
 export type LyricsResponse = { found: true; lyrics: string } | { found: false };
 
-export type LinkProvider = 'youtube' | 'spotify' | 'deezer';
 export interface SupportedLink {
-  provider: LinkProvider;
-  /** `null`: o host é aceito, mas o endereço não aponta para uma música (ex.: canal, playlist). */
+  provider: 'youtube';
+  /** `null`: o host é aceito, mas o endereço não aponta para um vídeo (ex.: canal, playlist). */
   id: string | null;
 }
 
 export type LookupInput =
-  | { action: 'search'; q: string }
+  | { action: 'videos'; q: string }
   | { action: 'link'; link: SupportedLink }
   | { action: 'lyrics'; title: string; artist: string; durationSec?: number }
   | { action: 'links'; title: string; artist: string; durationSec?: number };
 
-/** As ações que só consultam serviços de fora (`links` também usa o banco: _shared/youtube-links.ts). */
-export type PlainLookupInput = Exclude<LookupInput, { action: 'links' }>;
+/** As ações que só consultam serviços de fora (as buscas usam o banco: _shared/youtube-links.ts). */
+export type PlainLookupInput = Exclude<LookupInput, { action: 'links' | 'videos' }>;
 
 export type LookupParse = { ok: true; value: LookupInput } | { ok: false; error: string };
 
 // ------------------------------------------------------------------------------------------ Links
 
-const HOSTS: Record<string, LinkProvider> = {
-  'youtube.com': 'youtube',
-  'www.youtube.com': 'youtube',
-  'm.youtube.com': 'youtube',
-  'music.youtube.com': 'youtube',
-  'youtu.be': 'youtube',
-  'open.spotify.com': 'spotify',
-  'www.deezer.com': 'deezer',
-  'deezer.com': 'deezer',
-};
+const YOUTUBE_HOSTS = new Set([
+  'youtube.com',
+  'www.youtube.com',
+  'm.youtube.com',
+  'music.youtube.com',
+  'youtu.be',
+]);
 
 const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
 
@@ -97,17 +90,7 @@ function youtubeId(url: URL): string | null {
   return id && YOUTUBE_ID.test(id) ? id : null;
 }
 
-/** `/track/ID`, com ou sem o idioma na frente (`/intl-pt/track/ID`, `/br/track/ID`). */
-function trackId(url: URL, locale: RegExp, id: RegExp): string | null {
-  const segments = url.pathname.split('/').filter(Boolean);
-  if (segments[0] && locale.test(segments[0])) segments.shift();
-  const [kind, value] = segments;
-  return kind === 'track' && value && id.test(value) ? value : null;
-}
-
-/**
- * Só `https` e só os hosts exatos da lista, sem usuário/senha nem porta. `null` = link recusado.
- */
+/** Só `https` e só os hosts exatos do YouTube, sem usuário/senha nem porta. `null` = recusado. */
 export function parseSupportedLink(raw: string): SupportedLink | null {
   let url: URL;
   try {
@@ -116,31 +99,14 @@ export function parseSupportedLink(raw: string): SupportedLink | null {
     return null;
   }
   if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
-  const provider = Object.hasOwn(HOSTS, url.hostname) ? HOSTS[url.hostname] : undefined;
-  if (!provider) return null;
-  const id =
-    provider === 'youtube'
-      ? youtubeId(url)
-      : provider === 'spotify'
-        ? trackId(url, /^intl-[a-z]{2}$/i, /^[A-Za-z0-9]{22}$/)
-        : trackId(url, /^[a-z]{2}$/i, /^\d{1,15}$/);
-  return { provider, id };
+  if (!YOUTUBE_HOSTS.has(url.hostname)) return null;
+  return { provider: 'youtube', id: youtubeId(url) };
 }
 
 /** Endereço consultado para um link, sempre num host fixo. */
-export function linkLookupUrl(provider: LinkProvider, id: string): string {
-  switch (provider) {
-    case 'youtube': {
-      const video = encodeURIComponent(`https://www.youtube.com/watch?v=${id}`);
-      return `https://www.youtube.com/oembed?url=${video}&format=json`;
-    }
-    case 'spotify': {
-      const track = encodeURIComponent(`https://open.spotify.com/track/${id}`);
-      return `https://open.spotify.com/oembed?url=${track}`;
-    }
-    case 'deezer':
-      return `https://api.deezer.com/track/${encodeURIComponent(id)}`;
-  }
+export function linkLookupUrl(id: string): string {
+  const video = encodeURIComponent(`https://www.youtube.com/watch?v=${id}`);
+  return `https://www.youtube.com/oembed?url=${video}&format=json`;
 }
 
 // --------------------------------------------------------------------------------------- Entrada
@@ -152,10 +118,10 @@ export function parseLookupInput(raw: unknown): LookupParse {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return fail(INVALID_INPUT);
   const body = raw as Record<string, unknown>;
   switch (body.action) {
-    case 'search': {
+    case 'videos': {
       const q = text(body.q);
       if (q.length < QUERY_MIN || q.length > QUERY_MAX) return fail(INVALID_QUERY);
-      return { ok: true, value: { action: 'search', q } };
+      return { ok: true, value: { action: 'videos', q } };
     }
     case 'link': {
       const url = text(body.url);
@@ -282,40 +248,6 @@ type Json = Record<string, unknown>;
 const isObject = (value: unknown): value is Json =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
-function coverUrl(value: unknown): string {
-  try {
-    const url = new URL(String(value));
-    return url.protocol === 'https:' && url.hostname.endsWith('.dzcdn.net') ? url.href : '';
-  } catch {
-    return '';
-  }
-}
-
-/** `null` = o Deezer falhou (ele responde 200 com `{ error }`). */
-export function parseDeezerSearch(body: unknown): SongSearchResult[] | null {
-  if (!isObject(body) || body.error || !Array.isArray(body.data)) return null;
-  const results: SongSearchResult[] = [];
-  for (const item of body.data) {
-    if (!isObject(item)) continue;
-    const title = text(item.title).slice(0, TITLE_MAX);
-    const artist = isObject(item.artist) ? text(item.artist.name).slice(0, TITLE_MAX) : '';
-    const deezerId = item.id;
-    if (!title || !artist) continue;
-    if (typeof deezerId !== 'number' || !Number.isSafeInteger(deezerId) || deezerId <= 0) continue;
-    const album = isObject(item.album) ? item.album : {};
-    results.push({
-      title,
-      artist,
-      album: text(album.title).slice(0, TITLE_MAX),
-      coverUrl: coverUrl(album.cover_small),
-      durationSec: Math.max(0, Math.round(Number(item.duration) || 0)),
-      deezerId,
-      deezerUrl: `https://www.deezer.com/track/${deezerId}`,
-    });
-  }
-  return results.slice(0, SEARCH_LIMIT);
-}
-
 /** Letra simples de um registro do LRCLIB (nunca a sincronizada); `null` se instrumental/vazia. */
 export function plainLyricsOf(record: unknown): string | null {
   if (!isObject(record) || record.instrumental === true) return null;
@@ -376,7 +308,7 @@ export async function readLimited(response: Response, maxBytes: number): Promise
 /** GET de JSON com tempo limite, tamanho limitado e sem seguir redirecionamento. */
 export async function fetchJson(
   deps: LookupDeps,
-  service: 'deezer' | 'oembed' | 'lrclib',
+  service: 'oembed' | 'lrclib',
   url: string,
 ): Promise<{ status: number; body: unknown }> {
   try {
@@ -396,39 +328,15 @@ export async function fetchJson(
   }
 }
 
-async function search(q: string, deps: LookupDeps): Promise<SearchResponse> {
-  const url = `https://api.deezer.com/search/track?q=${encodeURIComponent(q)}&limit=${SEARCH_LIMIT}`;
-  const { status, body } = await fetchJson(deps, 'deezer', url);
-  const results = parseDeezerSearch(body);
-  if (!results) throw new UpstreamError('deezer', `resposta ${status}`);
-  return { results };
-}
-
 async function readLink(link: SupportedLink, deps: LookupDeps): Promise<LinkResponse> {
   const platform = link.provider;
   const unreadable: LinkResponse = { platform, unreadable: true };
   if (!link.id) return unreadable;
-  const service = link.provider === 'deezer' ? 'deezer' : 'oembed';
-  const { status, body } = await fetchJson(deps, service, linkLookupUrl(link.provider, link.id));
+  const { status, body } = await fetchJson(deps, 'oembed', linkLookupUrl(link.id));
   // Vídeo privado, apagado ou inexistente: 400/401/403/404. Limite ou erro do serviço: falha.
   if (status >= 400 && status < 500 && status !== 429) return unreadable;
-  if (status !== 200 || !isObject(body)) throw new UpstreamError(service, `resposta ${status}`);
-
-  let guess: { titleGuess: string; artistGuess: string };
-  if (link.provider === 'deezer') {
-    if (isObject(body.error)) {
-      // 800 = música não encontrada; os outros códigos são falha (ex.: 4, limite de chamadas).
-      if (body.error.code === 800) return unreadable;
-      throw new UpstreamError('deezer', `erro ${String(body.error.code)}`);
-    }
-    const artist = isObject(body.artist) ? text(body.artist.name) : '';
-    guess = { titleGuess: cleanSongTitle(text(body.title)), artistGuess: artist };
-  } else if (link.provider === 'spotify') {
-    // O oEmbed do Spotify não informa o artista.
-    guess = { titleGuess: cleanSongTitle(text(body.title)), artistGuess: '' };
-  } else {
-    guess = guessFromVideo(text(body.title), text(body.author_name));
-  }
+  if (status !== 200 || !isObject(body)) throw new UpstreamError('oembed', `resposta ${status}`);
+  const guess = guessFromVideo(text(body.title), text(body.author_name));
   if (!guess.titleGuess) return unreadable;
   return {
     platform,
@@ -463,10 +371,8 @@ async function findLyrics(
 export function runLookup(
   input: PlainLookupInput,
   deps: LookupDeps,
-): Promise<SearchResponse | LinkResponse | LyricsResponse> {
+): Promise<LinkResponse | LyricsResponse> {
   switch (input.action) {
-    case 'search':
-      return search(input.q, deps);
     case 'link':
       return readLink(input.link, deps);
     case 'lyrics':

@@ -12,6 +12,7 @@ import {
   UploadProgress,
 } from '@/features/audio';
 import { suggestSong } from '@/lib/audio/batch';
+import { compressAudio, savedNote, sourceProblem } from '@/lib/audio/compress';
 import { extensionFor } from '@/lib/audio/format';
 import { audioFileProblem, formatBytes, MAX_AUDIO_BYTES } from '@/lib/audio/limits';
 import { friendlyError } from '@/lib/errors';
@@ -28,6 +29,8 @@ interface Item {
   status: Status;
   progress: number;
   message: string;
+  /** "Arquivo diminuído: 40 MB → 4 MB." */
+  note?: string;
 }
 
 const songOf = (item: Item, songs: SongListItem[]) =>
@@ -50,7 +53,7 @@ export function BatchUploadPage() {
     setItems((list) => [
       ...list,
       ...files.map((file): Item => {
-        const problem = audioFileProblem(file);
+        const problem = sourceProblem(file);
         return {
           key: nextKey.current++,
           file,
@@ -73,14 +76,22 @@ export function BatchUploadPage() {
       const songId = songOf(item, songs);
       change(item.key, { status: 'enviando', chosen: songId, progress: 0, message: '' });
       try {
-        const { file } = item;
+        change(item.key, { note: 'Preparando o arquivo…' });
+        const duration = await readAudioDuration(item.file);
+        const file = await compressAudio(item.file, duration);
+        const issue = audioFileProblem(file);
+        if (issue) {
+          change(item.key, { status: 'recusado', message: issue });
+          continue;
+        }
+        change(item.key, { note: savedNote(item.file.size, file.size) });
         const mediaId = await uploadAudio({
           kind: 'reference',
           targetId: songId,
           blob: file,
           mimeType: file.type || 'audio/mpeg',
           extension: extensionFor(file.type, file.name),
-          durationSeconds: await readAudioDuration(file),
+          durationSeconds: duration,
           onProgress: (progress) => change(item.key, { progress }),
         });
         change(item.key, { status: 'enviado' });
@@ -117,8 +128,8 @@ export function BatchUploadPage() {
       <ScreenHeader title="Enviar áudios" back="/repertorio" />
       <section className="mx-auto flex max-w-[45rem] flex-col gap-3 pb-16">
         <p className="text-sm text-muted-foreground">
-          Escolha vários arquivos (até {formatBytes(MAX_AUDIO_BYTES)} cada). Confira a música de
-          cada um antes de enviar.
+          Escolha vários arquivos e confira a música de cada um antes de enviar. Arquivo grande é
+          diminuído antes do envio (limite de {formatBytes(MAX_AUDIO_BYTES)} cada).
         </p>
         <StorageNotice />
         <Button
@@ -192,6 +203,7 @@ export function BatchUploadPage() {
                   Enviado em {songs.find((s) => s.id === item.chosen)?.title}
                 </p>
               )}
+              {item.note && <p className="text-[0.8125rem]">{item.note}</p>}
               {item.message && (
                 <p role="alert" className="flex items-start gap-1.5 text-sm text-destructive">
                   <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />

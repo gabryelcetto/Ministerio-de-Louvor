@@ -338,6 +338,25 @@ const admin = await login('admin@demo.local');
   const anonLinks = await call(null, { action: 'links', title: 'x', artist: 'y' });
   check(anonLinks === 401, 'sem login: links responde 401', `${anonLinks}`);
 
+  // Busca por nome (Nova música): mesma chave; sem ela, só avisa.
+  const videosRes = await fetch(`${API_URL}/functions/v1/song-lookup`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: ANON_KEY,
+      Authorization: `Bearer ${session.session.access_token}`,
+    },
+    body: JSON.stringify({ action: 'videos', q: 'música de exemplo' }),
+  });
+  const videosBody = await videosRes.json().catch(() => null);
+  check(
+    videosRes.status === 200 &&
+      videosBody?.youtube === null &&
+      videosBody?.reason === 'not_configured',
+    'integrante: busca de vídeos sem YOUTUBE_API_KEY responde not_configured',
+    `${videosRes.status} ${JSON.stringify(videosBody)}`,
+  );
+
   const userId = (await member.auth.getUser()).data.user.id;
   const deny = { user_id: userId, permission_key: 'songs.manage', effect: 'deny' };
   const { error } = await admin.from('user_permissions').insert(deny);

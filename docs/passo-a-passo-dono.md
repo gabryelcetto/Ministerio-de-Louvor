@@ -1,11 +1,12 @@
 # Passo a passo do dono
 
-## 1. Publicar (antes do merge)
+## 1. Publicar
 
-- [ ] `git fetch origin` e `git checkout chore/revisao-e-fechamento`
-- [ ] `powershell -ExecutionPolicy Bypass -File scripts\publicar-nuvem.ps1` (pede **SIM** antes de
-      mexer no banco)
+Esta entrega não tem migration (nada de `db push`).
+
 - [ ] Fazer o merge do PR no GitHub
+- [ ] Logo depois: `git checkout main`, `git pull` e
+      `npx.cmd supabase functions deploy song-lookup --use-api`
 - [ ] Esperar o Cloudflare publicar e abrir o app: a faixa de nova versão aparece
 
 ## 2. Painel do Supabase
@@ -14,7 +15,7 @@
 - [ ] Senha mínima: **10** caracteres, com letras e números
 - [ ] _Refresh token rotation_ ligada
 
-## 3. Chave do YouTube (só se ainda não definiu)
+## 3. Chave do YouTube (necessária para a busca)
 
 - [ ] No seu terminal (não guarde a chave em arquivo):
       `npx.cmd supabase secrets set YOUTUBE_API_KEY=<sua chave>`

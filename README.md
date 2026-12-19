@@ -11,9 +11,9 @@ celular, inclusive tocando. Em uso na **ADVOP** (Louvor ADVOP) desde dezembro de
 - **Repertório:** busca sem acento, letra e cifra (ChordPro) com troca de tom na hora, tom oficial
   e "tom do dia" de cada culto, histórico de alterações com restauração, áudios de referência com
   troca de tom e velocidade.
-- **Cadastro de música com ajuda:** busca por nome ou link, sugestão de letra, letra e cifra em
-  campos separados e atalhos para achar o vídeo e a cifra.
-- **Na música:** até 5 links "onde ouvir" com player do YouTube, Spotify ou Deezer, e rolagem
+- **Cadastro de música com ajuda:** busca no YouTube por nome ou link colado, sugestão de letra,
+  letra e cifra em campos separados e atalho para achar a cifra.
+- **Na música:** até 5 vídeos do YouTube com player no app, velocidade ajustável e rolagem
   automática.
 - **Sem internet:** cifras, letras e escalas já abertas continuam disponíveis no aparelho.
 - **Ensaios:** gravação direto no celular, com envio mesmo se a internet cair no meio.
@@ -271,10 +271,11 @@ só para selos e para filtrar a montagem de escala — **não** dão permissão.
 
 ## Busca de músicas, letra e player
 
-Em **Nova música**, a primeira caixa aceita o nome da música ou um link (YouTube, YouTube Music,
-Spotify ou Deezer). Mostra o que já está no repertório e até 8 sugestões do Deezer; escolher uma
-preenche título e artista e procura a letra no LRCLIB. A letra só entra no formulário se a pessoa
-confirmar. Serviços gratuitos e sem chave, sem segredo para configurar.
+Em **Nova música**, a primeira caixa aceita o nome da música ou um link do YouTube (inclusive
+YouTube Music). Mostra o que já está no repertório; **Buscar** procura no YouTube (precisa da chave,
+veja abaixo). Escolher um vídeo o guarda na música, preenche título e artista que estiverem vazios e
+procura a letra no LRCLIB. A letra só entra no formulário se a pessoa confirmar. Sem a chave, o
+atalho **Procurar no YouTube** e colar o link continuam funcionando.
 
 ```bash
 npx supabase functions deploy song-lookup --use-api
@@ -290,24 +291,19 @@ Os atalhos "Procurar no YouTube" e "Procurar a cifra na internet" só abrem uma 
 aba. **Letra** e **Cifra (acordes)** são campos separados: colar a cifra preenche a letra vazia, e a
 letra preenchida nunca é trocada sozinha.
 
-### Sugestões de links do YouTube (opcional)
+### Busca e sugestões no YouTube (chave gratuita)
 
-Em "Onde ouvir" (Nova música e, para quem tem `songs.manage`, a seção "Links de onde ouvir" da
-música), o botão **Sugerir links do YouTube** mostra até 3 vídeos parecidos: miniatura, título,
-canal, duração e o selo "Mais parecida". **Adicionar** segue o mesmo caminho do campo de link; nada
-é adicionado sozinho, e vídeo que já está na lista vem marcado.
-
-**Por que o YouTube é por API e o Spotify é só um atalho.** O YouTube tem uma API de busca com chave
-gratuita, e a resposta traz a duração, que ajuda a separar a gravação original de cover, karaokê e
-playback. O Spotify não tem busca pública sem login de usuário (e o app não tem login do Spotify),
-então "Procurar no Spotify" só abre `https://open.spotify.com/search/<título artista>` em outra aba.
-O app **não** usa Odesli/song.link.
+A busca por nome da **Nova música** (ação `videos`, até 8 vídeos) e o botão **Sugerir vídeo do
+YouTube** (seção "Vídeo do YouTube" da música, para quem tem `songs.manage`; ação `links`, até 5)
+usam a API oficial do YouTube. Cada resultado traz capa, título, canal, duração e o atalho para
+assistir antes de escolher; nada é adicionado sozinho. O app **não** usa Odesli/song.link.
 
 **Como funciona (ação `links` da `song-lookup`).** A chave fica só no segredo `YOUTUBE_API_KEY` da
 função: nunca no app, no repositório ou em log. Sem a chave, o bloco avisa que as sugestões não
 estão ativadas e os botões de busca continuam. A função pede ao YouTube `search.list` e
 `videos.list`, pontua cada vídeo (duração ±8%, penaliza cover, karaokê, playback, instrumental e ao
-vivo, prefere canal oficial ou "- Topic") e devolve os 3 melhores.
+vivo, prefere canal oficial ou "- Topic") e devolve os 5 melhores. Na busca por nome, a ordem do
+próprio YouTube vale, e só cover, karaokê e parecidos vão para o fim.
 
 **Cota.** `search.list` custa **100 unidades** e `videos.list` 1; a cota gratuita padrão é de 10.000
 unidades por dia para o projeto do Google (≈ 99 buscas novas por dia, somando todo mundo). Para não
@@ -325,7 +321,7 @@ As duas tabelas têm RLS ligado, **nenhuma policy** e nenhum privilégio para `a
 só a `service_role` (a função) chega nelas, por RPCs (`lookup_cache_get`, `lookup_cache_put`,
 `lookup_usage_take`). A limpeza roda de hora em hora pelo pg_cron.
 
-**Passo a passo do dono** (o app funciona sem isto; só as sugestões ficam desligadas):
+**Passo a passo do dono** (sem isto, a busca por nome e as sugestões ficam desligadas):
 
 1. No [Google Cloud Console](https://console.cloud.google.com/), crie um projeto (grátis) e ative a
    **YouTube Data API v3**.
@@ -338,14 +334,15 @@ só a `service_role` (a função) chega nelas, por RPCs (`lookup_cache_get`, `lo
 
 Para desligar de novo, apague o segredo (`npx supabase secrets unset YOUTUBE_API_KEY`).
 
-### Onde ouvir
+### Vídeo da música
 
-Cada música tem até **5 links** (tabela `song_links`): quem tem `songs.manage` adiciona e remove,
-todo integrante ativo ouve. A plataforma sai do endereço. Escolher um resultado da busca, sem link
-nenhum, guarda o do Deezer. A coluna `songs.media_url` ficou só por compatibilidade.
+Cada música tem até **5 vídeos** (tabela `song_links`): quem tem `songs.manage` adiciona e remove,
+todo integrante ativo ouve. Links antigos do Spotify ou do Deezer continuam guardados (quem edita
+pode removê-los), mas não tocam mais no app. A coluna `songs.media_url` ficou só por
+compatibilidade.
 
 O player é carregado depois do toque em "Ouvir", um de cada vez, e fica preso no topo enquanto está
-aberto. No Spotify e no Deezer, sem login toca só um trecho. O app não baixa nem guarda áudio.
+aberto. O app não baixa nem guarda o áudio do YouTube.
 
 **Rolar** (no rodapé da música) desce a letra/cifra em três velocidades e para ao tocar na tela.
 
@@ -355,8 +352,7 @@ Na aba **Ouvir** da música, **Acompanhar com a letra** abre uma tela cheia: o v
 áudio de referência) toca em cima e a letra/cifra embaixo acende a linha que está sendo cantada,
 rolando sozinha (a linha atual fica um pouco acima do meio). Rolar com o dedo pausa o acompanhamento
 por 4 segundos; tocar numa linha pula para ela. Cifra e Letra se alternam; o tom da tela vale para os
-acordes. A tela fica ligada enquanto o modo está aberto. Spotify e Deezer não entram (não informam o
-tempo). O endereço `?acompanhar=1` abre o modo direto; o botão Voltar do celular fecha.
+acordes. A tela fica ligada enquanto o modo está aberto. O endereço `?acompanhar=1` abre o modo direto; o botão Voltar do celular fecha.
 
 **Tempos:** cada fonte (vídeo ou áudio) tem os seus, na tabela `song_timings` — só números e uma
 impressão digital curta de cada linha, **nunca a letra**. Quem pode editar músicas (`songs.manage`)
@@ -431,10 +427,15 @@ novo depois de voltar abaixo de **80%** e subir outra vez.
   novo", aviso de 45 MB) ou **Enviar áudio** (arquivo até 45 MB). No máximo **3 por música**.
 - **Nome do áudio:** depois de gravar ou enviar, o app pede um nome (sugestões "Voz guia",
   "Arranjo", "Ensaio"; até 60 caracteres, opcional). O autor ou o admin podem **Renomear** depois.
-- **Player com tom e velocidade, sem servidor:** velocidade de 50% a 100% sem mudar o tom e tom em
+- **Player com tom e velocidade, sem servidor:** velocidade de 50% a 150% sem mudar o tom (o vídeo do
+  YouTube, em passos de 25%) e tom em
   semitons sem mudar o andamento, com [SoundTouch](https://github.com/cutterbl/SoundTouchJS)
   (`@soundtouchjs/audio-worklet`, MPL-2.0) num AudioWorklet. Na música, o tom do áudio
   **acompanha o tom escolhido na cifra** (diferença para o tom original), com opção de desligar.
+- **Arquivo menor, sozinho:** antes de enviar, WAV, FLAC e MP3/M4A de taxa alta viram AAC a
+  160 kbps (`.m4a`) no próprio aparelho (WebCodecs, sem dependência nem servidor). No ouvido é
+  igual e ocupa de 3 a 9 vezes menos. Arquivo já pequeno não é mexido; se o navegador não
+  conseguir (iPhone antes do iOS 26), vai o original.
 - **Storage:** bucket privado `audios` (45 MB por arquivo, só `audio/*`), metadados em
   `media_files`. Lê e envia: integrante ativo. Apaga: o próprio autor ou o admin
   (`media.manage`).
@@ -642,8 +643,8 @@ pessoa aceita a versão vigente no primeiro acesso. O texto está em `src/app/pr
 versão em `src/lib/privacy.ts` (`PRIVACY_VERSION`): ao mudar o texto, suba a versão para todos
 aceitarem de novo.
 
-Na busca de "Nova música", o nome digitado vai para o Deezer e o LRCLIB, e um link colado para o
-YouTube, o Spotify ou o Deezer, sem identificar a pessoa; as capas são carregadas direto do Deezer.
+Na busca de "Nova música", o nome digitado vai para o YouTube e o LRCLIB, e um link colado para o
+YouTube, sem identificar a pessoa; as capas são carregadas direto do YouTube.
 O player da música só é carregado depois do toque em "Ouvir"; aí o serviço recebe dados do aparelho.
 
 Os dados ficam em servidores do Supabase (hoje nos Estados Unidos) e da Cloudflare. Na migração

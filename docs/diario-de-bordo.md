@@ -2105,3 +2105,20 @@ Ver o PR. O pgTAP (`account-security.test.sql`) e o E2E rodam só no CI. Revisã
 - Letra sincronizada: 8/10 simples, 5/10 sincronizada; não importada.
 - Emulador 360×800 e 320×640 (só vídeo, sem tom, com tom, cifra sem áudio, escala, gravação, lote,
   lista, integrantes): sem rolagem lateral; o seletor "Ordenar por" estourava em 320 px, corrigido.
+
+## Só YouTube, velocidade e arquivos menores (19/12/2026)
+
+- **Só YouTube.** Saíram Deezer e Spotify (busca, player, atalhos e CSP) e, da "Nova música", o
+  passo "Onde ouvir" e o "cadastrar manualmente". A caixa de busca aceita nome ou link; "Buscar"
+  chama a ação nova `videos` da `song-lookup` (mesma chave, cache e cota das sugestões). O botão
+  "Sugerir vídeo do YouTube" mostra até 5 vídeos, com "Assistir".
+- **Playback:** removidos o atalho "Procurar playback" e o texto sobre ele.
+- **Rodapé da música:** saiu o "Texto" (o tamanho da letra foi para o menu ⋯). "Velocidade" abre um
+  painel com − / +, barra e atalhos (50% a 150%, de 5 em 5); o mesmo controle está no
+  "Acompanhar". Só com vídeo, passos de 25% (limite do YouTube).
+- **Arquivos menores:** WAV, FLAC e MP3/M4A de taxa alta viram AAC 160 kbps (`.m4a`) no aparelho,
+  com WebCodecs e um montador de MP4 próprio (`src/lib/audio/m4a.ts`), sem dependência. No Edge:
+  WAV de 5,8 MB → 0,6 MB, mesma duração e mesma frequência.
+- **Aviso de limite do banco:** já existia (fase de 08/12, notificação aos admins a partir de 85%
+  e cartão "Uso do plano gratuito"). Nada novo foi criado.
+- Sem migration.
