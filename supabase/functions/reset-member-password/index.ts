@@ -14,6 +14,8 @@
  * 6. Devolve a senha provisória UMA vez (Cache-Control: no-store). Ela vale 7 dias.
  */
 import { createClient } from 'npm:@supabase/supabase-js@2.119.1';
+import { jwtAal } from '../_shared/account.ts';
+import { adminMfaProblem } from '../_shared/mfa.ts';
 import { generatePassword } from '../_shared/password.ts';
 import { parseResetInput, type ResetResult } from '../_shared/reset.ts';
 
@@ -80,6 +82,12 @@ Deno.serve(async (req) => {
     const parsed = parseResetInput(body);
     if (!parsed.ok) return fail(400, parsed.error);
     const { userId } = parsed.value;
+
+    const missing = await adminMfaProblem(asUser, userData.user.id, {
+      aal: jwtAal(token),
+      hasFactor: (userData.user.factors ?? []).some((f) => f.status === 'verified'),
+    });
+    if (missing) return fail(403, missing);
 
     const { data: target, error: prepareError } = await asUser
       .rpc('prepare_password_reset', { p_user_id: userId })

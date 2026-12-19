@@ -20,6 +20,7 @@ import { InviteMemberPage } from '@/features/integrantes/components/invite-membe
 import { MembersPage } from '@/features/integrantes/components/members-page';
 import { NotificationsPage } from '@/features/notificacoes/components/notifications-page';
 import { ActivityPage } from '@/features/atividade/components/activity-page';
+import { BatchUploadPage } from '@/features/repertorio/components/batch-upload-page';
 import { NewSongPage } from '@/features/repertorio/components/new-song-page';
 import { SongHistoryPage } from '@/features/repertorio/components/song-history-page';
 import { SongPage } from '@/features/repertorio/components/song-page';
@@ -51,6 +52,7 @@ export const routes: RouteObject[] = [
           { path: 'escalas/:eventId/repertorio', element: <SetlistEditorPage /> },
           { path: 'indisponibilidades', element: <UnavailabilityPage /> },
           { path: 'repertorio', element: <SongsPage /> },
+          { path: 'repertorio/enviar-audios', element: <BatchUploadPage /> },
           { path: 'repertorio/nova', element: <NewSongPage /> },
           { path: 'repertorio/:songId', element: <SongPage /> },
           { path: 'repertorio/:songId/historico', element: <SongHistoryPage /> },

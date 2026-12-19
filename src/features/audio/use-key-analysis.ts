@@ -23,6 +23,26 @@ function enqueue<T>(task: () => Promise<T>): Promise<T> {
 }
 
 /**
+ * Envio em lote: descobre tom e BPM de um arquivo recém-enviado, na mesma fila de um por vez.
+ * Melhor esforço: se não der, o áudio fica sem tom e a pessoa define depois.
+ */
+export function analyzeInBackground(
+  blob: Blob,
+  getChart: () => Promise<ChartInfo | null>,
+  save: (result: KeyAnalysis) => Promise<unknown>,
+): Promise<void> {
+  return enqueue(async () => {
+    try {
+      const chart = await getChart().catch(() => null);
+      const result = await analyzeBlob(blob, { chart });
+      if (result.tom || result.bpm) await save(result);
+    } catch {
+      // Fica sem tom.
+    }
+  });
+}
+
+/**
  * Descobre o tom dos áudios de referência em segundo plano e grava o resultado (origem "auto").
  * `status` diz quais estão sendo analisados; `errors`, por que uma análise não deu certo.
  */

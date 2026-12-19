@@ -99,13 +99,19 @@ export function useSong(songId: string | undefined) {
 }
 
 /** Músicas que têm áudio de referência (ícone de fone na lista do repertório). */
-export async function fetchSongsWithAudio(): Promise<Set<string>> {
+/** Músicas com áudio de referência → BPM do áudio mais recente que tem um (ou null). */
+export async function fetchSongsWithAudio(): Promise<Map<string, number | null>> {
   const { data, error } = await supabase
     .from('media_files')
-    .select('song_id')
-    .eq('kind', 'reference');
+    .select('song_id, bpm')
+    .eq('kind', 'reference')
+    .order('created_at', { ascending: false });
   if (error) throw error;
-  return new Set(data.map((row) => row.song_id).filter((id): id is string => Boolean(id)));
+  const songs = new Map<string, number | null>();
+  for (const { song_id, bpm } of data) {
+    if (song_id) songs.set(song_id, songs.get(song_id) ?? bpm);
+  }
+  return songs;
 }
 
 export function useSongsWithAudio() {

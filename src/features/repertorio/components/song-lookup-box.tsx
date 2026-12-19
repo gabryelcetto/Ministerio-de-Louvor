@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { useSongSearch, type SongListItem } from '../api';
+import { RepertoireLink } from './repertoire-link';
 import {
   cleanSongTitle,
   LOOKUP_DEBOUNCE_MS,
@@ -252,6 +253,7 @@ export function SongLookupBox({
       <Button type="button" variant="outline" className="self-start" onClick={goManual}>
         Não achei, cadastrar manualmente
       </Button>
+      <RepertoireLink />
     </section>
   );
 }

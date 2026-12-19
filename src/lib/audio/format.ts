@@ -29,6 +29,13 @@ export function chooseRecordingFormat(
   return CANDIDATES.find((c) => isTypeSupported(c.mimeType)) ?? null;
 }
 
+/** Bits por segundo que este aparelho vai usar (sem MediaRecorder: o do WebM). */
+export function recordingBitrate(): number {
+  if (typeof MediaRecorder === 'undefined') return CANDIDATES[0]!.bitsPerSecond;
+  const format = chooseRecordingFormat((t) => MediaRecorder.isTypeSupported(t));
+  return format?.bitsPerSecond ?? CANDIDATES[0]!.bitsPerSecond;
+}
+
 /** Tipo "puro" (sem codecs) para gravar no banco e no Storage: "audio/webm". */
 export function baseMimeType(mimeType: string): string {
   return mimeType.split(';')[0]!.trim().toLowerCase();

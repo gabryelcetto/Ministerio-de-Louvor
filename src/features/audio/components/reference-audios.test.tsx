@@ -13,6 +13,8 @@ vi.mock('@/services/supabase', async () => ({
   supabase: (await import('@/test/fake-supabase')).fake.client,
 }));
 vi.mock('@/lib/audio/soundtouch', () => ({
+  audioContextInfo: () => null,
+  onAudioContextState: () => () => undefined,
   preloadSoundTouch: () => () => undefined,
   unlockAudioContext: () => undefined,
   isSoundTouchSupported: () => false,
@@ -53,10 +55,10 @@ describe('gravar na tela da música', () => {
   it('grava, pausa, retoma, para, envia e dá nome', async () => {
     const { user } = renderSong();
     await screen.findByText('Nenhum áudio de referência ainda.');
-    await user.click(screen.getByRole('button', { name: 'Gravar' }));
+    await user.click(screen.getByRole('button', { name: 'Gravar ensaio' }));
     await screen.findByTestId('cronometro');
     expect(fakes.getUserMedia).toHaveBeenCalledWith({
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true },
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
     });
     // Enquanto grava, "Enviar áudio" some (só aparece parado).
     expect(screen.queryByRole('button', { name: 'Enviar áudio' })).toBeNull();
@@ -68,8 +70,11 @@ describe('gravar na tela da música', () => {
     expect(fakes.tracks[0]!.stop).toHaveBeenCalled();
 
     const pending = await screen.findByRole('list', { name: 'Gravações não enviadas' });
+    // Antes de salvar: dá para ouvir e dar o nome.
+    expect(await within(pending).findByLabelText('Ouvir antes de salvar')).toBeTruthy();
+    await user.type(within(pending).getByLabelText('Nome (opcional)'), 'Arranjo');
     await user.click(within(pending).getByRole('button', { name: 'Enviar' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Dê um nome a este áudio' });
+    await waitFor(() => expect(fake.writes('media_files', 'update')).toHaveLength(1));
     expect(fake.calls.some((c) => c.name === 'check_audio_upload')).toBe(true);
     expect(fake.writes('media_files', 'insert')[0]).toMatchObject({
       kind: 'reference',
@@ -77,16 +82,14 @@ describe('gravar na tela da música', () => {
       event_id: null,
       created_by: MEMBER_ID,
     });
-    await user.click(within(dialog).getByRole('button', { name: 'Arranjo' }));
-    await user.click(within(dialog).getByRole('button', { name: 'Salvar nome' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(fake.writes('media_files', 'update')).toEqual([{ label: 'Arranjo' }]);
     expect(await screen.findByText('Arranjo')).toBeTruthy();
   });
 
   it('descartar gravação não enviada pede confirmação', async () => {
     const { user } = renderSong();
-    await user.click(await screen.findByRole('button', { name: 'Gravar' }));
+    await user.click(await screen.findByRole('button', { name: 'Gravar ensaio' }));
     await screen.findByTestId('cronometro');
     await user.click(screen.getByRole('button', { name: 'Parar' }));
     const pending = await screen.findByRole('list', { name: 'Gravações não enviadas' });
@@ -101,7 +104,7 @@ describe('gravar na tela da música', () => {
   it('microfone negado e navegador sem gravador', async () => {
     fakes.getUserMedia.mockRejectedValueOnce(new DOMException('negado', 'NotAllowedError'));
     const { user } = renderSong();
-    await user.click(await screen.findByRole('button', { name: 'Gravar' }));
+    await user.click(await screen.findByRole('button', { name: 'Gravar ensaio' }));
     expect(
       await screen.findByText(
         'Sem acesso ao microfone. Libere o microfone para este site nas configurações.',
@@ -109,18 +112,29 @@ describe('gravar na tela da música', () => {
     ).toBeTruthy();
 
     vi.stubGlobal('MediaRecorder', undefined);
-    await user.click(screen.getByRole('button', { name: 'Gravar' }));
+    await user.click(screen.getByRole('button', { name: 'Gravar ensaio' }));
     expect(await screen.findByText(/Este navegador não grava áudio/)).toBeTruthy();
   });
 
   it('avisa perto de 45 MB e para sozinho no limite', async () => {
     const { user } = renderSong();
-    await user.click(await screen.findByRole('button', { name: 'Gravar' }));
+    await user.click(await screen.findByRole('button', { name: 'Gravar ensaio' }));
     await screen.findByTestId('cronometro');
     recorder().emit(41 * 1024 * 1024);
     expect(await screen.findByText(/chegando ao limite de 45 MB/)).toBeTruthy();
     recorder().emit(4 * 1024 * 1024);
     expect(await screen.findByText(/parou sozinha perto do limite/)).toBeTruthy();
+  });
+
+  it('para sozinha em 12 minutos e diz quanto ocupa antes de começar', async () => {
+    const { user } = renderSong();
+    expect(await screen.findByText(/Máximo de 12 min \(cerca de 2,7 MB\)/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Gravar ensaio' }));
+    await screen.findByTestId('cronometro');
+    const later = performance.now() + 12 * 60_000;
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(later);
+    expect(await screen.findByText(/parou sozinha perto do limite de 12 min/)).toBeTruthy();
+    clock.mockRestore();
   });
 
   it('envia arquivo: recusa acima de 45 MB; envia o válido; "Agora não" deixa sem nome', async () => {
@@ -171,9 +185,9 @@ describe('gravar na tela da música', () => {
       },
     });
     expect(await screen.findByText(/Esta música já tem 3 áudios de referência/)).toBeTruthy();
-    expect((screen.getByRole('button', { name: 'Gravar' }) as HTMLButtonElement).disabled).toBe(
-      true,
-    );
+    expect(
+      (screen.getByRole('button', { name: 'Gravar ensaio' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
     expect(
       (screen.getByRole('button', { name: 'Enviar áudio' }) as HTMLButtonElement).disabled,
     ).toBe(true);

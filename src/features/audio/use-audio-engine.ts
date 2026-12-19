@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import {
   attachSoundTouch,
+  audioContextInfo,
   isSoundTouchSupported,
+  onAudioContextState,
   preloadSoundTouch,
   unlockAudioContext,
   type PitchChain,
@@ -31,6 +33,7 @@ export function useAudioEngine({
   const [duration, setDuration] = useState(durationSeconds ?? 0);
   const [engine, setEngine] = useState<AudioEngine>('parado');
   const [error, setError] = useState<string | null>(null);
+  const [contextState, setContextState] = useState<string | null>(null);
 
   // Valores de agora, para quando o SoundTouch terminar de ligar (depois do toque).
   const latest = useRef({ speed, pitch });
@@ -39,6 +42,14 @@ export function useAudioEngine({
   }, [speed, pitch]);
   // Baixa o módulo com a página ociosa: no primeiro toque ele já está aqui.
   useEffect(() => preloadSoundTouch(), []);
+
+  // Com o SoundTouch ligado, o som passa pelo AudioContext: se ele parar, o tom não chega.
+  useEffect(() => {
+    if (engine !== 'soundtouch') return;
+    const read = () => setContextState(audioContextInfo()?.state ?? null);
+    read();
+    return onAudioContextState(read);
+  }, [engine]);
 
   // Aplica tom e velocidade sempre que mudarem.
   useEffect(() => {
@@ -56,7 +67,8 @@ export function useAudioEngine({
 
   const ensureEngine = async () => {
     const audio = audioRef.current;
-    if (!audio || chainRef.current || engine === 'nativo') return;
+    // Depois de uma falha, o próximo toque tenta de novo (o contexto do iPhone pode voltar).
+    if (!audio || chainRef.current) return;
     if (!isSoundTouchSupported()) {
       setEngine('nativo');
       return;
@@ -66,6 +78,7 @@ export function useAudioEngine({
       chainRef.current.setSpeed(latest.current.speed);
       chainRef.current.setSemitones(latest.current.pitch);
       setEngine('soundtouch');
+      setError(null);
     } catch {
       setEngine('nativo');
       setError('Mudar o tom não funciona neste navegador; a velocidade continua disponível.');
@@ -129,6 +142,9 @@ export function useAudioEngine({
     time,
     total,
     engine,
+    /** O SoundTouch está ligado, mas o AudioContext parou: o tom não está valendo. */
+    blocked:
+      engine === 'soundtouch' && playing && contextState !== null && contextState !== 'running',
     /** O tom do áudio pode mudar? (no modo nativo, só a velocidade). */
     pitchAvailable: engine !== 'nativo',
     error,

@@ -11,7 +11,8 @@
  *    executa (o usuário não consegue se liberar sem trocar a senha de verdade).
  */
 import { createClient } from 'npm:@supabase/supabase-js@2.119.1';
-import { deviceFamily } from '../_shared/account.ts';
+import { deviceFamily, jwtAal } from '../_shared/account.ts';
+import { adminMfaProblem, MFA_CONFIRM } from '../_shared/mfa.ts';
 import { createAuthClientFactory } from '../_shared/auth-client.ts';
 import {
   changeRequirement,
@@ -97,6 +98,17 @@ Deno.serve(async (req) => {
       profile as { must_change_password: boolean; temp_password_expires_at: string | null },
     );
     if (requirement === 'expired') return fail(403, EXPIRED_MESSAGE);
+
+    const aal = jwtAal(token);
+    const hasFactor = (user.factors ?? []).some((f) => f.status === 'verified');
+    // Quem tem 2FA confirma o código antes (a tela já pede na entrada).
+    if (hasFactor && aal !== 'aal2') return fail(403, MFA_CONFIRM);
+    // Só na troca voluntária: no primeiro acesso a pessoa ainda não consegue cadastrar o 2FA
+    // (a tela de senha vem antes do app), e exigir ali trancaria a conta.
+    if (requirement === 'needs-current') {
+      const missing = await adminMfaProblem(asUser, user.id, { aal, hasFactor });
+      if (missing) return fail(403, missing);
+    }
 
     const admin = createClient(url, env('SUPABASE_SERVICE_ROLE_KEY'), {
       auth: { persistSession: false, autoRefreshToken: false },

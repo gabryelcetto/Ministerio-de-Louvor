@@ -114,6 +114,13 @@ export function friendlyError(error: unknown, fallback: string = FALLBACK): stri
   }
 
   switch (code) {
+    // Tabela, coluna ou função que o app espera e o banco ainda não tem (falta o `db push`).
+    case '42P01':
+    case '42703':
+    case 'PGRST202':
+    case 'PGRST204':
+    case 'PGRST205':
+      return MESSAGES.databaseOutdated;
     case '42501': // insufficient_privilege: RLS, GRANT ou guarda de trigger
       if (/row-level security|permission denied/i.test(message)) return PERMISSION;
       return isOwnMessage(message) ? sentence(message) : PERMISSION;

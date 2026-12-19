@@ -15,6 +15,8 @@ vi.mock('@/services/supabase', async () => ({
   supabase: (await import('@/test/fake-supabase')).fake.client,
 }));
 vi.mock('@/lib/audio/soundtouch', () => ({
+  audioContextInfo: () => null,
+  onAudioContextState: () => () => undefined,
   preloadSoundTouch: () => () => undefined,
   unlockAudioContext: () => undefined,
   isSoundTouchSupported: () => false,

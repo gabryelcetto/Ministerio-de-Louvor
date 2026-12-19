@@ -2092,3 +2092,16 @@ Ver o PR. O pgTAP (`account-security.test.sql`) e o E2E rodam só no CI. Revisã
 - iPhone: `audio.play()` e o `AudioContext` saem direto do toque; o SoundTouch entra depois.
 - Emulador: só vídeo, áudio sem tom, áudio com tom, cifra sem áudio e vindo de escala, em 360×800
   e 320×640, sem rolagem lateral. O WebKit do Windows não toca áudio: o play fica para o iPhone.
+
+## Revisão e fechamento (18/12/2026)
+
+- Revisão dos PRs #40 a #47 em `docs/revisao-2026-12.md`. Tom do áudio medido no Chromium
+  (440 → 493,9 → 392 Hz): não havia regressão; o teste entrou no E2E.
+- Tom: linha de estado na faixa, "Diagnóstico do áudio" para quem edita e aviso quando só há vídeo.
+- Áudio: etiqueta e filtro "Sem áudio", envio de vários de uma vez, "Gravar ensaio", "Procurar
+  playback" e aviso de espaço. O app continua sem baixar áudio de ninguém.
+- BPM e foto nas listas; 2FA nas funções e para integrante com fator (3 migrations).
+- Atalho do repertório: título e link que só o admin cadastra.
+- Letra sincronizada: 8/10 simples, 5/10 sincronizada; não importada.
+- Emulador 360×800 e 320×640 (só vídeo, sem tom, com tom, cifra sem áudio, escala, gravação, lote,
+  lista, integrantes): sem rolagem lateral; o seletor "Ordenar por" estourava em 320 px, corrigido.

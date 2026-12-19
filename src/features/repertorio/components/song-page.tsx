@@ -15,7 +15,6 @@ import { TourHelpButton } from '@/features/tour';
 import { useWakeLock } from '@/hooks/use-wake-lock';
 import { clampPitch } from '@/lib/audio/semitones';
 import { extractChords, transposeChordPro } from '@/lib/chords';
-import { friendlyError } from '@/lib/errors';
 import { parseMedia } from '@/lib/media-embed';
 import { LABELS } from '@/lib/messages';
 import { cn } from '@/lib/utils';
@@ -398,12 +397,6 @@ function SongView({ song }: { song: SongDetail }) {
           {notice}
         </p>
 
-        {keyError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {friendlyError(keyError, 'Não foi possível salvar o tom.')}
-          </p>
-        ) : null}
-
         <div ref={sheetRef}>
           <SongTabs
             tab={tab}
@@ -420,6 +413,7 @@ function SongView({ song }: { song: SongDetail }) {
                   capo={capo}
                   onCapo={() => setCapoOpen(true)}
                   onDefine={canManageSongs ? () => setDefiningKey(true) : undefined}
+                  hasVideo={providers.includes('youtube')}
                 />
                 <SongPlayer
                   links={links}
@@ -542,6 +536,8 @@ function SongView({ song }: { song: SongDetail }) {
           endRef={sheetRef}
           onFollow={openFollow}
           canFollow={Boolean(song.chords?.trim() || song.lyrics?.trim())}
+          error={keyError}
+          onAddAudio={recordAudio}
         />
       )}
     </SongAudioProvider>

@@ -37,9 +37,9 @@ async function getContext(): Promise<AudioContext> {
     throw error;
   });
   await registered;
-  if (context.state === 'suspended') await context.resume();
+  if (context.state !== 'running') await context.resume();
   // Ligar o <audio> num contexto parado calaria o som: melhor seguir sem mudar o tom.
-  if (context.state === 'suspended') throw new Error('audio-context-suspended');
+  if (context.state !== 'running') throw new Error('audio-context-suspended');
   return context;
 }
 
@@ -48,7 +48,8 @@ export function unlockAudioContext(): void {
   if (!isSoundTouchSupported()) return;
   try {
     context ??= new AudioContext();
-    if (context.state === 'suspended') void context.resume().catch(() => undefined);
+    // O iOS usa 'interrupted' (ligação, tela bloqueada): também precisa retomar.
+    if (context.state !== 'running') void context.resume().catch(() => undefined);
   } catch {
     // sem Web Audio: o <audio> toca normal
   }
@@ -71,16 +72,39 @@ export interface PitchChain {
   setSemitones(semitones: number): void;
 }
 
-/** Um <audio> só pode ser ligado ao Web Audio uma vez: guardamos a ligação por elemento. */
-const chains = new WeakMap<HTMLAudioElement, PitchChain>();
+/** O que o "Diagnóstico do áudio" mostra (null: o Web Audio ainda não foi criado). */
+export function audioContextInfo(): { state: string; sampleRate: number } | null {
+  return context ? { state: context.state, sampleRate: context.sampleRate } : null;
+}
+
+/** Avisa quando o AudioContext muda de estado; devolve como parar de ouvir. */
+export function onAudioContextState(listener: () => void): () => void {
+  const current = context;
+  current?.addEventListener?.('statechange', listener);
+  return () => current?.removeEventListener?.('statechange', listener);
+}
+
+/**
+ * Um <audio> só pode ser ligado ao Web Audio uma vez: guardamos a ligação por elemento, já como
+ * promessa, para dois toques seguidos (play, pausa, play) não ligarem duas vezes.
+ */
+const chains = new WeakMap<HTMLAudioElement, Promise<PitchChain>>();
 
 /**
  * Liga o <audio> ao SoundTouch (na primeira vez que for tocar: o navegador só libera o áudio
  * depois de um toque do usuário).
  */
-export async function attachSoundTouch(audio: HTMLAudioElement): Promise<PitchChain> {
+export function attachSoundTouch(audio: HTMLAudioElement): Promise<PitchChain> {
   const existing = chains.get(audio);
   if (existing) return existing;
+  const attaching = connectChain(audio);
+  chains.set(audio, attaching);
+  // Falhou: o próximo toque tenta de novo.
+  attaching.catch(() => chains.delete(audio));
+  return attaching;
+}
+
+async function connectChain(audio: HTMLAudioElement): Promise<PitchChain> {
   const ctx = await getContext();
   const { SoundTouchNode } = await loadSoundTouch();
   const node = new SoundTouchNode({ context: ctx });
@@ -99,6 +123,5 @@ export async function attachSoundTouch(audio: HTMLAudioElement): Promise<PitchCh
       node.pitchSemitones.value = semitones;
     },
   };
-  chains.set(audio, chain);
   return chain;
 }

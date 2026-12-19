@@ -7,7 +7,10 @@ import {
   Search,
   Star,
   Trash2,
+  Upload,
   Video,
+  VolumeX,
+  Activity,
 } from 'lucide-react';
 import { FavoriteToggle } from './favorite-toggle';
 import { useEffect, useState } from 'react';
@@ -122,9 +125,14 @@ export function SongsPage() {
     : [];
   // "Próximo culto" é um chip da fileira principal; aqui ficam os demais filtros.
   const filterOptions: SongFilter[] = canArchive
-    ? ['audio', 'favoritas', 'arquivadas']
-    : ['audio', 'favoritas'];
+    ? ['audio', 'sem-audio', 'favoritas', 'arquivadas']
+    : ['audio', 'sem-audio', 'favoritas'];
   const nextCount = extras.data?.nextService?.songIds.size ?? 0;
+  // Contagem do repertório inteiro: com busca ou categoria ela confundiria.
+  const audioCount =
+    !archivedView && !query.trim() && !category && withAudio.data && search.data?.length
+      ? `${search.data.filter((s) => withAudio.data.has(s.id)).length} de ${search.data.length} músicas com áudio`
+      : null;
 
   return (
     <section className="mx-auto flex max-w-[45rem] flex-col gap-4 pb-16 md:pb-0">
@@ -139,6 +147,18 @@ export function SongsPage() {
           </Button>
         )}
       </div>
+
+      {!archivedView && (
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+          <p className="text-sm font-semibold empty:hidden">{audioCount}</p>
+          <Button asChild variant="link" className="h-11 px-0">
+            <Link to="/repertorio/enviar-audios">
+              <Upload aria-hidden="true" />
+              Enviar vários áudios
+            </Link>
+          </Button>
+        </div>
+      )}
 
       {deleted && <DeletedSongNotice deleted={deleted} onDismiss={() => setDeleted(null)} />}
       {/* Fora da lista: continua montado quando a música sai dela. */}
@@ -157,12 +177,12 @@ export function SongsPage() {
       )}
 
       <div data-tour="repertorio-filtros" className="flex flex-wrap items-center gap-2">
-        <label className="flex items-center gap-2 text-sm font-semibold">
+        <label className="flex max-w-full items-center gap-2 text-sm font-semibold whitespace-nowrap">
           Ordenar por
           <select
             value={order}
             onChange={(e) => setParam('ordem', e.target.value === 'az' ? null : e.target.value)}
-            className="h-11 rounded-lg border bg-card px-3 text-sm font-normal"
+            className="h-11 min-w-0 flex-1 rounded-lg border bg-card px-3 text-sm font-normal"
           >
             {(Object.keys(ORDER_LABEL) as SongOrder[]).map((o) => (
               <option key={o} value={o}>
@@ -270,6 +290,8 @@ export function SongsPage() {
                   <SongListRow
                     song={song}
                     hasAudio={withAudio.data?.has(song.id) ?? false}
+                    audioKnown={withAudio.data !== undefined}
+                    bpm={withAudio.data?.get(song.id) ?? null}
                     favorite={favorites.data?.has(song.id) ?? false}
                     stat={stats.data?.get(song.id)}
                     extras={extras.data}
@@ -359,12 +381,16 @@ function ListSkeleton() {
 function SongListRow({
   song,
   hasAudio,
+  audioKnown,
+  bpm,
   favorite,
   stat,
   extras,
 }: {
   song: SongListItem;
   hasAudio: boolean;
+  audioKnown: boolean;
+  bpm: number | null;
   favorite: boolean;
   stat: SongStat | undefined;
   extras: SongListExtras | undefined;
@@ -403,7 +429,7 @@ function SongListRow({
               {[song.artist, played].filter(Boolean).join(' · ')}
             </span>
           )}
-          <span className="mt-0.5 flex items-center gap-3 text-[0.8125rem] text-muted-foreground">
+          <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[0.8125rem] text-muted-foreground">
             {hasChords && (
               <span className="inline-flex items-center gap-1">
                 <Music aria-hidden="true" className="size-3.5" />
@@ -420,6 +446,18 @@ function SongListRow({
               <span className="inline-flex items-center gap-1">
                 <Video aria-hidden="true" className="size-3.5" />
                 Vídeo
+              </span>
+            )}
+            {bpm ? (
+              <span className="inline-flex items-center gap-1">
+                <Activity aria-hidden="true" className="size-3.5" />
+                {bpm} BPM
+              </span>
+            ) : null}
+            {hasVideo && audioKnown && !hasAudio && (
+              <span className="inline-flex items-center gap-1 font-semibold">
+                <VolumeX aria-hidden="true" className="size-3.5 shrink-0" />
+                Sem áudio · só a cifra muda
               </span>
             )}
           </span>

@@ -96,9 +96,9 @@ select throws_ok(
   '23514', null,
   'só tipos audio/*'
 );
-select throws_ok(
-  $$select public.get_storage_usage()$$, '42501', null,
-  'integrante não vê o espaço usado'
+select ok(
+  (public.get_storage_usage() ->> 'limit_bytes')::bigint = 1073741824,
+  'integrante ativo vê o espaço usado (só somas)'
 );
 select throws_ok(
   $$select * from public.audio_files_to_purge(90)$$, '42501', null,

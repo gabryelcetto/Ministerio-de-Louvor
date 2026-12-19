@@ -90,6 +90,38 @@ describe('SoundTouch (tom e velocidade no aparelho)', () => {
     expect((nodes[0]!.options.context as FakeContext).resume).not.toHaveBeenCalled();
   });
 
+  it('dois toques seguidos ligam o <audio> uma vez só', async () => {
+    vi.stubGlobal('AudioContext', FakeContext);
+    const { attachSoundTouch } = await import('./soundtouch');
+    const el = audio();
+    const [a, b] = await Promise.all([attachSoundTouch(el), attachSoundTouch(el)]);
+    expect(a).toBe(b);
+    const ctx = nodes[0]!.options.context as FakeContext;
+    expect(ctx.createMediaElementSource).toHaveBeenCalledTimes(1);
+  });
+
+  it('contexto interrompido (iPhone) é retomado; parado, não liga o áudio', async () => {
+    class Interrupted extends FakeContext {
+      override state = 'interrupted';
+    }
+    vi.stubGlobal('window', { AudioContext: Interrupted });
+    vi.stubGlobal('AudioContext', Interrupted);
+    vi.stubGlobal('AudioWorkletNode', function AudioWorkletNode() {});
+    const { audioContextInfo, unlockAudioContext } = await import('./soundtouch');
+    expect(audioContextInfo()).toBeNull();
+    unlockAudioContext();
+    expect(audioContextInfo()?.state).toBe('running');
+
+    vi.resetModules();
+    class Stuck extends FakeContext {
+      override state = 'interrupted';
+      override resume = vi.fn(async () => undefined);
+    }
+    vi.stubGlobal('AudioContext', Stuck);
+    const again = await import('./soundtouch');
+    await expect(again.attachSoundTouch(audio())).rejects.toThrow('audio-context-suspended');
+  });
+
   it('se o registro falhar, a próxima tentativa registra de novo', async () => {
     vi.stubGlobal('AudioContext', FakeContext);
     register.mockRejectedValueOnce(new Error('sem rede'));

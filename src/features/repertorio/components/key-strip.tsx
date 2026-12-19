@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import type { KeyMark, StripEntry } from '../tone/play-key';
 
 /** Largura de cada tom na faixa (px). Tem que bater com `w-14` abaixo. */
-const ITEM_W = 56;
+const ITEM_W = 64;
 
 /** Marcadores sob o tom: ícone e texto curto (nunca só a cor). */
 const MARKS: Record<KeyMark, { icon: LucideIcon; text: string; name: string }> = {
@@ -74,7 +74,7 @@ export function KeyStrip({
       {/* O quadro laranja fica parado no centro: a faixa passa por baixo dele. */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute top-0 left-1/2 h-14 w-14 -translate-x-1/2 rounded-lg bg-brand"
+        className="pointer-events-none absolute top-0 left-1/2 h-14 w-16 -translate-x-1/2 rounded-lg bg-brand"
       />
       <div
         ref={strip}
@@ -87,7 +87,7 @@ export function KeyStrip({
           if (index >= 0 && index < items.length && index !== selected) pick(index);
         }}
         className="relative flex h-14 snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        style={{ paddingInline: 'calc(50% - 1.75rem)' }}
+        style={{ paddingInline: 'calc(50% - 2rem)' }}
       >
         {items.map((item, index) => {
           const on = index === selected;
@@ -108,7 +108,7 @@ export function KeyStrip({
                 .join(', ')}
               tabIndex={on ? 0 : -1}
               onClick={() => pick(index)}
-              className="relative z-10 flex h-14 w-14 shrink-0 snap-center flex-col items-center justify-center rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="relative z-10 flex h-14 w-16 shrink-0 snap-center flex-col items-center justify-center rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               style={{ scrollSnapStop: 'always' }}
             >
               <span
@@ -131,7 +131,7 @@ export function KeyStrip({
               {Mark && (
                 <span
                   className={cn(
-                    'flex items-center gap-0.5 text-[0.6875rem] leading-none',
+                    'flex items-center gap-0.5 text-[0.8125rem] leading-none',
                     on ? 'text-brand-ink' : 'text-muted-foreground',
                   )}
                 >

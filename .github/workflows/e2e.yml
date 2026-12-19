@@ -132,6 +132,11 @@ jobs:
           # WebKit (motor do Safari/iPhone) e Firefox para o QA nos três navegadores.
           npx playwright install --with-deps chromium webkit firefox
 
+      # O tom do áudio muda de verdade? Seno gerado na hora, medido na saída do Web Audio (~10 s).
+      - name: Tom do áudio (frequência medida)
+        if: ${{ !cancelled() && steps.pw.outcome == 'success' }}
+        run: node e2e/audio-tom.mjs
+
       # Antes dos roteiros que criam dados: as capturas mostram só o seed.
       - name: Capturas do design (390×844, claro e escuro)
         if: ${{ !cancelled() && steps.pw.outcome == 'success' }}

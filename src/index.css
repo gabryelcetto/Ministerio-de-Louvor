@@ -34,6 +34,8 @@
   /* Acordes em dourado/âmbar: ≥ 5,4:1 sobre fundo, superfície, chip e destaque. */
   --ds-chord: #855400;
   --ds-rec: #dc2626;
+  --ds-ok: #15803d;
+  --ds-warn: #a16207;
   --ds-rec-ring: #fecaca;
   color-scheme: light;
 }
@@ -53,6 +55,8 @@
   --ds-accent-text: #fdba74;
   --ds-chord: #e8b04b; /* 8,7:1 sobre a superfície */
   --ds-rec: #ef4444;
+  --ds-ok: #4ade80;
+  --ds-warn: #facc15;
   --ds-rec-ring: #4c1d1d;
   color-scheme: dark;
 }
@@ -122,6 +126,8 @@
   --color-brand-soft: var(--ds-accent-soft);
   --color-brand-text: var(--ds-accent-text);
   --color-rec: var(--ds-rec);
+  --color-ok: var(--ds-ok);
+  --color-warn: var(--ds-warn);
   --color-rec-ring: var(--ds-rec-ring);
   /* shadcn */
   --color-background: var(--background);
@@ -292,6 +298,15 @@
     transition-duration: 0.01ms !important;
     transition-delay: 0ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* No toque (iPhone), campo com fonte menor que 16 px faz a tela dar zoom ao focar. */
+@media (pointer: coarse) {
+  select,
+  textarea,
+  input:not([type='range'], [type='checkbox'], [type='radio']) {
+    font-size: max(1rem, 1em);
   }
 }
 

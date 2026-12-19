@@ -34,6 +34,14 @@ interface WakeLockLike {
 export function useRecorder(
   target: RecordingTarget,
   onStopped: (session: RecordingSession) => void,
+  {
+    maxSeconds,
+    autoGainControl = true,
+  }: {
+    /** Teto de duração: para sozinha ao chegar (sem ele, só o limite de tamanho). */
+    maxSeconds?: number;
+    autoGainControl?: boolean;
+  } = {},
 ) {
   const { kind, targetId } = target;
   const [state, setState] = useState<RecorderState>('idle');
@@ -51,6 +59,7 @@ export function useRecorder(
   const wakeLockRef = useRef<WakeLockLike | null>(null);
   // Cronômetro: tempo acumulado + início do trecho atual (pausa congela).
   const accumulatedRef = useRef(0);
+  const stopRef = useRef<() => void>(() => undefined);
   const segmentStartRef = useRef<number | null>(null);
 
   const requestWakeLock = useCallback(async () => {
@@ -86,12 +95,16 @@ export function useRecorder(
   // Atualiza o cronômetro na tela.
   useEffect(() => {
     if (state !== 'recording') return;
-    const timer = window.setInterval(
-      () => setElapsedMs(elapsedFrom(accumulatedRef.current, segmentStartRef.current)),
-      500,
-    );
+    const timer = window.setInterval(() => {
+      const elapsed = elapsedFrom(accumulatedRef.current, segmentStartRef.current);
+      setElapsedMs(elapsed);
+      if (maxSeconds && elapsed >= maxSeconds * 1000) {
+        setAutoStopped(true);
+        stopRef.current();
+      }
+    }, 500);
     return () => window.clearInterval(timer);
-  }, [state]);
+  }, [state, maxSeconds]);
 
   // Avisa antes de fechar a aba durante a gravação (os pedaços já estão salvos, mas a gravação para).
   useEffect(() => {
@@ -114,6 +127,10 @@ export function useRecorder(
     recorder.stop();
   }, []);
 
+  useEffect(() => {
+    stopRef.current = stop;
+  }, [stop]);
+
   const start = useCallback(async () => {
     setError(null);
     setAutoStopped(false);
@@ -133,7 +150,7 @@ export function useRecorder(
     try {
       // Música em sala: sem cancelamento de eco nem supressão de ruído (cortam instrumentos).
       stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true },
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl },
       });
     } catch {
       setState('idle');
@@ -213,7 +230,7 @@ export function useRecorder(
     recorder.start(CHUNK_MS);
     setState('recording');
     void requestWakeLock();
-  }, [kind, targetId, onStopped, releaseWakeLock, requestWakeLock, stop]);
+  }, [kind, targetId, onStopped, releaseWakeLock, requestWakeLock, stop, autoGainControl]);
 
   const pause = useCallback(() => {
     const recorder = recorderRef.current;

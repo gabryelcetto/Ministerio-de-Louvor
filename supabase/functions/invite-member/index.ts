@@ -16,6 +16,8 @@
  */
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.119.1';
 import { type InviteError, type InviteResult, parseInviteInput } from '../_shared/invite.ts';
+import { jwtAal } from '../_shared/account.ts';
+import { adminMfaProblem } from '../_shared/mfa.ts';
 import { generatePassword } from '../_shared/password.ts';
 
 const CORS_HEADERS = {
@@ -90,6 +92,12 @@ Deno.serve(async (req) => {
     const parsed = parseInviteInput(body);
     if (!parsed.ok) return fail(400, parsed.error);
     const input = parsed.value;
+
+    const missing = await adminMfaProblem(asUser, userData.user.id, {
+      aal: jwtAal(token),
+      hasFactor: (userData.user.factors ?? []).some((f) => f.status === 'verified'),
+    });
+    if (missing) return fail(403, missing);
 
     if (!(await hasPermission(asUser, 'members.manage'))) {
       return fail(403, 'Você não tem permissão para cadastrar integrantes.');
