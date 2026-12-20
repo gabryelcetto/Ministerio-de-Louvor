@@ -33,15 +33,17 @@ describe('links aceitos', () => {
     expect(isSongLink(long.slice(0, LINK_MAX_CHARS))).toBe(true);
   });
 
-  it('checkNewLink apara, não repete e para em 5', () => {
-    expect(checkNewLink('  https://a.org  ', [])).toEqual({ url: 'https://a.org' });
-    expect(checkNewLink('a.org', [])).toEqual({ error: 'Use um link começando com https://' });
-    expect(checkNewLink('https://a.org', ['https://a.org'])).toEqual({
-      error: 'Esse link já está na lista.',
-    });
-    const four = ['1', '2', '3', '4'].map((n) => `https://a.org/${n}`);
-    expect(checkNewLink('https://a.org/5', four)).toEqual({ url: 'https://a.org/5' });
-    expect(checkNewLink('https://a.org/6', [...four, 'https://a.org/5'])).toEqual({
+  it('checkNewLink apara, só aceita YouTube, não repete e para em 5', () => {
+    const video = (n: number) => `https://youtu.be/video00000${n}`;
+    expect(checkNewLink(`  ${video(1)}  `, [])).toEqual({ url: video(1) });
+    expect(checkNewLink('youtu.be/x', [])).toEqual({ error: 'Use um link começando com https://' });
+    for (const other of ['https://open.spotify.com/track/x', 'https://exemplo.org/a']) {
+      expect(checkNewLink(other, [])).toEqual({ error: 'Cole um link do YouTube.' });
+    }
+    expect(checkNewLink(video(1), [video(1)])).toEqual({ error: 'Esse link já está na lista.' });
+    const four = [1, 2, 3, 4].map(video);
+    expect(checkNewLink(video(5), four)).toEqual({ url: video(5) });
+    expect(checkNewLink(video(6), [...four, video(5)])).toEqual({
       error: 'Cada música pode ter no máximo 5 links.',
     });
   });

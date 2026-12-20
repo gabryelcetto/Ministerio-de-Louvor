@@ -19,7 +19,7 @@ export function shortestSemitones(fromKey: string | null, toKey: string | null):
 export const PITCH_MIN = -6;
 export const PITCH_MAX = 6;
 export const SPEED_MIN = 0.5;
-export const SPEED_MAX = 1;
+export const SPEED_MAX = 1.5;
 export const SPEED_STEP = 0.05;
 
 export function clampPitch(semitones: number): number {
@@ -36,6 +36,9 @@ export function formatSemitoneShift(semitones: number): string {
   if (semitones === 0) return '0';
   return semitones > 0 ? `+${semitones}` : `−${Math.abs(semitones)}`;
 }
+
+/** O que o player do YouTube aceita (ele não muda em passos de 5%). */
+export const YOUTUBE_SPEEDS = [0.5, 0.75, 1, 1.25, 1.5] as const;
 
 /** "75%". */
 export function formatSpeed(speed: number): string {

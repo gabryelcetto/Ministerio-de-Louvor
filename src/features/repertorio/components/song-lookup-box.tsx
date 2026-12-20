@@ -1,11 +1,14 @@
-import { Music, Search } from 'lucide-react';
+import { ExternalLink, Music, Search } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type Ref } from 'react';
 import { Link } from 'react-router';
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { parseMedia } from '@/lib/media-embed';
+import { linkPlatform } from '@/lib/song-links';
 import { cn } from '@/lib/utils';
+import { thumbUrl } from '../../../../supabase/functions/_shared/youtube-links.ts';
 import { useSongSearch, type SongListItem } from '../api';
 import { RepertoireLink } from './repertoire-link';
 import {
@@ -17,54 +20,42 @@ import {
   LYRICS_LOOKUP_ENABLED,
   pastedLink,
   songLength,
+  toSearchResult,
   useLinkGuess,
   useLyricsLookup,
-  useNameSearch,
+  useVideoSearch,
+  youtubeSearchUrl,
   type SongSearchResult,
 } from '../song-lookup';
 
 const SAVED_LIMIT = 3;
+const NOT_YOUTUBE = 'Esse link não é do YouTube. Digite o nome da música.';
 
 /**
- * Primeiro campo da "Nova música": nome da música ou link. Mostra o que já está no repertório,
- * depois as sugestões; escolher uma preenche título e artista e procura a letra. Só preenche o
- * formulário: nada é salvo daqui, e a letra só entra no campo quando a pessoa confirma.
+ * Primeiro campo da "Nova música": nome da música ou link do YouTube. Mostra o que já está no
+ * repertório e, ao tocar em "Buscar", os vídeos do YouTube; escolher um preenche título, artista e
+ * vídeo e procura a letra. Só preenche o formulário: nada é salvo daqui, e a letra só entra no campo
+ * quando a pessoa confirma.
  */
 export function SongLookupBox({
   lyrics,
-  formQuery,
-  linkNote,
-  onSearchEdit,
+  video,
+  onVideo,
   onChoose,
+  onGuess,
   onUseLyrics,
-  onManual,
-  onVideoQuery,
   inputRef,
 }: {
   /** O que já está em "Letra" (para confirmar antes de substituir). */
   lyrics: string;
-  /** "Título artista" do formulário, para o atalho do YouTube quando a caixa não diz o nome. */
-  formQuery: string;
-  /** Aviso sobre o link que a escolha guardou. */
-  linkNote: string;
-  /** A caixa mudou: o link colado nela (ou `null`) e se ficou vazia. */
-  onSearchEdit: (pasted: string | null, emptied: boolean) => void;
-  /** `deezerUrl` vem vazio quando há um link colado na caixa. */
-  onChoose: (song: {
-    title: string;
-    artist: string;
-    deezerUrl: string;
-    /** Em segundos (0 = o Deezer não informou). */
-    durationSec: number;
-  }) => void;
+  /** Vídeo escolhido para a música ('' = nenhum). */
+  video: string;
+  onVideo: (url: string) => void;
+  /** Escolheu um resultado da busca. */
+  onChoose: (song: SongSearchResult) => void;
+  /** Título e artista lidos de um link colado (não troca o que a pessoa já digitou). */
+  onGuess: (title: string, artist: string) => void;
   onUseLyrics: (lyrics: string) => void;
-  /** "Cadastrar manualmente": o texto que deve ir para o título (pode ser vazio). */
-  onManual: (title: string) => void;
-  /**
-   * O que procurar em "Procurar no YouTube" (bloco "Onde ouvir"): a música escolhida, ou o que
-   * está sendo buscado, ou o título + artista do formulário. Vazio = nada para procurar.
-   */
-  onVideoQuery: (query: string) => void;
   /** Para devolver o foco à caixa de busca (depois de "Salvar e adicionar outra"). */
   inputRef?: Ref<HTMLInputElement>;
 }) {
@@ -72,8 +63,9 @@ export function SongLookupBox({
   const statusRef = useRef<HTMLParagraphElement>(null);
   const [typed, setTyped] = useState('');
   const [debounced, setDebounced] = useState('');
+  // O que foi mandado buscar no YouTube (só muda no botão ou no Enter: cada busca gasta cota).
+  const [asked, setAsked] = useState('');
   const [selected, setSelected] = useState<SongSearchResult | null>(null);
-  const [manual, setManual] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(typed.trim()), LOOKUP_DEBOUNCE_MS);
@@ -86,103 +78,125 @@ export function SongLookupBox({
   }, [selected]);
 
   const link = pastedLink(debounced);
-  const guess = useLinkGuess(link?.lookup ?? '');
-  const guessed = link && guess.data && 'titleGuess' in guess.data ? guess.data : null;
-  const unreadable = Boolean(link && guess.data && 'unreadable' in guess.data);
-  const query = link
-    ? [guessed?.titleGuess, guessed?.artistGuess].filter(Boolean).join(' ')
-    : debounced;
-  const savedQuery = link ? (guessed?.titleGuess ?? '') : debounced;
-  const active = !manual && selected === null && debounced !== '';
+  const youtubeLink = link && linkPlatform(link.lookup) === 'youtube' ? link : null;
+  const guess = useLinkGuess(youtubeLink?.lookup ?? '');
+  const guessed = guess.data && 'titleGuess' in guess.data ? guess.data : null;
+  const unreadable = Boolean(youtubeLink && guess.data && 'unreadable' in guess.data);
 
-  const search = useNameSearch(active ? query : '', link ? savedQuery : '');
-  const saved = useSongSearch(savedQuery, null, active && savedQuery.length >= LOOKUP_MIN_CHARS);
-  const savedSongs =
-    active && savedQuery.length >= LOOKUP_MIN_CHARS ? (saved.data ?? []).slice(0, SAVED_LIMIT) : [];
-  const suggestions = active && query.length >= LOOKUP_MIN_CHARS ? (search.data ?? []) : [];
+  // Link colado: o título e o artista lidos entram no formulário uma vez.
+  const applied = useRef('');
+  useEffect(() => {
+    if (!guessed || !youtubeLink || applied.current === youtubeLink.lookup) return;
+    applied.current = youtubeLink.lookup;
+    onGuess(guessed.titleGuess, guessed.artistGuess);
+  }, [guessed, youtubeLink, onGuess]);
+
+  const savedQuery = link ? (guessed?.titleGuess ?? '') : debounced;
+  const searchSaved = selected === null && savedQuery.length >= LOOKUP_MIN_CHARS;
+  const saved = useSongSearch(savedQuery, null, searchSaved);
+  const savedSongs = searchSaved ? (saved.data ?? []).slice(0, SAVED_LIMIT) : [];
+
+  const search = useVideoSearch(selected === null ? asked : '');
+  const videos = search.data?.youtube ?? [];
+  const results = asked && selected === null ? videos.map(toSearchResult) : [];
+  const unavailable = search.data && search.data.youtube === null ? search.data.reason : null;
 
   const change = (value: string) => {
     setTyped(value);
     setSelected(null);
-    setManual(false);
-    onSearchEdit(pastedLink(value)?.raw ?? null, !value.trim());
+    setAsked('');
+    const pasted = pastedLink(value);
+    // Link do YouTube colado já fica guardado como o vídeo da música.
+    if (pasted && linkPlatform(pasted.lookup) === 'youtube') onVideo(pasted.lookup);
+  };
+
+  const ask = () => {
+    const value = typed.trim();
+    setDebounced(value);
+    setSelected(null);
+    if (!pastedLink(value)) setAsked(value);
   };
 
   const choose = (song: SongSearchResult) => {
-    const title = cleanSongTitle(song.title);
-    setSelected(song);
-    // "?? ''": uma função ainda não republicada não devolve deezerUrl.
-    const deezerUrl = link ? '' : (song.deezerUrl ?? '');
-    onChoose({
-      title,
-      artist: song.artist,
-      deezerUrl,
-      durationSec: song.durationSec ?? 0,
-    });
-  };
-
-  const goManual = () => {
-    const value = typed.trim();
-    setManual(true);
-    setSelected(null);
-    onManual(pastedLink(value) ? (guessed?.titleGuess ?? '') : value);
+    const chosen = { ...song, title: cleanSongTitle(song.title) };
+    setSelected(chosen);
+    onChoose(chosen);
   };
 
   const describe = (): { text: string; error?: boolean } => {
     if (selected) {
-      return {
-        text: `Preenchido: ${cleanSongTitle(selected.title)} — ${selected.artist}. Confira abaixo. ${linkNote}`,
-      };
+      return { text: `Preenchido: ${selected.title} — ${selected.artist}. Confira abaixo.` };
     }
-    if (!active) return { text: '' };
-    // Sem internet o TanStack Query nem tenta (fica "pausado").
-    if (guess.isError) return { text: lookupErrorMessage(guess.error), error: true };
-    if (link && guess.fetchStatus === 'paused') return { text: LOOKUP_UNAVAILABLE, error: true };
-    if (link && !guess.data) return { text: 'Lendo o link…' };
-    if (unreadable) return { text: 'Não consegui ler esse link. Digite o nome da música.' };
-    if (query.length < LOOKUP_MIN_CHARS) {
+    if (link) {
+      if (!youtubeLink) return { text: NOT_YOUTUBE };
+      // Sem internet o TanStack Query nem tenta (fica "pausado").
+      if (guess.isError) return { text: lookupErrorMessage(guess.error), error: true };
+      if (guess.fetchStatus === 'paused') return { text: LOOKUP_UNAVAILABLE, error: true };
+      if (!guess.data) return { text: 'Lendo o link…' };
+      if (unreadable) return { text: 'Não consegui ler esse vídeo. Escreva o título abaixo.' };
+      return { text: 'Vídeo guardado. Confira o título abaixo.' };
+    }
+    if (!debounced) return { text: '' };
+    if (debounced.length < LOOKUP_MIN_CHARS) {
       return { text: `Digite pelo menos ${LOOKUP_MIN_CHARS} letras.` };
     }
+    if (!asked) return { text: 'Toque em “Buscar” para procurar no YouTube.' };
     if (search.isError) return { text: lookupErrorMessage(search.error), error: true };
     if (search.fetchStatus === 'paused') return { text: LOOKUP_UNAVAILABLE, error: true };
-    if (!search.data) return { text: 'Buscando…' };
-    return { text: summary(savedSongs.length, suggestions.length) };
+    if (unavailable === 'quota') {
+      return {
+        text: 'O limite de buscas de hoje acabou. Procure no YouTube, copie o link e cole aqui.',
+      };
+    }
+    if (unavailable) {
+      return {
+        text: 'A busca dentro do app ainda não está ativada. Procure no YouTube, copie o link e cole aqui.',
+      };
+    }
+    if (!search.data) return { text: 'Buscando no YouTube…' };
+    if (results.length === 0) return { text: 'Nenhum vídeo encontrado.' };
+    return { text: results.length === 1 ? '1 vídeo.' : `${results.length} vídeos.` };
   };
   const status = describe();
-  const chosen = selected ? `${cleanSongTitle(selected.title)} ${selected.artist}` : '';
-  const videoQuery = chosen || (active ? query : '') || formQuery;
-  useEffect(() => onVideoQuery(videoQuery), [videoQuery, onVideoQuery]);
+  const media = video ? parseMedia(video) : null;
 
   return (
     <section aria-label="Buscar a música" className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`${id}-busca`}>Digite o nome da música ou cole um link</Label>
-        <div className="relative">
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground"
-          />
-          <Input
-            id={`${id}-busca`}
-            ref={inputRef}
-            type="search"
-            enterKeyHint="search"
-            autoComplete="off"
-            value={typed}
-            aria-describedby={`${id}-dica`}
-            onChange={(e) => change(e.target.value)}
-            onKeyDown={(e) => {
-              // Enter busca na hora, sem enviar o formulário da música.
-              if (e.key !== 'Enter') return;
-              e.preventDefault();
-              setDebounced(typed.trim());
-            }}
-            className="h-12 pl-11 text-base"
-          />
+        <Label htmlFor={`${id}-busca`}>Nome da música ou link do YouTube</Label>
+        <div className="flex gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              id={`${id}-busca`}
+              ref={inputRef}
+              type="search"
+              enterKeyHint="search"
+              autoComplete="off"
+              value={typed}
+              onChange={(e) => change(e.target.value)}
+              onKeyDown={(e) => {
+                // Enter busca, sem enviar o formulário da música.
+                if (e.key !== 'Enter') return;
+                e.preventDefault();
+                ask();
+              }}
+              className="h-12 pl-11 text-base"
+            />
+          </div>
+          <Button
+            type="button"
+            className="h-12 shrink-0"
+            needsNetwork
+            disabled={typed.trim().length < LOOKUP_MIN_CHARS}
+            onClick={ask}
+          >
+            Buscar
+          </Button>
         </div>
-        <p id={`${id}-dica`} className="text-caption text-muted-foreground">
-          O link (YouTube, Spotify ou Deezer) é opcional: descobre o nome e entra em “Onde ouvir”.
-        </p>
       </div>
 
       <p
@@ -190,49 +204,78 @@ export function SongLookupBox({
         role="status"
         tabIndex={-1}
         className={cn(
-          'text-sm focus-visible:outline-none',
+          'text-sm focus-visible:outline-none empty:hidden',
           status.error ? 'font-semibold' : 'text-muted-foreground',
         )}
       >
         {status.text}
       </p>
 
+      {!link && debounced.length >= LOOKUP_MIN_CHARS && !selected && (
+        <Button asChild variant="outline" className="self-start">
+          <a href={youtubeSearchUrl(debounced)} target="_blank" rel="noopener noreferrer">
+            <ExternalLink aria-hidden="true" />
+            Procurar no YouTube
+            <span className="sr-only">(abre em nova aba)</span>
+          </a>
+        </Button>
+      )}
+
       {savedSongs.length > 0 && <SavedSongs label="Já no repertório" songs={savedSongs} />}
 
-      {suggestions.length > 0 && (
+      {results.length > 0 && (
         <ul
-          aria-label="Sugestões"
+          aria-label="Vídeos encontrados"
           className="flex flex-col divide-y divide-line overflow-hidden rounded-xl border bg-card"
         >
-          {suggestions.map((song, index) => (
-            <li key={`${index}-${song.title}`}>
+          {results.map((song) => (
+            <li key={song.url} className="flex items-center gap-1 pr-2">
               <button
                 type="button"
                 onClick={() => choose(song)}
-                className="flex min-h-16 w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
+                className="flex min-h-16 min-w-0 flex-1 items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
               >
                 <Cover url={song.coverUrl} />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate font-semibold">{song.title}</span>
-                  <span className="truncate text-sm text-muted-foreground">{song.artist}</span>
-                </span>
-                {song.durationSec > 0 && (
-                  <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
-                    {songLength(song.durationSec)}
+                  <span className="line-clamp-2 text-sm font-semibold">{song.videoTitle}</span>
+                  <span className="truncate text-caption text-muted-foreground">
+                    {songLength(song.durationSec)} · {song.channel}
                   </span>
-                )}
+                </span>
               </button>
+              <a
+                href={song.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex size-11 shrink-0 items-center justify-center rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                <ExternalLink aria-hidden="true" className="size-4" />
+                <span className="sr-only">Assistir no YouTube: {song.videoTitle}</span>
+              </a>
             </li>
           ))}
         </ul>
       )}
 
+      {media?.provider === 'youtube' && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-2">
+          <Cover url={thumbUrl(media.id)} />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="text-sm font-semibold">Vídeo escolhido</span>
+            <span className="truncate text-caption text-muted-foreground">{video}</span>
+          </span>
+          <Button type="button" variant="ghost" className="min-h-11" onClick={() => onVideo('')}>
+            Tirar vídeo
+          </Button>
+        </div>
+      )}
+
       {selected && (
         <>
-          <AlreadySaved title={cleanSongTitle(selected.title)} />
+          <AlreadySaved title={selected.title} />
           {LYRICS_LOOKUP_ENABLED && (
             <LyricsSuggestion
-              key={`${selected.title}|${selected.artist}|${selected.durationSec}`}
+              key={`${selected.title}|${selected.artist}`}
               song={selected}
               lyrics={lyrics}
               onUse={onUseLyrics}
@@ -242,7 +285,7 @@ export function SongLookupBox({
             type="button"
             variant="ghost"
             size="sm"
-            className="self-start"
+            className="min-h-11 self-start"
             onClick={() => setSelected(null)}
           >
             Ver os resultados de novo
@@ -250,27 +293,15 @@ export function SongLookupBox({
         </>
       )}
 
-      <Button type="button" variant="outline" className="self-start" onClick={goManual}>
-        Não achei, cadastrar manualmente
-      </Button>
       <RepertoireLink />
     </section>
   );
 }
 
-function summary(saved: number, suggestions: number): string {
-  const parts = [];
-  if (saved > 0) parts.push(`${saved} já no repertório`);
-  if (suggestions > 0) {
-    parts.push(suggestions === 1 ? '1 sugestão' : `${suggestions} sugestões`);
-  }
-  return parts.length > 0 ? `${parts.join(' e ')}.` : 'Nenhuma música encontrada.';
-}
-
 function Cover({ url }: { url: string }) {
   if (!url) {
     return (
-      <span className="flex size-12 shrink-0 items-center justify-center rounded-md bg-chip">
+      <span className="flex aspect-video w-24 shrink-0 items-center justify-center rounded-md bg-chip">
         <Music aria-hidden="true" className="size-5 text-muted-foreground" />
       </span>
     );
@@ -279,11 +310,11 @@ function Cover({ url }: { url: string }) {
     <img
       src={url}
       alt=""
-      width={48}
-      height={48}
+      width={96}
+      height={54}
       loading="lazy"
       referrerPolicy="no-referrer"
-      className="size-12 shrink-0 rounded-md"
+      className="aspect-video w-24 shrink-0 rounded-md bg-chip object-cover"
     />
   );
 }

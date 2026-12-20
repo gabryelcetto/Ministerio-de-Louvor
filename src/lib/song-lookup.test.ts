@@ -7,7 +7,6 @@ import {
   linkLookupUrl,
   LYRICS_MAX,
   MAX_BYTES,
-  parseDeezerSearch,
   parseLookupInput,
   parseSupportedLink,
   pickBestLyrics,
@@ -87,26 +86,9 @@ describe('links aceitos', () => {
   ])('YouTube normalizado: %s', (url) => {
     const link = parseSupportedLink(url);
     expect(link).toEqual({ provider: 'youtube', id: 'abcdefghijk' });
-    expect(linkLookupUrl(link!.provider, link!.id!)).toBe(
+    expect(linkLookupUrl(link!.id!)).toBe(
       'https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3Dabcdefghijk&format=json',
     );
-  });
-
-  it('Spotify e Deezer, com ou sem idioma', () => {
-    const track = 'A'.repeat(22);
-    for (const path of ['track', 'intl-pt/track']) {
-      expect(parseSupportedLink(`https://open.spotify.com/${path}/${track}?si=1`)).toEqual({
-        provider: 'spotify',
-        id: track,
-      });
-    }
-    expect(linkLookupUrl('spotify', track)).toBe(
-      `https://open.spotify.com/oembed?url=https%3A%2F%2Fopen.spotify.com%2Ftrack%2F${track}`,
-    );
-    for (const url of ['https://deezer.com/track/123', 'https://www.deezer.com/br/track/123']) {
-      expect(parseSupportedLink(url)).toEqual({ provider: 'deezer', id: '123' });
-    }
-    expect(linkLookupUrl('deezer', '123')).toBe('https://api.deezer.com/track/123');
   });
 
   it('host certo sem uma música no endereço', () => {
@@ -114,8 +96,6 @@ describe('links aceitos', () => {
       'https://www.youtube.com/@canal',
       'https://www.youtube.com/watch?v=curto',
       'https://youtu.be/',
-      'https://open.spotify.com/playlist/' + 'A'.repeat(22),
-      'https://www.deezer.com/br/album/123',
     ]) {
       expect(parseSupportedLink(url)?.id).toBeNull();
     }
@@ -133,7 +113,8 @@ describe('links aceitos', () => {
     'https://127.0.0.1/watch?v=abcdefghijk',
     'https://[::1]/watch?v=abcdefghijk',
     'https://169.254.169.254/latest/meta-data',
-    'https://spotify.com/track/1',
+    'https://open.spotify.com/track/' + 'A'.repeat(22),
+    'https://www.deezer.com/track/123',
     'https://link.deezer.com/s/abc',
     'ftp://youtube.com/x',
     'javascript:alert(1)',
@@ -155,10 +136,10 @@ describe('entrada', () => {
       expect(error(raw)).toBe('Dados inválidos.');
     }
     for (const q of [undefined, '', ' a ', 'a'.repeat(101)]) {
-      expect(error({ action: 'search', q })).toBe('Digite de 2 a 100 caracteres.');
+      expect(error({ action: 'videos', q })).toBe('Digite de 2 a 100 caracteres.');
     }
-    expect(error({ action: 'search', q: 'ab' })).toBeNull();
-    expect(error({ action: 'search', q: 'a'.repeat(100) })).toBeNull();
+    expect(error({ action: 'videos', q: 'ab' })).toBeNull();
+    expect(error({ action: 'videos', q: 'a'.repeat(100) })).toBeNull();
     expect(error({ action: 'link', url: `https://youtu.be/${'a'.repeat(2000)}` })).toContain(
       'Esse link não é',
     );
@@ -179,50 +160,7 @@ describe('entrada', () => {
   });
 });
 
-const track = (over: Record<string, unknown> = {}) => ({
-  id: 123,
-  link: 'https://evil.test/track/123',
-  title: 'Luz da Manhã',
-  duration: 247,
-  artist: { name: 'Banda Exemplo' },
-  album: { title: 'Disco', cover_small: 'https://cdn-images.dzcdn.net/capa.jpg' },
-  ...over,
-});
-
 describe('respostas dos serviços', () => {
-  it('Deezer: lista, capa só do host dele e no máximo 8', () => {
-    expect(parseDeezerSearch({ data: [track()] })).toEqual([
-      {
-        title: 'Luz da Manhã',
-        artist: 'Banda Exemplo',
-        album: 'Disco',
-        coverUrl: 'https://cdn-images.dzcdn.net/capa.jpg',
-        durationSec: 247,
-        deezerId: 123,
-        // Montada pela função: o `link` da resposta é ignorado.
-        deezerUrl: 'https://www.deezer.com/track/123',
-      },
-    ]);
-    for (const id of [undefined, '123', 0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
-      expect(parseDeezerSearch({ data: [track({ id })] })).toEqual([]);
-    }
-    for (const cover_small of ['https://evil.test/x.jpg', 'http://a.dzcdn.net/x', 'x', undefined]) {
-      expect(parseDeezerSearch({ data: [track({ album: { cover_small } })] })![0]!.coverUrl).toBe(
-        '',
-      );
-    }
-    expect(
-      parseDeezerSearch({ data: [null, track({ title: '' }), track({ artist: null })] }),
-    ).toEqual([]);
-    expect(parseDeezerSearch({ data: Array.from({ length: 20 }, () => track()) })).toHaveLength(8);
-  });
-
-  it('Deezer: erro com status 200 e formato inesperado são falha', () => {
-    for (const body of [{ error: { code: 4 } }, {}, null, [], { data: 'x' }]) {
-      expect(parseDeezerSearch(body)).toBeNull();
-    }
-  });
-
   it('LRCLIB: só a letra simples; instrumental ou vazia não conta', () => {
     expect(plainLyricsOf({ plainLyrics: ' verso\r\nrefrão ', syncedLyrics: '[00:01] x' })).toBe(
       'verso\nrefrão',
@@ -306,10 +244,11 @@ describe('consultas', () => {
   const input = (raw: unknown): PlainLookupInput => {
     const parsed = parseLookupInput(raw);
     if (!parsed.ok) throw new Error(parsed.error);
-    if (parsed.value.action === 'links') throw new Error('a ação links é testada em youtube-links');
+    if (parsed.value.action === 'links' || parsed.value.action === 'videos') {
+      throw new Error('as buscas são testadas em youtube-links');
+    }
     return parsed.value;
   };
-  const search = input({ action: 'search', q: 'luz & paz?' });
   const lyrics = input({
     action: 'lyrics',
     title: 'Luz da Manhã (Ao Vivo)',
@@ -318,38 +257,28 @@ describe('consultas', () => {
   });
   const link = (url: string) => input({ action: 'link', url });
 
-  it('busca: host fixo, texto codificado, sem seguir redirecionamento', async () => {
-    const t = fakeFetch(reply({ data: [track()] }));
-    expect(await runLookup(search, t)).toMatchObject({ results: [{ title: 'Luz da Manhã' }] });
-    expect(t.calls[0]!.url).toBe(
-      'https://api.deezer.com/search/track?q=luz%20%26%20paz%3F&limit=8',
-    );
+  it('link: host fixo, sem seguir redirecionamento', async () => {
+    const t = fakeFetch(reply({ title: 'Banda - Luz', author_name: 'Banda' }));
+    await runLookup(link('https://youtu.be/abcdefghijk'), t);
     expect(t.calls[0]!.init.redirect).toBe('error');
     expect(t.calls[0]!.init.signal).toBeInstanceOf(AbortSignal);
     expect((t.calls[0]!.init.headers as Record<string, string>)['User-Agent']).toBe(USER_AGENT);
   });
 
-  it('busca: falha do Deezer vira UpstreamError sem o texto procurado', async () => {
-    for (const bad of [reply({ error: { code: 4 } }), reply({}, 500), new Response('<html>')]) {
-      const error = await runLookup(search, fakeFetch(bad)).catch((e: unknown) => e);
-      expect(error).toBeInstanceOf(UpstreamError);
-      expect((error as Error).message).not.toContain('luz');
-    }
-    // fetch que falha com o endereço na mensagem: só o tipo do erro vai adiante.
-    const fetch: FetchLike = async (url) => {
+  it('falha de rede vira UpstreamError sem o endereço; há tempo limite', async () => {
+    const broken: FetchLike = async (url) => {
       throw new TypeError(`erro em ${url}`);
     };
-    await expect(runLookup(search, { fetch })).rejects.toThrow(/^deezer: TypeError$/);
-  });
-
-  it('tempo limite', async () => {
-    const fetch: FetchLike = (_url, init) =>
+    await expect(
+      runLookup(link('https://youtu.be/abcdefghijk'), { fetch: broken }),
+    ).rejects.toThrow(/^oembed: TypeError$/);
+    const slow: FetchLike = (_url, init) =>
       new Promise((_resolve, reject) => {
         init.signal!.addEventListener('abort', () => reject(init.signal!.reason));
       });
-    await expect(runLookup(search, { fetch, timeoutMs: 20 })).rejects.toThrow(
-      'deezer: TimeoutError',
-    );
+    await expect(
+      runLookup(link('https://youtu.be/abcdefghijk'), { fetch: slow, timeoutMs: 20 }),
+    ).rejects.toThrow('oembed: TimeoutError');
   });
 
   it('resposta grande demais é interrompida', async () => {
@@ -363,7 +292,7 @@ describe('consultas', () => {
     });
   });
 
-  it('link: lê o oEmbed do YouTube e do Spotify e a música do Deezer', async () => {
+  it('link: lê o título pelo oEmbed do YouTube', async () => {
     const youtube = fakeFetch(
       reply({ title: 'Banda - Luz (Clipe Oficial)', author_name: 'Banda' }),
     );
@@ -372,23 +301,12 @@ describe('consultas', () => {
       titleGuess: 'Luz',
       artistGuess: 'Banda',
     });
-    const spotify = fakeFetch(reply({ title: 'Luz - Ao Vivo' }));
-    expect(
-      await runLookup(link(`https://open.spotify.com/track/${'a'.repeat(22)}`), spotify),
-    ).toEqual({ platform: 'spotify', titleGuess: 'Luz', artistGuess: '' });
-    const deezer = fakeFetch(reply(track({ title: 'Luz (Ao Vivo)' })));
-    expect(await runLookup(link('https://deezer.com/track/1'), deezer)).toEqual({
-      platform: 'deezer',
-      titleGuess: 'Luz',
-      artistGuess: 'Banda Exemplo',
-    });
     // A URL da pessoa nunca é buscada.
     expect(youtube.calls[0]!.url).toMatch(/^https:\/\/www\.youtube\.com\/oembed\?/);
   });
 
   it('link: o que não dá para ler', async () => {
     const youtube = link('https://youtu.be/abcdefghijk');
-    const deezer = link('https://deezer.com/track/1');
     const unreadable = { platform: 'youtube', unreadable: true };
     const none = fakeFetch();
     expect(await runLookup(link('https://www.youtube.com/@canal'), none)).toEqual(unreadable);
@@ -397,16 +315,9 @@ describe('consultas', () => {
       expect(await runLookup(youtube, fakeFetch(reply({}, status)))).toEqual(unreadable);
     }
     expect(await runLookup(youtube, fakeFetch(reply({})))).toEqual(unreadable);
-    expect(await runLookup(deezer, fakeFetch(reply({ error: { code: 800 } })))).toEqual({
-      platform: 'deezer',
-      unreadable: true,
-    });
     for (const bad of [reply({}, 429), reply({}, 500), reply([1])]) {
       await expect(runLookup(youtube, fakeFetch(bad))).rejects.toThrow(UpstreamError);
     }
-    await expect(runLookup(deezer, fakeFetch(reply({ error: { code: 4 } })))).rejects.toThrow(
-      UpstreamError,
-    );
   });
 
   it('letra: acerto direto, com o título limpo e a duração', async () => {

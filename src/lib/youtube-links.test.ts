@@ -7,9 +7,13 @@ import {
   isQuotaError,
   linksCacheKey,
   linksCacheText,
+  MAX_RESULTS,
   MAX_SUGGESTIONS,
   parseCachedSuggestions,
   parseIsoDuration,
+  rankResults,
+  runVideoSearch,
+  searchCacheKey,
   parseSearchIds,
   parseVideos,
   rankSuggestions,
@@ -283,10 +287,10 @@ describe('pontuação', () => {
     expect(rankSuggestions([b, a], wanted).map((s) => s.videoId)).toEqual([b.videoId, a.videoId]);
   });
 
-  it('devolve no máximo 3, com capa montada a partir do ID, e lista vazia dá lista vazia', () => {
+  it('devolve no máximo 5, com capa montada a partir do ID, e lista vazia dá lista vazia', () => {
     const many = Array.from({ length: 8 }, (_, n) => video(30 + n, 'Luz da Manhã', 'Canal', 247));
     const ranked = rankSuggestions(many, wanted);
-    expect(ranked).toHaveLength(3);
+    expect(ranked).toHaveLength(MAX_SUGGESTIONS);
     expect(ranked[0]).toMatchObject({
       videoId: id(30),
       thumbUrl: `https://i.ytimg.com/vi/${id(30)}/mqdefault.jpg`,
@@ -297,13 +301,15 @@ describe('pontuação', () => {
 
 describe('endereços consultados', () => {
   it('host fixo, chave só na URL e consulta sem enfeites do título', () => {
-    const url = new URL(searchUrl({ title: 'Luz da Manhã (Ao Vivo)', artist: 'Banda & Cia' }, KEY));
+    const url = new URL(
+      searchUrl(searchQuery({ title: 'Luz da Manhã (Ao Vivo)', artist: 'Banda & Cia' }), KEY),
+    );
     expect(url.origin + url.pathname).toBe('https://www.googleapis.com/youtube/v3/search');
     expect(url.searchParams.get('q')).toBe('Luz da Manhã Banda & Cia');
     expect(url.searchParams.get('key')).toBe(KEY);
     expect(url.searchParams.get('type')).toBe('video');
     expect(url.searchParams.get('videoEmbeddable')).toBe('true');
-    expect(url.searchParams.get('maxResults')).toBe('8');
+    expect(url.searchParams.get('maxResults')).toBe('10');
     expect(searchQuery({ title: 'Luz', artist: '' })).toBe('Luz');
 
     const videos = new URL(videosUrl([id(1), id(2)], KEY));
@@ -520,5 +526,39 @@ describe('runLinks', () => {
     });
     const { deps } = setup({ replies: [searchReply(id(1)), live] });
     expect(await runLinks(wanted, deps)).toEqual({ youtube: [] });
+  });
+});
+
+describe('busca por nome (Nova música)', () => {
+  it('sem a chave ou sem cota: não chama o YouTube', async () => {
+    const off = setup({ apiKey: '' });
+    expect(await runVideoSearch('luz', off.deps)).toEqual({
+      youtube: null,
+      reason: 'not_configured',
+    });
+    const full = setup({ takeSearch: async () => false });
+    expect(await runVideoSearch('luz', full.deps)).toEqual({ youtube: null, reason: 'quota' });
+    expect(off.calls.length + full.calls.length).toBe(0);
+  });
+
+  it('mantém a ordem do YouTube, empurra cover e karaokê para o fim e guarda no cache', async () => {
+    const { deps, calls, takeSearch } = setup({ replies: happyReplies() });
+    const first = await runVideoSearch('Luz da Manhã', deps);
+    expect(first.youtube!.map((v) => v.videoId)).toEqual([topic.videoId, cover.videoId]);
+    expect(new URL(calls[0]!.url).searchParams.get('q')).toBe('Luz da Manhã');
+    // Repetir (mesmo com outra acentuação) vem do cache, sem gastar cota.
+    expect(await runVideoSearch('luz da manha', deps)).toEqual(first);
+    expect(takeSearch).toHaveBeenCalledTimes(1);
+    expect(calls).toHaveLength(2);
+    expect(await searchCacheKey('Luz da Manhã')).toMatch(/^yts1:[0-9a-f]{64}$/);
+  });
+
+  it('quem pede um karaokê não o vê rebaixado; no máximo 8', () => {
+    const karaoke = video(1, 'Luz karaoke', 'Canal', 200);
+    const plain = video(2, 'Luz', 'Canal', 200);
+    expect(rankResults([karaoke, plain], 'luz karaoke')[0]!.videoId).toBe(karaoke.videoId);
+    expect(rankResults([karaoke, plain], 'luz')[0]!.videoId).toBe(plain.videoId);
+    const many = Array.from({ length: 12 }, (_, n) => video(40 + n, 'Luz', 'Canal', 200));
+    expect(rankResults(many, 'luz')).toHaveLength(MAX_RESULTS);
   });
 });

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { usePermission, useSession } from '@/features/auth';
 import type { ChartInfo } from '@/lib/audio/key-detect';
 import { friendlyError } from '@/lib/errors';
+import { compressAudio, savedNote, sourceProblem } from '@/lib/audio/compress';
 import { extensionFor } from '@/lib/audio/format';
 import { audioFileProblem, formatBytes, MAX_AUDIO_BYTES } from '@/lib/audio/limits';
 import { formatSemitoneShift } from '@/lib/audio/semitones';
@@ -69,19 +70,31 @@ export function ReferenceAudios({
   const [problem, setProblem] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
   const [lastFile, setLastFile] = useState<File | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const [saved, setSaved] = useState('');
   // O banco recusa o 4º; aqui só evitamos que a pessoa grave ou escolha um arquivo à toa.
   const full = (references.data?.length ?? 0) >= MAX_REFERENCES_PER_SONG;
 
-  const send = async (file: File) => {
+  const send = async (original: File) => {
     setProblem(null);
+    setSaved('');
+    const early = sourceProblem(original);
+    if (early) {
+      setProblem(early);
+      return;
+    }
+    setPreparing(true);
+    const duration = await readAudioDuration(original);
+    const file = await compressAudio(original, duration);
+    setPreparing(false);
     const issue = audioFileProblem(file);
     if (issue) {
       setProblem(issue);
       return;
     }
+    setSaved(savedNote(original.size, file.size));
     setLastFile(file);
     setProgress(0);
-    const duration = await readAudioDuration(file);
     upload.mutate(
       {
         blob: file,
@@ -128,7 +141,7 @@ export function ReferenceAudios({
           maxSeconds={REHEARSAL_MAX_SECONDS}
           autoGainControl={false}
           preview
-          disabled={full || upload.isPending}
+          disabled={full || upload.isPending || preparing}
           onUploaded={(mediaId) => {
             queued.current.add(mediaId);
           }}
@@ -139,7 +152,7 @@ export function ReferenceAudios({
                 needsNetwork
                 variant="outline"
                 onClick={() => inputRef.current?.click()}
-                disabled={full || upload.isPending}
+                disabled={full || upload.isPending || preparing}
               >
                 <Upload aria-hidden="true" />
                 Enviar áudio
@@ -161,9 +174,9 @@ export function ReferenceAudios({
           }
           hint={
             <>
-              Grave na hora ou envie um arquivo (até {formatBytes(MAX_AUDIO_BYTES)}), no máximo{' '}
-              {MAX_REFERENCES_PER_SONG} por música. O tom do áudio acompanha o tom escolhido na
-              cifra
+              Grave na hora ou envie um arquivo, no máximo {MAX_REFERENCES_PER_SONG} por música.
+              Arquivo grande é diminuído antes do envio (limite de {formatBytes(MAX_AUDIO_BYTES)}).
+              O tom do áudio acompanha o tom escolhido na cifra
               {shift ? ` (agora ${shift})` : ''}.
             </>
           }
@@ -179,6 +192,11 @@ export function ReferenceAudios({
       {problem && (
         <p role="alert" className="text-sm text-destructive">
           {problem}
+        </p>
+      )}
+      {(preparing || saved) && (
+        <p role="status" className="text-sm font-semibold">
+          {preparing ? 'Diminuindo o arquivo…' : saved}
         </p>
       )}
       {upload.isPending && <UploadProgress value={progress} />}

@@ -1,4 +1,5 @@
 import {
+  ALargeSmall,
   Archive,
   ArchiveRestore,
   Guitar,
@@ -24,7 +25,10 @@ export function buildSongMenu({
   openCapo,
   archive,
   deleteForever,
+  textSize,
 }: {
+  /** Tamanho da letra e da cifra na tela: o nome do atual e como passar ao próximo. */
+  textSize: { label: string; next: () => void };
   song: Pick<SongDetail, 'chords' | 'archived_at'>;
   can: { editChords: boolean; manageSongs: boolean; setKey: boolean; archive: boolean };
   startEditing: (what: SongEditing) => void;
@@ -46,6 +50,7 @@ export function buildSongMenu({
       : []),
     { label: 'Editar letra', icon: Pencil, onSelect: () => startEditing('letra') },
     ...(song.chords ? [{ label: 'Capo', icon: Guitar, onSelect: openCapo }] : []),
+    { label: `Tamanho da letra: ${textSize.label}`, icon: ALargeSmall, onSelect: textSize.next },
     ...(can.manageSongs
       ? [{ label: 'Editar dados', icon: SquarePen, onSelect: () => startEditing('dados') }]
       : []),

@@ -41,10 +41,11 @@ export function isSongLink(url: string): boolean {
 
 export type NewLink = { url: string } | { error: string };
 
-/** Confere um link antes de pôr na lista. */
+/** Confere um link antes de pôr na lista. Só entram links do YouTube. */
 export function checkNewLink(raw: string, existing: readonly string[]): NewLink {
   const url = raw.trim();
   if (!isSongLink(url)) return { error: 'Use um link começando com https://' };
+  if (linkPlatform(url) !== 'youtube') return { error: 'Cole um link do YouTube.' };
   if (existing.includes(url)) return { error: 'Esse link já está na lista.' };
   if (existing.length >= MAX_SONG_LINKS) {
     return { error: `Cada música pode ter no máximo ${MAX_SONG_LINKS} links.` };

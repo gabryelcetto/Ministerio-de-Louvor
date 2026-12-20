@@ -8,7 +8,7 @@ import { LinkSuggestions } from './link-suggestions';
 import { ListenSearchButtons } from './listen-search-buttons';
 import { SongLinksField } from './song-links-field';
 
-/** "Links de onde ouvir" (songs.manage): adiciona e remove na hora. */
+/** Vídeos do YouTube da música (songs.manage): adiciona e remove na hora. */
 export function SongLinksSection({
   songId,
   title,
@@ -42,7 +42,7 @@ export function SongLinksSection({
       onToggle={(e) => setOpen(e.currentTarget.open)}
     >
       <summary className="flex min-h-12 cursor-pointer items-center rounded-xl px-4 font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-        Links de onde ouvir ({links.length} de {MAX_SONG_LINKS})
+        Vídeo do YouTube ({links.length} de {MAX_SONG_LINKS})
       </summary>
       <div className="flex flex-col gap-4 border-t p-4">
         <LinkSuggestions
@@ -55,7 +55,7 @@ export function SongLinksSection({
         />
         <ListenSearchButtons
           query={`${title} ${artist ?? ''}`.trim()}
-          help="Copie o link do vídeo ou da música e cole em “Adicionar link”, aqui embaixo."
+          help="Copie o link do vídeo e cole em “Adicionar link”, aqui embaixo."
         />
         <SongLinksField
           links={links.map((l) => ({ key: l.id, url: l.url }))}

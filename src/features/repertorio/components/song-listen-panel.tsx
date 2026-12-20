@@ -1,11 +1,10 @@
-import { Captions, Copy, ExternalLink, Metronome, Plus } from 'lucide-react';
+import { Captions, Metronome, Plus } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 import { ReferenceAudios, useSongAudio } from '@/features/audio';
 import { Button } from '@/components/ui/button';
 import { parseMedia } from '@/lib/media-embed';
 import type { SongDetail } from '../api';
 import { chartInfo } from '../song-key';
-import { youtubeSearchUrl } from '../song-lookup';
 import { RepertoireLink } from './repertoire-link';
 import { SongLinksSection } from './song-links-section';
 
@@ -13,54 +12,7 @@ import { SongLinksSection } from './song-links-section';
 const EnsaioPanel = lazy(() => import('../ensaio/ensaio-panel'));
 
 /**
- * Atalho para a pessoa achar um playback e copiar o link do vídeo. O app só abre a busca: não lê,
- * baixa nem extrai áudio de lugar nenhum.
- */
-function PlaybackHelp({ song, videoUrl }: { song: SongDetail; videoUrl?: string }) {
-  const [copied, setCopied] = useState('');
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(videoUrl!);
-      setCopied('Link copiado.');
-    } catch {
-      setCopied('Não deu para copiar. Abra o vídeo e copie o endereço.');
-    }
-  };
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap gap-2">
-        <Button asChild variant="outline">
-          <a
-            href={youtubeSearchUrl([song.title, song.artist, 'playback'].filter(Boolean).join(' '))}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <ExternalLink aria-hidden="true" />
-            Procurar playback
-            <span className="sr-only">(abre em nova aba)</span>
-          </a>
-        </Button>
-        {videoUrl && (
-          <Button type="button" variant="outline" onClick={() => void copy()}>
-            <Copy aria-hidden="true" />
-            Copiar link do vídeo
-          </Button>
-        )}
-        <RepertoireLink />
-      </div>
-      <p className="text-sm text-muted-foreground">
-        Se você já tem o playback ou uma gravação, envie o arquivo aqui.
-      </p>
-      <p role="status" className="text-sm font-semibold empty:hidden">
-        {copied}
-      </p>
-    </div>
-  );
-}
-
-/**
- * Aba "Ouvir": todo o som da música. O player e a escolha do link (YouTube, Spotify, Deezer…)
- * ficam logo acima do painel (`SongPlayer`, que continua tocando em qualquer aba); aqui entram os
+ * Aba "Ouvir": todo o som da música. O vídeo do YouTube fica logo acima do painel (`SongPlayer`, que continua tocando em qualquer aba); aqui entram os
  * áudios de referência do ministério e, para quem edita, a lista de links.
  */
 export function SongListenPanel({
@@ -77,8 +29,8 @@ export function SongListenPanel({
   const canFollow = Boolean(song.chords?.trim() || song.lyrics?.trim());
   const [ensaio, setEnsaio] = useState(false);
   const audio = useSongAudio();
-  const videoOnly =
-    audio?.ready && audio.references.length === 0 && links.some((l) => parseMedia(l.url) !== null);
+  const hasVideo = links.some((l) => l.platform === 'youtube' && parseMedia(l.url) !== null);
+  const videoOnly = audio?.ready && audio.references.length === 0 && hasVideo;
   // Leva aos botões de "Áudios de referência", logo abaixo (gravar ou enviar arquivo).
   const addAudio = () => {
     const section = document.getElementById('audios-referencia');
@@ -117,14 +69,14 @@ export function SongListenPanel({
           </p>
         </div>
       )}
-      {links.length === 0 && (
+      {!hasVideo && (
         <p className="text-sm text-muted-foreground">
           {canManageSongs
-            ? 'Esta música ainda não tem link para ouvir. Adicione um abaixo.'
-            : 'Esta música ainda não tem link para ouvir.'}
+            ? 'Esta música ainda não tem vídeo do YouTube. Adicione um abaixo.'
+            : 'Esta música ainda não tem vídeo do YouTube.'}
         </p>
       )}
-      <PlaybackHelp song={song} videoUrl={links.find((l) => l.platform === 'youtube')?.url} />
+      <RepertoireLink />
       <ReferenceAudios
         songId={song.id}
         songTitle={song.title}

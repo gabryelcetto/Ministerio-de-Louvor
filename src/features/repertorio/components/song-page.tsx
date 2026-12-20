@@ -284,6 +284,7 @@ function SongView({ song }: { song: SongDetail }) {
         .join(' · ');
 
   const menu = buildSongMenu({
+    textSize: { label: TEXT_SIZES[size].label, next: cycleSize },
     song,
     can: {
       editChords: canEditChords,
@@ -518,7 +519,7 @@ function SongView({ song }: { song: SongDetail }) {
           hideOnScroll={tab === 'cifra'}
           tone={{ ...origins, playKey: playedKey, baseKey, steps }}
           hasChords={Boolean(song.chords?.trim())}
-          hasVideo={providers.length > 0}
+          hasVideo={providers.includes('youtube')}
           onSelectKey={selectKey}
           onSteps={setSteps}
           actions={keyActions}
@@ -527,12 +528,8 @@ function SongView({ song }: { song: SongDetail }) {
           speedReason={
             providers.includes('youtube')
               ? 'Toque em Ouvir para mudar a velocidade do vídeo'
-              : providers.length > 0
-                ? 'O player do Spotify e do Deezer não muda a velocidade'
-                : 'Sem áudio de referência'
+              : 'Sem áudio de referência'
           }
-          size={size}
-          onSize={cycleSize}
           endRef={sheetRef}
           onFollow={openFollow}
           canFollow={Boolean(song.chords?.trim() || song.lyrics?.trim())}

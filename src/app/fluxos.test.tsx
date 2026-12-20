@@ -188,8 +188,6 @@ describe('repertório', () => {
     );
     await user.click(screen.getByText('Mais detalhes'));
     await user.selectOptions(screen.getByLabelText('Tom oficial do ministério'), 'A');
-    // Link inválido não bloqueia: fica de fora.
-    await user.type(screen.getByLabelText('Adicionar link'), 'youtube.com/x');
     await user.dblClick(screen.getByRole('button', { name: 'Salvar música' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/repertorio/${SONG2_ID}`));
     const creates = fake.calls.filter((c) => c.name === 'create_song_with_links');

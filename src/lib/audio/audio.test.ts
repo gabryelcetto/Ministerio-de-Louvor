@@ -119,7 +119,8 @@ describe('semitons entre tons (áudio acompanha a cifra)', () => {
     expect(clampPitch(9)).toBe(6);
     expect(clampPitch(-2.4)).toBe(-2);
     expect(clampSpeed(0.3)).toBe(0.5);
-    expect(clampSpeed(1.4)).toBe(1);
+    expect(clampSpeed(1.4)).toBe(1.4);
+    expect(clampSpeed(1.9)).toBe(1.5);
     expect(clampSpeed(0.77)).toBe(0.75);
     expect(formatSemitoneShift(-3)).toBe('−3');
     expect(formatSemitoneShift(2)).toBe('+2');

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// "Onde ouvir" na página da música e a rolagem automática. IDs e textos inventados.
+// Vídeo do YouTube na página da música e a rolagem automática. IDs e textos inventados.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SCROLL_SPEED_STORAGE_KEY } from '@/lib/reading-prefs';
@@ -47,16 +47,15 @@ const listen = () =>
   act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ouvir' }));
   });
-const tab = (name: string) => screen.getByRole('tab', { name });
-const tabs = () => screen.queryAllByRole('tab').map((t) => t.textContent);
 
 afterEach(cleanup);
 
 describe('<SongPlayer>', () => {
-  it('uma aba por plataforma que a música tem, na ordem fixa', () => {
+  it('só o YouTube: links de outros serviços não viram aba nem player', () => {
     player([OTHER, DEEZER, YOUTUBE, SPOTIFY]);
-    expect(tabs()).toEqual(['YouTube', 'Spotify', 'Deezer', 'Outro']);
-    expect(tab('YouTube').getAttribute('aria-selected')).toBe('true');
+    expect(screen.queryAllByRole('tab')).toHaveLength(0);
+    expect(screen.queryByRole('group', { name: 'Vídeos da música' })).toBeNull();
+    expect(screen.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual([YOUTUBE]);
   });
 
   it('nenhum terceiro carrega antes do "Ouvir"', async () => {
@@ -67,38 +66,12 @@ describe('<SongPlayer>', () => {
     expect(iframes()).toHaveLength(1);
     expect(frame!.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/abcdefghijk');
     expect(frame!.getAttribute('title')).toBe('Player do YouTube: Hino de teste');
-    // Os outros players continuam num iframe simples, com as mesmas travas.
-    fireEvent.click(tab('Spotify'));
-    await listen();
-    const [other] = iframes();
-    expect(other!.getAttribute('loading')).toBe('lazy');
-    expect(other!.getAttribute('referrerpolicy')).toBe('strict-origin-when-cross-origin');
-    expect(other!.getAttribute('sandbox')).toBe(
-      'allow-scripts allow-same-origin allow-presentation',
-    );
-    expect(other!.getAttribute('allow')).toBe('autoplay; encrypted-media');
   });
 
-  it('trocar de aba fecha o player: um de cada vez', async () => {
-    player([YOUTUBE, SPOTIFY, DEEZER]);
-    await listen();
-    fireEvent.click(tab('Spotify'));
-    expect(iframes()).toHaveLength(0);
-    await listen();
-    expect(iframes().map((f) => f.getAttribute('src'))).toEqual([
-      'https://open.spotify.com/embed/track/4uLU6hMCjMI75M1A2tKUQC',
-    ]);
-    // Teclado: as setas trocam de aba.
-    fireEvent.keyDown(screen.getByRole('tablist', { name: 'Plataforma' }), { key: 'ArrowRight' });
-    expect(tab('Deezer').getAttribute('aria-selected')).toBe('true');
-    expect(document.activeElement).toBe(tab('Deezer'));
-    expect(iframes()).toHaveLength(0);
-  });
-
-  it('dois links da mesma plataforma: escolhe qual', async () => {
+  it('dois vídeos: escolhe qual, um de cada vez', async () => {
     player([YOUTUBE, YOUTUBE_2]);
     await listen();
-    fireEvent.click(screen.getByRole('button', { name: 'Link 2' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Vídeo 2' }));
     expect(iframes()).toHaveLength(0);
     await listen();
     expect(iframes()[0]!.getAttribute('src')).toBe(
@@ -108,12 +81,11 @@ describe('<SongPlayer>', () => {
 
   it('com o player aberto fica fixo e recolhe sem recarregar nem esconder o iframe', async () => {
     player([YOUTUBE]);
-    const region = screen.getByRole('region', { name: 'Onde ouvir' });
+    const region = screen.getByRole('region', { name: 'Vídeo do YouTube' });
     expect(region.className).not.toContain('sticky');
     await listen();
     expect(region.className).toContain('sticky top-14');
-    // Abas, ajuda e "Abrir em" rolam com a página, para o bloco preso não cobrir a cifra.
-    expect(region.contains(screen.getByRole('tablist'))).toBe(false);
+    // A ajuda e o "Abrir no YouTube" rolam com a página, para o bloco preso não cobrir a cifra.
     expect(region.contains(screen.getByRole('link'))).toBe(false);
     const frame = iframes()[0]!;
     fireEvent.click(screen.getByRole('button', { name: 'Recolher' }));
@@ -126,43 +98,39 @@ describe('<SongPlayer>', () => {
     expect(region.className).not.toContain('sticky');
   });
 
-  it('mensagens de cada plataforma e o link "Abrir em"', () => {
-    player([YOUTUBE, SPOTIFY, DEEZER], true);
-    expect(screen.getByText(/Abra no YouTube ou adicione outro link/)).toBeTruthy();
-    const open = () => screen.getByRole('link', { name: /^Abrir/ });
-    expect(open().getAttribute('href')).toBe(YOUTUBE);
-    expect(open().getAttribute('target')).toBe('_blank');
-    expect(open().getAttribute('rel')).toBe('noopener noreferrer');
-    for (const name of ['Spotify', 'Deezer']) {
-      fireEvent.click(tab(name));
-      expect(open().textContent).toBe(`Abrir em ${name}`);
-      expect(
-        screen.getByText(
-          `Para ouvir inteira, entre no ${name} neste navegador; sem login toca só um trecho. No YouTube toca inteira.`,
-        ),
-      ).toBeTruthy();
-    }
+  it('mensagem de bloqueio e o link "Abrir no YouTube"', () => {
+    player([YOUTUBE], true);
+    expect(screen.getByText(/Abra no YouTube ou troque o link abaixo/)).toBeTruthy();
+    const open = screen.getByRole('link', { name: 'Abrir no YouTube' });
+    expect(open.getAttribute('href')).toBe(YOUTUBE);
+    expect(open.getAttribute('target')).toBe('_blank');
+    expect(open.getAttribute('rel')).toBe('noopener noreferrer');
     cleanup();
     player([YOUTUBE]);
-    expect(screen.queryByText(/adicione outro link/)).toBeNull();
     expect(
       screen.getByText('O vídeo não carregou ou está bloqueado? Abra no YouTube.'),
     ).toBeTruthy();
   });
 
-  it.each([CHANNEL, OTHER, 'https://youtube.com.evil.com/watch?v=abcdefghijk'])(
-    'link não suportado é um link comum: %s',
+  it('endereço do YouTube sem vídeo é só um link', () => {
+    player([CHANNEL]);
+    expect(screen.queryByRole('button', { name: 'Ouvir' })).toBeNull();
+    expect(screen.getByRole('link').getAttribute('href')).toBe(CHANNEL);
+  });
+
+  it.each([OTHER, 'https://youtube.com.evil.com/watch?v=abcdefghijk'])(
+    'link que não é do YouTube não aparece: %s',
     (url) => {
       player([url]);
+      expect(screen.queryByRole('link')).toBeNull();
       expect(screen.queryByRole('button', { name: 'Ouvir' })).toBeNull();
-      expect(screen.getByRole('link').getAttribute('href')).toBe(url);
     },
   );
 
   it('sem link (ou só endereço que não é http) não mostra nada', () => {
     player([]);
     player(['javascript:alert(1)']);
-    expect(screen.queryByRole('region', { name: 'Onde ouvir' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Vídeo do YouTube' })).toBeNull();
   });
 });
 
@@ -185,7 +153,7 @@ function openSong(as: 'admin' | 'member' = 'member', canManage = true) {
   });
 }
 
-describe('página da música: onde ouvir', () => {
+describe('página da música: vídeo', () => {
   beforeEach(() => {
     Object.defineProperty(navigator, 'wakeLock', {
       configurable: true,
@@ -193,15 +161,15 @@ describe('página da música: onde ouvir', () => {
     });
   });
 
-  const manage = () => screen.queryByText(/^Links de onde ouvir/);
+  const manage = () => screen.queryByText(/^Vídeo do YouTube \(/);
 
   it('o player fica na aba Ouvir, sem carregar nada de fora ao abrir', async () => {
     const { user } = openSong();
     await findHeading('Grande é o Senhor');
     // Na cifra não há nada de som à vista.
-    expect(screen.queryByRole('region', { name: 'Onde ouvir' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Vídeo do YouTube' })).toBeNull();
     await user.click(screen.getByRole('tab', { name: 'Ouvir' }));
-    expect(screen.getByRole('region', { name: 'Onde ouvir' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Vídeo do YouTube' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Ouvir' })).toBeTruthy();
     expect(iframes()).toHaveLength(0);
   });
@@ -215,14 +183,13 @@ describe('página da música: onde ouvir', () => {
     await user.click(screen.getByRole('tab', { name: 'Cifra' }));
     // O vídeo continua à vista (regras do YouTube) e é o mesmo elemento: não recarrega.
     expect(iframes()[0]).toBe(frame);
-    const region = screen.getByRole('region', { name: 'Onde ouvir' });
+    const region = screen.getByRole('region', { name: 'Vídeo do YouTube' });
     expect(region.className).toContain('sticky');
-    // A escolha de plataforma e o "Abrir em" só aparecem em Ouvir.
-    expect(screen.queryByRole('tablist', { name: 'Plataforma' })).toBeNull();
-    expect(screen.queryByRole('link', { name: /^Abrir em/ })).toBeNull();
+    // O "Abrir no YouTube" só aparece em Ouvir.
+    expect(screen.queryByRole('link', { name: 'Abrir no YouTube' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Fechar player' }));
     expect(iframes()).toHaveLength(0);
-    expect(screen.queryByRole('region', { name: 'Onde ouvir' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Vídeo do YouTube' })).toBeNull();
   });
 
   it('quem edita adiciona e remove links; plataforma e autor ficam com o banco', async () => {
@@ -230,8 +197,8 @@ describe('página da música: onde ouvir', () => {
     await findHeading('Grande é o Senhor');
     await user.click(screen.getByRole('tab', { name: 'Ouvir' }));
     await user.click(manage()!);
-    expect(manage()!.textContent).toBe('Links de onde ouvir (2 de 5)');
-    fireEvent.change(screen.getByLabelText('Adicionar link'), { target: { value: DEEZER } });
+    expect(manage()!.textContent).toBe('Vídeo do YouTube (2 de 5)');
+    fireEvent.change(screen.getByLabelText('Adicionar link'), { target: { value: YOUTUBE_2 } });
     await user.click(screen.getByRole('button', { name: 'Adicionar' }));
     await waitFor(() =>
       expect(
@@ -239,7 +206,7 @@ describe('página da música: onde ouvir', () => {
           .filter((c) => c.name === 'song_links')
           .flatMap((c) => c.ops)
           .find((o) => o.method === 'insert')?.args[0],
-      ).toEqual({ song_id: SONG_ID, url: DEEZER, position: 2 }),
+      ).toEqual({ song_id: SONG_ID, url: YOUTUBE_2, position: 2 }),
     );
     await user.click(screen.getByRole('button', { name: `Remover link do YouTube: ${YOUTUBE}` }));
     await waitFor(() =>
@@ -253,7 +220,7 @@ describe('página da música: onde ouvir', () => {
     const { user } = openSong('member', false);
     await findHeading('Grande é o Senhor');
     await user.click(screen.getByRole('tab', { name: 'Ouvir' }));
-    expect(screen.getByRole('region', { name: 'Onde ouvir' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Vídeo do YouTube' })).toBeTruthy();
     expect(manage()).toBeNull();
   });
 });

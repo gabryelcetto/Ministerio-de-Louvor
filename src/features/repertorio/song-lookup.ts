@@ -1,5 +1,6 @@
 /**
- * Nova música: busca por nome ou link e letra sugerida, pela Edge Function `song-lookup`.
+ * Nova música: busca de vídeos no YouTube, link colado e letra sugerida (Edge Function
+ * `song-lookup`).
  * Regras de validação e leitura dos serviços: supabase/functions/_shared/song-lookup.ts.
  */
 import { useQuery } from '@tanstack/react-query';
@@ -10,14 +11,16 @@ import {
   QUERY_MAX,
   type LinkResponse,
   type LyricsResponse,
-  type SearchResponse,
   type SongSearchResult,
 } from '../../../supabase/functions/_shared/song-lookup.ts';
 import {
+  MAX_RESULTS,
   parseCachedSuggestions,
   type LinksInput,
   type LinksResponse,
+  type YoutubeSuggestion,
 } from '../../../supabase/functions/_shared/youtube-links.ts';
+import { guessFromVideo } from '../../../supabase/functions/_shared/song-lookup.ts';
 
 export {
   cleanSongTitle,
@@ -29,8 +32,7 @@ export const LOOKUP_DEBOUNCE_MS = 400;
 export const LOOKUP_MIN_CHARS = 3;
 export const LOOKUP_UNAVAILABLE = 'Busca indisponível agora. Preencha manualmente.';
 
-const BARE_LINK =
-  /^(?:(?:m|music)\.)?(?:youtube\.com|youtu\.be|open\.spotify\.com|deezer\.com)\/\S+$/i;
+const BARE_LINK = /^(?:(?:www|m|music)\.)?(?:youtube\.com|youtu\.be)\/\S+$/i;
 
 export interface PastedLink {
   /** Como foi colado (vai para "Link de áudio ou vídeo" se começar com http). */
@@ -58,9 +60,6 @@ export function songLength(seconds: number): string {
 // Atalhos que a pessoa abre em outra aba: o app não faz requisição nenhuma a esses endereços.
 export const youtubeSearchUrl = (query: string) =>
   `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
-/** Busca do Spotify aberta em outra aba (não há API de busca sem login; nada de Odesli/song.link). */
-export const spotifySearchUrl = (query: string) =>
-  `https://open.spotify.com/search/${encodeURIComponent(query)}`;
 export const chordSearchUrl = (query: string) =>
   `https://www.google.com/search?q=cifra+${encodeURIComponent(query)}`;
 
@@ -88,20 +87,18 @@ export function lookupErrorMessage(error: unknown): string {
 
 const invoke = <T>(body: object) => invokeEdgeFunction<T>('song-lookup', body, LOOKUP_UNAVAILABLE);
 
-/** Busca por nome. Se título + artista (vindos de um link) não acharem nada, tenta só o título. */
-export async function searchByName(q: string, fallback = ''): Promise<SongSearchResult[]> {
-  const run = async (term: string) => {
-    const { results } = await invoke<SearchResponse>({
-      action: 'search',
-      q: term.slice(0, QUERY_MAX).trim(),
-    });
-    if (!Array.isArray(results)) throw new Error('Resposta inesperada do servidor.');
-    return results;
+/** Vídeo → música pronta para preencher o formulário. */
+export function toSearchResult(video: YoutubeSuggestion): SongSearchResult {
+  const guess = guessFromVideo(video.title, video.channel);
+  return {
+    title: guess.titleGuess,
+    artist: guess.artistGuess,
+    coverUrl: video.thumbUrl,
+    durationSec: video.durationSec,
+    url: `https://www.youtube.com/watch?v=${video.videoId}`,
+    videoTitle: video.title,
+    channel: video.channel,
   };
-  const results = await run(q);
-  const other = fallback.trim();
-  if (results.length > 0 || other.length < LOOKUP_MIN_CHARS || other === q) return results;
-  return run(other);
 }
 
 // Fora do cache salvo no aparelho (src/lib/offline-cache.ts) e sem repetir em caso de erro.
@@ -116,38 +113,45 @@ export function useLinkGuess(url: string) {
   });
 }
 
-export function useNameSearch(q: string, fallback: string) {
+/**
+ * Busca por nome no YouTube. Cada busca nova gasta cota: `query` só chega preenchida quando a
+ * pessoa toca em "Buscar" (ou Enter).
+ */
+export function useVideoSearch(query: string) {
   return useQuery({
     ...options,
-    queryKey: ['song-lookup', 'search', q, fallback],
-    queryFn: () => searchByName(q, fallback),
-    enabled: q.length >= LOOKUP_MIN_CHARS,
+    queryKey: ['song-lookup', 'videos', query],
+    queryFn: async () =>
+      parseLinksResponse(
+        await invoke<unknown>({ action: 'videos', q: query.slice(0, QUERY_MAX).trim() }),
+        MAX_RESULTS,
+      ),
+    enabled: query.length >= LOOKUP_MIN_CHARS,
   });
 }
 
 export function useLyricsLookup(song: SongSearchResult | null) {
   return useQuery({
     ...options,
-    queryKey: ['song-lookup', 'lyrics', song?.title, song?.artist, song?.durationSec],
+    queryKey: ['song-lookup', 'lyrics', song?.title, song?.artist],
     queryFn: () =>
       invoke<LyricsResponse>({
         action: 'lyrics',
         title: song!.title,
         artist: song!.artist,
-        durationSec: song!.durationSec || undefined,
       }),
     enabled: LYRICS_LOOKUP_ENABLED && song !== null,
   });
 }
 
 /** Confere o formato da resposta de `links`: qualquer outra coisa é erro, não "sem sugestões". */
-export function parseLinksResponse(data: unknown): LinksResponse {
+export function parseLinksResponse(data: unknown, limit?: number): LinksResponse {
   const body = (data ?? {}) as { youtube?: unknown; reason?: unknown };
   if (body.youtube === null && (body.reason === 'not_configured' || body.reason === 'quota')) {
     return { youtube: null, reason: body.reason };
   }
   const list = Array.isArray(body.youtube)
-    ? parseCachedSuggestions({ youtube: body.youtube })
+    ? parseCachedSuggestions({ youtube: body.youtube }, limit)
     : null;
   if (!list) throw new Error('Resposta inesperada do servidor.');
   return { youtube: list };

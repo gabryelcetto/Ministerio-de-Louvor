@@ -74,7 +74,7 @@ export function AudioSettingsPanel({
         >
           <Plus aria-hidden="true" />
         </Button>
-        {[0.5, 0.75, 1].map((preset) => (
+        {[0.5, 0.75, 1, 1.25].map((preset) => (
           <Button
             key={preset}
             type="button"

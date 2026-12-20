@@ -1,11 +1,10 @@
 import { Captions, Minus, Plus } from 'lucide-react';
 import { useRef, useState, type ReactNode, type RefObject } from 'react';
-import { AudioToneStatus, nextSpeed, SongAudioBar, useSongAudio } from '@/features/audio';
+import { AudioToneStatus, SongAudioBar, SpeedControl, useSongAudio } from '@/features/audio';
 import { friendlyError } from '@/lib/errors';
 import { useHideOnScroll } from '@/hooks/use-hide-on-scroll';
 import { formatSpeed } from '@/lib/audio/semitones';
 import { tick } from '@/lib/motion';
-import { TEXT_SIZES, type TextSizeIndex } from '@/lib/reading-prefs';
 import { cn } from '@/lib/utils';
 import {
   ARTIFICIAL_MESSAGE,
@@ -41,9 +40,9 @@ export interface DockTone {
 }
 
 /**
- * Rodapé fixo da música. Fechado: progresso, Play de 64 px e 5 itens com rótulo
- * (Tom · Velocidade · Rolar · Acompanhar · Texto). Tocar em "Tom" troca o conteúdo do próprio
- * rodapé por uma faixa de tons de rolagem lateral (sem modal, sem overlay): a cifra muda ao vivo.
+ * Rodapé fixo da música. Fechado: progresso, Play de 64 px e 4 itens com rótulo
+ * (Tom · Velocidade · Rolar · Acompanhar). "Tom" abre uma faixa de tons de rolagem lateral e
+ * "Velocidade" abre o controle de velocidade, no próprio rodapé (sem modal): a cifra muda ao vivo.
  * É o ÚNICO controle de tom da música: a cifra e o áudio seguem o que for escolhido aqui.
  */
 export function SongPlayDock({
@@ -56,8 +55,6 @@ export function SongPlayDock({
   onDefineAudioKey,
   speedOnVideo,
   speedReason,
-  size,
-  onSize,
   endRef,
   onFollow,
   canFollow,
@@ -79,8 +76,6 @@ export function SongPlayDock({
   speedOnVideo: boolean;
   /** Por que a velocidade está desativada. */
   speedReason: string;
-  size: TextSizeIndex;
-  onSize: () => void;
   /** Fim da letra/cifra, onde a rolagem automática para. */
   endRef: RefObject<HTMLElement | null>;
   /** Abre o modo Acompanhar. */
@@ -98,6 +93,7 @@ export function SongPlayDock({
   const hasAudio = Boolean(audio?.selected?.url);
   const hasSpeed = hasAudio || speedOnVideo;
   const [tomOpen, setTomOpen] = useState(false);
+  const [speedOpen, setSpeedOpen] = useState(false);
   const dockRef = useRef<HTMLDivElement>(null);
   const hidden = useHideOnScroll(dockRef, hideOnScroll);
 
@@ -171,7 +167,10 @@ export function SongPlayDock({
         aria-expanded={hasKey ? tomOpen : undefined}
         disabled={!hasKey}
         active={tomOpen}
-        onClick={() => setTomOpen((v) => !v)}
+        onClick={() => {
+          setSpeedOpen(false);
+          setTomOpen((v) => !v);
+        }}
         data-tour="musica-tom"
         symbol={
           <span className="font-mono text-[1.0625rem] font-bold text-chord">{symbol ?? '—'}</span>
@@ -182,7 +181,12 @@ export function SongPlayDock({
         disabled={!hasSpeed}
         title={hasSpeed ? undefined : speedReason}
         aria-description={hasSpeed ? undefined : speedReason}
-        onClick={() => audio && audio.setSpeed(nextSpeed(audio.speed))}
+        aria-expanded={hasSpeed ? speedOpen : undefined}
+        active={speedOpen}
+        onClick={() => {
+          setTomOpen(false);
+          setSpeedOpen((v) => !v);
+        }}
         symbol={
           <span className="font-mono text-sm font-bold">{formatSpeed(audio?.speed ?? 1)}</span>
         }
@@ -193,17 +197,6 @@ export function SongPlayDock({
         disabled={!canFollow}
         onClick={onFollow}
         symbol={<Captions aria-hidden="true" className="size-5" />}
-      />
-      <DockTool
-        label="Texto"
-        data-tour="musica-tamanho"
-        onClick={onSize}
-        symbol={
-          <>
-            <span className="text-[1.0625rem] font-bold">Aa</span>
-            <span className="sr-only">. Tamanho da letra: {TEXT_SIZES[size].label}</span>
-          </>
-        }
       />
     </div>
   );
@@ -325,6 +318,9 @@ export function SongPlayDock({
               Adicionar áudio
             </button>
           </div>
+        )}
+        {speedOpen && hasSpeed && audio && (
+          <SpeedControl speed={audio.speed} onChange={audio.setSpeed} videoOnly={!hasAudio} />
         )}
         {tools}
       </div>

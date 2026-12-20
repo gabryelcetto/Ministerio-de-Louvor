@@ -801,6 +801,22 @@ pessoa. Exigir aal2 pede uma migration.
 O nome sai, o texto fica. Se o texto citar a própria pessoa, o admin apaga à mão. Decidir se
 `anonymize_account` deve apagar as mensagens.
 
+### 136. Publicar a `song-lookup` e definir a chave do YouTube — dono / alto
+
+Depois do merge: `npx.cmd supabase functions deploy song-lookup --use-api` (sem isso, "Buscar" dá
+erro). A busca por nome e as sugestões precisam do segredo `YOUTUBE_API_KEY`, que **não** estava
+definido em 18/12; sem ele, só colar o link funciona. Passo a passo no README.
+
+### 137. Arquivo menor e velocidade: conferir em celular real — médio
+
+A compressão foi medida só no Edge do computador. Em iPhone antes do iOS 26 o app envia o
+original (limite de 45 MB). Conferir no Android e no iPhone: enviar um WAV e mudar a velocidade no
+vídeo e no áudio.
+
+### 138. Links antigos do Spotify e do Deezer — baixo
+
+Continuam no banco e na lista de quem edita, mas não tocam no app. Apagar se não fizerem falta.
+
 ## Resolvidas recentemente
 
 - **119 (BPM nos cartões):** vem na mesma consulta das músicas com áudio (18/12/2026).
